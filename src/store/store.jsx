@@ -46,6 +46,7 @@ export function migrate(data) {
   return {
     ...s,
     commitments: s.commitments || [],
+    reviews: s.reviews || [],
     settings: {
       ...DEFAULT_SETTINGS,
       ...s.settings,
@@ -287,6 +288,26 @@ export function reducer(state, a) {
       return { ...createSeed(state.theme), backupInfo: state.backupInfo, settings: { ...createSeed(state.theme).settings, backup: state.settings.backup } };
     case 'backup/record':
       return { ...state, backupInfo: a.info };
+    // ── Revue hebdomadaire ──
+    case 'review/save': {
+      const exists = state.reviews.some((r) => r.id === a.review.id);
+      return {
+        ...state,
+        reviews: exists ? state.reviews.map((r) => (r.id === a.review.id ? { ...r, ...a.review } : r)) : [...state.reviews, a.review],
+      };
+    }
+    case 'task/bulk': {
+      // patches : { [id]: patch } — les tâches « Reportées » replanifiées repassent « Planifiées ».
+      return {
+        ...state,
+        tasks: state.tasks.map((t) => {
+          const p = a.patches[t.id];
+          if (!p) return t;
+          return { ...t, ...p, ...(t.status === 'postponed' ? { status: 'planned' } : {}) };
+        }),
+      };
+    }
+
     // ── Synchronisation ──
     case 'sync/apply':
       // Fusion avec l'état courant (préserve les modifications faites pendant l'échange réseau).
@@ -423,6 +444,8 @@ export function StoreProvider({ children }) {
       updateSettings: (patch) => dispatch({ type: 'settings/update', patch }),
       resetData: () => dispatch({ type: 'data/reset' }),
       importData: (data) => dispatch({ type: 'data/import', data }),
+      saveReview: (review) => dispatch({ type: 'review/save', review }),
+      bulkUpdateTasks: (patches) => dispatch({ type: 'task/bulk', patches }),
       applySync: (snap) => dispatch({ type: 'sync/apply', snapshot: snap }),
       replaceWithSync: (snap) => dispatch({ type: 'sync/replace', snapshot: snap }),
       recordBackup: (info) => dispatch({ type: 'backup/record', info }),

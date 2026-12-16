@@ -152,6 +152,7 @@ export function createSeed(theme) {
     tasks,
     timeEntries,
     commitments: defaultCommitments(),
+    reviews: [],
     commitmentsVersion: COMMITMENTS_VERSION,
     activeTimer: null,
   };

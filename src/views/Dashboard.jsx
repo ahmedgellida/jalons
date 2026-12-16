@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CalendarCheck, Clock, Plus, Target, TrendingDown, TrendingUp, Table2, BarChart3 } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, ClipboardCheck, Clock, Plus, Target, TrendingDown, TrendingUp, Table2, BarChart3 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore, useUI } from '../store/store';
 import { byTime, minutesBetween, previousWeekRange, weekRange, weeklyBreakdown } from '../lib/calc';
-import { fmtDate, fmtHours, fmtMinutes, todayISO } from '../lib/dates';
+import { addDays, fmtDate, fmtHours, fmtMinutes, startOfWeek, todayISO } from '../lib/dates';
+import { weekdayOf } from '../lib/capacity';
 import { chartTheme, goalColor } from '../lib/chartColors';
 import { Button, Card, EmptyState, IconButton, ProgressBar, SectionTitle, cx } from '../components/ui';
 import GoalCard from '../components/GoalCard';
@@ -105,6 +106,21 @@ export default function Dashboard() {
           </Button>
         </div>
       </div>
+
+      {(() => {
+        const wd = weekdayOf(T);
+        const week = wd >= 4 ? startOfWeek(T) : wd <= 1 ? addDays(startOfWeek(T), -7) : null;
+        if (!week || state.reviews.some((r) => r.weekStart === week)) return null;
+        return (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
+            <ClipboardCheck className="h-4 w-4 shrink-0" />
+            <span className="flex-1">
+              C'est le moment de faire la revue de {wd >= 4 ? 'cette semaine' : 'la semaine dernière'} : 15 minutes pour faire le point et ajuster le plan.
+            </span>
+            <Button size="sm" variant="primary" onClick={() => navigate('review')}>Faire la revue</Button>
+          </div>
+        );
+      })()}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

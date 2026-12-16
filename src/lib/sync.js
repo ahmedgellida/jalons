@@ -8,7 +8,7 @@
 //   PBKDF2-SHA256, 250 000 itérations). GitHub ne voit qu'un texte illisible.
 // • Le jeton GitHub et la phrase secrète restent sur l'appareil (localStorage, hors sauvegardes).
 
-export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments'];
+export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments', 'reviews'];
 const GIST_FILE = 'jalons-sync.json';
 const GIST_DESCRIPTION = 'Jalons — synchronisation (données chiffrées)';
 const CONFIG_KEY = 'jalons-sync-config';

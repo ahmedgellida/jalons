@@ -1,4 +1,4 @@
-import { CalendarDays, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, Target } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, Target } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
 import { cx } from './ui';
@@ -11,6 +11,7 @@ const NAV = [
   { view: 'planner', label: 'Planificateur', icon: CalendarDays },
   { view: 'capacity', label: 'Temps disponible', icon: Hourglass },
   { view: 'plan', label: 'Plan long terme', icon: Route },
+  { view: 'review', label: 'Revue hebdo', icon: ClipboardCheck },
 ];
 
 function SyncIndicator({ onClick }) {

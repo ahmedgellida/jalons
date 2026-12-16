@@ -14,9 +14,9 @@ export async function fetchRemote(cfg) {
 }
 
 function pickSynced(s) {
-  const { goals, milestones, tasks, timeEntries, commitments, settings, commitmentsVersion, version } = s;
+  const { goals, milestones, tasks, timeEntries, commitments, reviews, settings, commitmentsVersion, version } = s;
   const { backup, ...rest } = settings || {};
-  return { goals, milestones, tasks, timeEntries, commitments, settings: rest, commitmentsVersion, version };
+  return { goals, milestones, tasks, timeEntries, commitments, reviews: reviews || [], settings: rest, commitmentsVersion, version };
 }
 
 /**
