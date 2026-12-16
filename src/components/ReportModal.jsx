@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, FileDown } from 'lucide-react';
 import MonthlyReport from './MonthlyReport';
 import { addMonths, monthLabel, monthOf } from '../lib/stats';
+import { previousMonth } from '../lib/monthlyReport';
+import { useStore } from '../store/store';
 import { todayISO } from '../lib/dates';
 import { Button, IconButton, Modal } from './ui';
 
@@ -15,6 +17,12 @@ export default function ReportModal({ ym: initial, onClose }) {
   const current = monthOf(todayISO());
   const [ym, setYm] = useState(initial || current);
   const savedTitle = useRef(null);
+  const { state, actions } = useStore();
+
+  // Ouvrir le bilan du mois écoulé vaut lecture : le rappel de fin de mois s'arrête (sur tous les appareils).
+  useEffect(() => {
+    if (ym === previousMonth() && (state.settings.reportSeenMonth || '') < ym) actions.updateSettings({ reportSeenMonth: ym });
+  }, [ym]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remet la page dans son état normal après l'impression (ou à la fermeture de la fenêtre).
   useEffect(() => {

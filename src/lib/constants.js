@@ -52,6 +52,8 @@ export const DEFAULT_SETTINGS = {
   autoEstimate: false, // ajuster les estimations chaque semaine selon le temps réel
   estimateAdjustedAt: null,
   autoSplit: false, // découper automatiquement les tâches trop longues
+  reportReminder: true, // rappel du bilan mensuel (1er → 7 du mois)
+  reportSeenMonth: null, // dernier mois dont le bilan a été ouvert (AAAA-MM)
   reschedule: 'ask', // tâches en retard : 'ask' (proposer), 'auto' (à l'ouverture), 'off'
   // Horaires de prière calculés automatiquement (bloqués dans le temps disponible et le plan)
   prayers: { enabled: false, city: 'casablanca', duration: 15 },

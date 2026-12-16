@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useStore } from '../store/store';
 import { AlertTriangle, Bell, BellOff } from 'lucide-react';
 import { getReminderConfig, notifPermission, notifSupported, setReminderConfig, systemNotify } from '../lib/reminders';
 import { isIOS, isStandalone } from '../lib/install';
@@ -9,6 +10,7 @@ export default function ReminderSection() {
   const [cfg, setCfg] = useState(getReminderConfig);
   const [perm, setPerm] = useState(notifPermission);
   const [msg, setMsg] = useState('');
+  const { state, actions } = useStore();
 
   const save = (patch) => {
     const next = { ...cfg, ...patch };
@@ -88,6 +90,21 @@ export default function ReminderSection() {
         {!notifSupported() && !iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Ce navigateur ne gère pas les notifications : rappels dans l'application seulement.</p>}
         {iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Sur iPhone, installez d'abord Jalons sur l'écran d'accueil (Partager → Sur l'écran d'accueil), puis activez les rappels depuis l'application installée.</p>}
         {msg && <p className="text-indigo-600 dark:text-indigo-400">{msg}</p>}
+        <label className="flex items-start gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+          <input
+            type="checkbox"
+            className="mt-0.5 accent-indigo-600"
+            checked={state.settings.reportReminder !== false}
+            onChange={(e) => actions.updateSettings({ reportReminder: e.target.checked })}
+          />
+          <span>
+            <span className="font-medium text-zinc-700 dark:text-zinc-200">Rappel du bilan mensuel</span>
+            <span className="block text-zinc-500">
+              Du 1er au 7 du mois, un bandeau propose le bilan du mois écoulé jusqu'à ce que vous l'ouvriez ; avec les rappels activés, une notification est aussi envoyée
+              une fois, à l'heure du résumé du matin. Réglage commun à tous vos appareils.
+            </span>
+          </span>
+        </label>
         <p className="text-zinc-500">
           Un rappel par tâche planifiée et par habitude avec une heure, et un résumé le matin. Ils fonctionnent tant que Jalons est ouvert (onglet ou application, même en
           arrière-plan) : le téléphone peut suspendre une application fermée depuis longtemps. Réglage propre à chaque appareil.

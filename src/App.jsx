@@ -16,6 +16,7 @@ import CommitmentFormModal from './components/CommitmentFormModal';
 import CalendarExportModal from './components/CalendarExportModal';
 import RescheduleModal from './components/RescheduleModal';
 import RescheduleBanner from './components/RescheduleBanner';
+import ReportBanner from './components/ReportBanner';
 import ProtectionFormModal from './components/ProtectionFormModal';
 import SplitModal from './components/SplitModal';
 import EstimateModal from './components/EstimateModal';
@@ -107,6 +108,7 @@ export default function App() {
           <div className="mx-auto max-w-7xl px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pt-8">
             <BackupBanner />
             <RescheduleBanner />
+            <ReportBanner />
             {route.view === 'dashboard' && <Dashboard />}
             {route.view === 'goals' && <GoalsView />}
             {route.view === 'goal' && !goalMissing && <GoalDetail key={route.goalId} goalId={route.goalId} />}

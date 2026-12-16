@@ -4,6 +4,7 @@
 // Les réglages et l'historique restent propres à chaque appareil (non synchronisés).
 import { fmtMinutes, timeToMin, todayISO } from './dates';
 import { doneDates, habitsForDay } from './habits';
+import { pendingReport } from './monthlyReport';
 
 const CFG_KEY = 'jalons-reminders';
 const LOG_KEY = 'jalons-reminders-log';
@@ -39,6 +40,8 @@ const open = (t) => t.status !== 'done' && t.status !== 'postponed';
  * Rappels à envoyer maintenant.
  * - une tâche datée du jour avec heure de début : entre (début − avance) et (début + GRACE) ;
  * - le résumé du matin : entre l'heure choisie et 3 h après, s'il reste des tâches.
+ * - le bilan du mois écoulé : une fois par mois et par appareil, à partir de l'heure du résumé du matin,
+ *   du 1er au 7, tant qu'il n'a pas été ouvert (cfg.reportNotified retient le dernier mois notifié).
  * Une entrée reportée revient à son heure de report, sans délai de grâce.
  */
 export function dueReminders(state, idx, cfg, log, now = new Date()) {
@@ -108,13 +111,20 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
       });
     }
   }
+  const rep = pendingReport(state, idx, today);
+  if (rep && cfg.reportNotified !== rep.ym && nowMin >= timeToMin(cfg.morningTime || '08:00')) {
+    const key = `r:${rep.ym}`;
+    if (ready(key, true)) {
+      out.push({ key, kind: 'report', ym: rep.ym, url: './#/stats/report', title: `Votre bilan de ${rep.label} est prêt`, body: rep.summary });
+    }
+  }
   return out;
 }
 
 /** Notification système (via le service worker si possible : obligatoire sur Android). */
-export async function systemNotify({ key, title, body }) {
+export async function systemNotify({ key, title, body, url }) {
   if (notifPermission() !== 'granted') return false;
-  const opts = { body, tag: key, icon: './icon-192.png', badge: './icon-192.png', data: { url: './#/planner' } };
+  const opts = { body, tag: key, icon: './icon-192.png', badge: './icon-192.png', data: { url: url || './#/planner' } };
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {

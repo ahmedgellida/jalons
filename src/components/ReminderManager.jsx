@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, CalendarDays, Check, Clock, Play, Repeat, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
-import { dueReminders, getLog, getReminderConfig, saveLog, systemNotify } from '../lib/reminders';
+import { dueReminders, getLog, getReminderConfig, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
 import { todayISO } from '../lib/dates';
 import { Button, IconButton } from './ui';
 
@@ -27,11 +27,16 @@ export default function ReminderManager() {
     if (!due.length) return;
     for (const r of due) log[r.key] = 'sent';
     saveLog(log);
+    // Bilan mensuel : une seule notification par mois sur cet appareil.
+    const rep = due.find((r) => r.kind === 'report');
+    if (rep) setReminderConfig({ ...getReminderConfig(), reportNotified: rep.ym });
     const foreground = document.visibilityState === 'visible' && document.hasFocus();
     for (const r of due) {
       if (!foreground) systemNotify(r);
     }
-    setToasts((ts) => [...ts.filter((t) => !due.some((r) => r.key === t.key)), ...due]);
+    // Dans l'application, le bilan est déjà annoncé par son bandeau : pas de rappel en double.
+    const toastable = due.filter((r) => r.kind !== 'report');
+    setToasts((ts) => [...ts.filter((t) => !toastable.some((r) => r.key === t.key)), ...toastable]);
   }, []);
 
   useEffect(() => {
