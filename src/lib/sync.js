@@ -8,7 +8,7 @@
 //   PBKDF2-SHA256, 250 000 itérations). GitHub ne voit qu'un texte illisible.
 // • Le jeton GitHub et la phrase secrète restent sur l'appareil (localStorage, hors sauvegardes).
 
-export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments', 'reviews'];
+export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments', 'reviews', 'protections'];
 const GIST_FILE = 'jalons-sync.json';
 const GIST_DESCRIPTION = 'Jalons — synchronisation (données chiffrées)';
 const CONFIG_KEY = 'jalons-sync-config';
@@ -102,7 +102,7 @@ export function mergeSnapshots(local, remote, now = Date.now()) {
 /** Applique un instantané à l'état complet (réglages de sauvegarde et thème restent locaux). */
 export function applySnapshot(state, snap) {
   const next = { ...state, tombstones: snap.tombstones, settingsUpdatedAt: snap.settingsUpdatedAt };
-  for (const k of SYNCED_COLLECTIONS) next[k] = snap[k];
+  for (const k of SYNCED_COLLECTIONS) next[k] = snap[k] || [];
   next.settings = { ...state.settings, ...snap.settings, backup: state.settings.backup };
   if (next.activeTimer && !next.tasks.some((t) => t.id === next.activeTimer.taskId)) next.activeTimer = null;
   return next;

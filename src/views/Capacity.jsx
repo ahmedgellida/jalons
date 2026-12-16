@@ -1,4 +1,5 @@
-import { CalendarRange, Clock, Hourglass, Lock, Moon, Pencil, Plus, Sparkles, Target, Trash2 } from 'lucide-react';
+import { CalendarRange, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2 } from 'lucide-react';
+import { PROTECTION_PRESETS } from '../components/ProtectionFormModal';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentWeeklyMinutes, weeklyCapacity } from '../lib/capacity';
@@ -41,6 +42,14 @@ function DayTimeline({ day, commitments, settings }) {
           className="absolute inset-y-1 rounded-sm border border-emerald-400/70 bg-emerald-400/25 dark:border-emerald-500/50 dark:bg-emerald-500/20"
           style={{ left: pct(a), width: pct(b - a) }}
           title={`Libre : ${minToTime(a)} – ${minToTime(b)} (${fmtMinutes(b - a)})`}
+        />
+      ))}
+      {(day.protected || []).map(([a, b, p]) => (
+        <div
+          key={`p${p.id}-${a}`}
+          className="absolute inset-y-0 border-x border-indigo-400/60 text-indigo-500/70 dark:border-indigo-400/40 dark:text-indigo-400/50"
+          style={{ left: pct(a), width: pct(b - a), background: 'repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 7px)' }}
+          title={`Protégé : ${p.title}${p.allDay ? ' (journée entière)' : ` ${p.start} – ${p.end}`}`}
         />
       ))}
       {[...commitmentIntervals(commitments, day.weekday), ...day.prayers].map(([a, b, c]) => (
@@ -131,7 +140,9 @@ export default function Capacity() {
   const { state, idx, actions } = useStore();
   const { openModal, navigate } = useUI();
   const { commitments, settings } = state;
-  const cap = weeklyCapacity(commitments, settings);
+  const protections = state.protections || [];
+  const cap = weeklyCapacity(commitments, settings, undefined, protections);
+  const T = todayISO();
   const setSetting = (k, num) => (e) => actions.updateSettings({ [k]: num ? Math.max(0, Number(e.target.value) || 0) : e.target.value });
 
   // Charge hebdomadaire nécessaire pour tenir les échéances (travail restant / semaines restantes).
@@ -175,7 +186,7 @@ export default function Capacity() {
           icon={Hourglass}
           label="Libre exploitable"
           value={fmtHours(cap.plannableMin)}
-          sub={`Créneaux ≥ ${settings.minSlot} min entre ${settings.dayStart} et ${settings.dayEnd}`}
+          sub={`Créneaux ≥ ${settings.minSlot} min entre ${settings.dayStart} et ${settings.dayEnd}${cap.protectedMin ? ` · ${fmtHours(cap.protectedMin)} protégées cette semaine` : ''}`}
         />
         <Kpi icon={Target} label="Disponible pour les objectifs" value={fmtHours(cap.goalMin)} sub={`${settings.allocationPct} % du libre exploitable`} />
       </div>
@@ -244,6 +255,81 @@ export default function Capacity() {
                 <Plus className="h-3 w-3" /> {q.title}
               </Button>
             ))}
+          </div>
+
+          {/* Jours et plages protégés */}
+          <div className="mt-8">
+            <SectionTitle
+              icon={ShieldCheck}
+              action={
+                <Button size="sm" onClick={() => openModal('protection')}>
+                  <Plus className="h-3.5 w-3.5" /> Protéger
+                </Button>
+              }
+            >
+              Jours et plages protégés ({protections.length})
+            </SectionTitle>
+            <p className="-mt-1 mb-3 text-xs text-zinc-500">
+              Temps libre que vous réservez (repos, famille, congés) : ni le plan ni la replanification n'y placent de tâche.
+            </p>
+            {protections.length > 0 && (
+              <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                {protections.map((p) => {
+                  const past = p.kind === 'dates' && (p.to || p.from) < T;
+                  return (
+                    <div key={p.id} className={cx('flex flex-wrap items-center gap-3 px-4 py-2.5', past && 'opacity-50')}>
+                      <span
+                        className="h-8 w-1.5 shrink-0 rounded-full text-indigo-500"
+                        style={{ background: 'repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 5px)' }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium">{p.title}</div>
+                        <div className="mt-0.5 text-xs tabular-nums text-zinc-500">
+                          {p.allDay ? 'Journée entière' : `${p.start} – ${p.end}${timeToMin(p.end) <= timeToMin(p.start) ? ' (+1 j)' : ''}`}
+                          {p.kind === 'dates' &&
+                            ` · ${p.to && p.to !== p.from ? `du ${fmtDate(p.from)} au ${fmtDate(p.to)}` : `le ${fmtDate(p.from)}`}${past ? ' (passé)' : ''}`}
+                        </div>
+                      </div>
+                      {p.kind === 'weekly' && (
+                        <div className="flex gap-0.5">
+                          {WEEKDAYS.map((d, i) => (
+                            <span
+                              key={d}
+                              className={cx(
+                                'flex h-6 w-7 items-center justify-center rounded text-[10px] font-medium',
+                                p.days?.includes(i) ? 'bg-indigo-600 text-white' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
+                              )}
+                            >
+                              {d.slice(0, 2)}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div className="flex">
+                        <IconButton title="Modifier" onClick={() => openModal('protection', { protection: p })}>
+                          <Pencil />
+                        </IconButton>
+                        <IconButton
+                          title="Supprimer"
+                          className="hover:!text-red-600"
+                          onClick={() => window.confirm(`Supprimer « ${p.title} » ?`) && actions.deleteProtection(p.id)}
+                        >
+                          <Trash2 />
+                        </IconButton>
+                      </div>
+                    </div>
+                  );
+                })}
+              </Card>
+            )}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-zinc-500">Exemples :</span>
+              {PROTECTION_PRESETS.map((q) => (
+                <Button key={q.title} size="sm" variant="ghost" onClick={() => openModal('protection', { defaults: q })}>
+                  <Plus className="h-3 w-3" /> {q.title}
+                </Button>
+              ))}
+            </div>
           </div>
         </section>
 

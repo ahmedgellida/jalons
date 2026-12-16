@@ -7,7 +7,7 @@
 // de maintenant, en respectant la part du temps libre allouée aux objectifs chaque jour.
 // Ordre : priorité de l'objectif, date cible de l'étape, date d'origine.
 import { addDays, minToTime, timeToMin, todayISO } from './dates';
-import { freeSlots, prayerBusy, total, weekdayOf } from './capacity';
+import { blockedIntervals, freeSlots, total, weekdayOf } from './capacity';
 
 export const MISSED_GRACE = 30;
 export const SEARCH_DAYS = 60;
@@ -67,9 +67,9 @@ export function reschedule(state, idx, now = new Date()) {
   const days = [];
   for (let i = 0; i < SEARCH_DAYS; i++) {
     const date = addDays(today, i);
-    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...prayerBusy(date, settings)]);
+    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, state.protections)]);
     if (i === 0) slots = slots.map(([a, b]) => [Math.max(a, startMin), b]).filter(([a, b]) => b - a >= MIN);
-    const free = freeSlots(state.commitments, weekdayOf(date), settings, prayerBusy(date, settings));
+    const free = freeSlots(state.commitments, weekdayOf(date), settings, blockedIntervals(date, settings, state.protections));
     const budget = Math.floor((total(free) * settings.allocationPct) / 100) - (used[date] || 0);
     days.push({ date, slots, budget });
   }

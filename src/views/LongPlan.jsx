@@ -183,7 +183,7 @@ export default function LongPlan() {
   const [applied, setApplied] = useState(null);
 
   const plan = useMemo(() => generatePlan(state, idx, opts), [state, idx, opts]);
-  const cap = weeklyCapacity(state.commitments, { ...state.settings, ...opts });
+  const cap = weeklyCapacity(state.commitments, { ...state.settings, ...opts }, undefined, state.protections);
 
   // Numérotation des sessions d'une même tâche (1/n, 2/n…).
   const placements = useMemo(() => {

@@ -166,6 +166,7 @@ export function createSeed(theme, { demo = false } = {}) {
     timeEntries: demo ? timeEntries : [],
     commitments: defaultCommitments(),
     reviews: [],
+    protections: [],
     commitmentsVersion: COMMITMENTS_VERSION,
     activeTimer: null,
   };

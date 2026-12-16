@@ -47,6 +47,7 @@ export function migrate(data) {
     ...s,
     commitments: s.commitments || [],
     reviews: s.reviews || [],
+    protections: s.protections || [],
     settings: {
       ...DEFAULT_SETTINGS,
       ...s.settings,
@@ -232,6 +233,13 @@ export function reducer(state, a) {
       return { ...state, commitments: state.commitments.map((c) => (c.id === a.id ? { ...c, ...a.patch } : c)) };
     case 'commitment/delete':
       return { ...state, commitments: state.commitments.filter((c) => c.id !== a.id) };
+
+    case 'protection/add':
+      return { ...state, protections: [...(state.protections || []), a.protection] };
+    case 'protection/update':
+      return { ...state, protections: (state.protections || []).map((p) => (p.id === a.id ? { ...p, ...a.patch } : p)) };
+    case 'protection/delete':
+      return { ...state, protections: (state.protections || []).filter((p) => p.id !== a.id) };
 
     // ── Temps ──
     case 'time/add':
@@ -458,6 +466,9 @@ export function StoreProvider({ children }) {
       addCommitment: (data) => dispatch({ type: 'commitment/add', commitment: { id: uid(), ...data } }),
       updateCommitment: (id, patch) => dispatch({ type: 'commitment/update', id, patch }),
       deleteCommitment: (id) => dispatch({ type: 'commitment/delete', id }),
+      addProtection: (data) => dispatch({ type: 'protection/add', protection: { id: uid(), ...data } }),
+      updateProtection: (id, patch) => dispatch({ type: 'protection/update', id, patch }),
+      deleteProtection: (id) => dispatch({ type: 'protection/delete', id }),
 
       addTimeEntry: (entry) => dispatch({ type: 'time/add', entry }),
       deleteTimeEntry: (id) => dispatch({ type: 'time/delete', id }),

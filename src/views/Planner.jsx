@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { AlertTriangle, CalendarClock, CalendarPlus, CalendarSync, ChevronLeft, ChevronRight, Inbox, Play, Plus, Repeat } from 'lucide-react';
+import { AlertTriangle, CalendarClock, ShieldCheck, CalendarPlus, CalendarSync, ChevronLeft, ChevronRight, Inbox, Play, Plus, Repeat } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, TASK_STATUS } from '../lib/constants';
+import { protectedIntervals } from '../lib/capacity';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
@@ -73,6 +74,34 @@ function DropZone({ date, children, className }) {
   );
 }
 
+/** Temps protégés d'un jour (le plan n'y place rien). */
+function ProtectedChips({ date, compact = false }) {
+  const { state } = useStore();
+  const prot = protectedIntervals(state.protections, date);
+  if (!prot.length) return null;
+  return (
+    <div className={cx('flex flex-wrap gap-1', compact && 'mb-1.5 px-1')}>
+      {prot.map(([a, b, p]) => (
+        <span
+          key={`${p.id}-${a}`}
+          title={`Temps protégé : ${p.title}`}
+          className="inline-flex max-w-full items-center gap-1 truncate rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300"
+        >
+          <ShieldCheck className="h-3 w-3 shrink-0" />
+          <span className="truncate">{compact ? (b - a >= 1440 ? p.title : `${minToTime(a)}–${minToTime(b % 1440)}`) : `${p.title} · ${b - a >= 1440 ? 'journée entière' : `${minToTime(a)}–${minToTime(b % 1440)}`}`}</span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+const inProtected = (prot, t) => {
+  if (!t.startTime) return false;
+  const s = timeToMin(t.startTime);
+  const e = s + (t.estimatedMinutes || 0);
+  return prot.some(([a, b]) => s < b && a < e);
+};
+
 function DayView({ date }) {
   const { state } = useStore();
   const { openModal } = useUI();
@@ -80,9 +109,11 @@ function DayView({ date }) {
   const timed = tasks.filter((t) => t.startTime);
   const untimed = tasks.filter((t) => !t.startTime);
   const planned = tasks.reduce((s, t) => s + t.estimatedMinutes, 0);
+  const prot = protectedIntervals(state.protections, date);
 
   return (
     <DropZone date={date} className="space-y-4 rounded-xl transition">
+      <ProtectedChips date={date} />
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500">
         <span>{tasks.length} tâche(s)</span>
         <span>Charge planifiée : <span className="font-medium text-zinc-700 dark:text-zinc-300">{fmtMinutes(planned)}</span></span>
@@ -100,6 +131,11 @@ function DayView({ date }) {
               </div>
               <div className="min-w-0 flex-1">
                 <TaskRow task={t} showGoal draggable />
+                {inProtected(prot, t) && (
+                  <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400">
+                    <ShieldCheck className="h-3 w-3" /> Programmée sur un temps protégé
+                  </p>
+                )}
               </div>
             </li>
           ))}
@@ -157,6 +193,7 @@ function WeekView({ days, onPickDay }) {
                 <span className="text-xs font-medium capitalize text-zinc-500">{fmtDate(d, { weekday: 'short' })}</span>
                 <span className={cx('text-lg font-semibold tabular-nums', isToday && 'text-indigo-600 dark:text-indigo-400')}>{fmtDate(d, { day: 'numeric' })}</span>
               </button>
+              <ProtectedChips date={d} compact />
               <div className="flex-1 space-y-1.5">
                 {tasks.map((t) => (
                   <WeekCard key={t.id} task={t} />

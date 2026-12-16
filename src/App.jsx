@@ -16,6 +16,7 @@ import CommitmentFormModal from './components/CommitmentFormModal';
 import CalendarExportModal from './components/CalendarExportModal';
 import RescheduleModal from './components/RescheduleModal';
 import RescheduleBanner from './components/RescheduleBanner';
+import ProtectionFormModal from './components/ProtectionFormModal';
 import Dashboard from './views/Dashboard';
 import GoalsView from './views/GoalsView';
 import GoalDetail from './views/GoalDetail';
@@ -34,6 +35,7 @@ const MODALS = {
   commitment: CommitmentFormModal,
   calendar: CalendarExportModal,
   reschedule: RescheduleModal,
+  protection: ProtectionFormModal,
 };
 
 // Navigation par hash : #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan

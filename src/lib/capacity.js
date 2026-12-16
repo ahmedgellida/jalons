@@ -1,6 +1,6 @@
 // Calcul du temps disponible à partir des activités obligatoires.
 // Les intervalles sont exprimés en minutes depuis minuit : [début, fin[.
-import { parseISO, timeToMin, todayISO, weekDays } from './dates';
+import { addDays, parseISO, timeToMin, todayISO, weekDays } from './dates';
 import { prayerIntervals } from './prayer';
 
 /** 0 = lundi … 6 = dimanche */
@@ -76,16 +76,57 @@ export function commitmentWeeklyMinutes(c) {
 export const prayerBusy = (iso, settings) => prayerIntervals(iso, settings).map(([a, b]) => [a, b]);
 
 /**
+ * Plages protégées d'une date : [début, fin, protection].
+ * Temps libre volontairement réservé (repos, famille, congés) : jamais utilisé par le plan
+ * ni par la replanification, mais non compté comme activité obligatoire.
+ * - kind 'weekly' : jours de la semaine (0 = lundi) ; 'dates' : du `from` au `to` inclus.
+ * - allDay, ou start–end (une plage qui passe minuit déborde sur le lendemain).
+ */
+export function protectedIntervals(protections = [], iso) {
+  const out = [];
+  const applies = (p, date) =>
+    p.kind === 'dates' ? date >= p.from && date <= (p.to || p.from) : (p.days || []).includes(weekdayOf(date));
+  const prev = addDays(iso, -1);
+  for (const p of protections) {
+    if (p.allDay) {
+      if (applies(p, iso)) out.push([0, 1440, p]);
+      continue;
+    }
+    const s = timeToMin(p.start);
+    const e = timeToMin(p.end);
+    if (e > s) {
+      if (applies(p, iso)) out.push([s, e, p]);
+    } else {
+      if (applies(p, iso)) out.push([s, 1440, p]);
+      if (e > 0 && applies(p, prev)) out.push([0, e, p]);
+    }
+  }
+  return out;
+}
+
+/** Tout ce que le plan doit éviter à une date, en plus des activités : prières + plages protégées. */
+export const blockedIntervals = (iso, settings, protections) => [
+  ...prayerBusy(iso, settings),
+  ...protectedIntervals(protections, iso).map(([a, b]) => [a, b]),
+];
+
+/**
  * Synthèse hebdomadaire (semaine contenant refDate, les prières variant chaque jour) :
  * temps obligatoire, libre, planifiable et alloué aux objectifs.
  */
-export function weeklyCapacity(commitments, settings, refDate = todayISO()) {
+export function weeklyCapacity(commitments, settings, refDate = todayISO(), protections = []) {
   const days = weekDays(refDate).map((date, d) => {
     const prayers = prayerIntervals(date, settings);
     const prayerIv = prayers.map(([a, b]) => [a, b]);
+    const prot = protectedIntervals(protections, date);
     const busy = mergeIntervals([...busyIntervals(commitments, d), ...prayerIv]);
-    const slots = freeSlots(commitments, d, settings, prayerIv);
-    return { weekday: d, date, prayers, busy, slots, busyMin: total(busy), freeMin: 1440 - total(busy), plannableMin: total(slots) };
+    const unprotected = freeSlots(commitments, d, settings, prayerIv);
+    const slots = freeSlots(commitments, d, settings, [...prayerIv, ...prot.map(([a, b]) => [a, b])]);
+    return {
+      weekday: d, date, prayers, protected: prot, busy, slots,
+      busyMin: total(busy), freeMin: 1440 - total(busy), plannableMin: total(slots),
+      protectedMin: Math.max(0, total(unprotected) - total(slots)),
+    };
   });
   const sum = (k) => days.reduce((s, x) => s + x[k], 0);
   const byType = {};
@@ -99,6 +140,7 @@ export function weeklyCapacity(commitments, settings, refDate = todayISO()) {
     busyMin: sum('busyMin'),
     freeMin: sum('freeMin'),
     plannableMin,
+    protectedMin: sum('protectedMin'),
     goalMin: Math.round((plannableMin * settings.allocationPct) / 100),
   };
 }
