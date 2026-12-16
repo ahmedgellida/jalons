@@ -2,8 +2,9 @@
 //
 // • Une seule ligne par utilisateur dans la table `sync_state` : le même instantané chiffré
 //   (AES-GCM, phrase secrète) que pour GitHub. Supabase ne voit qu'un texte illisible.
-// • Connexion par code à usage unique reçu par e-mail (pas de lien : sur iPhone, un lien
-//   s'ouvrirait dans Safari et non dans l'application installée).
+// • Connexion par e-mail + mot de passe (fonctionne avec les e-mails par défaut de Supabase),
+//   ou par code à usage unique si le projet a un SMTP personnel (modèles d'e-mail avec {{ .Token }}).
+//   Pas de connexion par lien : sur iPhone, un lien s'ouvrirait dans Safari et non dans l'application.
 // • Row Level Security : chaque compte ne peut lire et écrire que sa propre ligne
 //   (voir supabase/schema.sql).
 // • Realtime : une modification faite sur l'autre appareil déclenche aussitôt un échange.
@@ -36,6 +37,10 @@ export async function getClient(cfg) {
 
 function frError(error) {
   const m = String(error?.message || error || '');
+  if (/invalid login credentials/i.test(m)) return 'E-mail ou mot de passe incorrect.';
+  if (/email not confirmed/i.test(m)) return 'Adresse pas encore confirmée : cliquez sur le lien « Confirm your mail » reçu par e-mail, puis sur « Se connecter ».';
+  if (/already registered|already exists/i.test(m)) return 'Ce compte existe déjà : utilisez « Se connecter ».';
+  if (/password should be at least|weak password/i.test(m)) return 'Mot de passe trop court ou trop simple (8 caractères minimum conseillés).';
   if (/rate limit|too many|only request this after/i.test(m)) return 'Trop de demandes de code : patientez une minute puis réessayez.';
   if (/expired|invalid/i.test(m) && /otp|token/i.test(m)) return 'Code incorrect ou expiré : demandez un nouveau code.';
   if (/signups not allowed|signup.*disabled/i.test(m)) return 'Les inscriptions sont fermées sur ce projet Supabase (adresse non autorisée).';
@@ -50,6 +55,26 @@ export async function sendCode(cfg, email) {
   const sb = await getClient(cfg);
   const { error } = await sb.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
   if (error) throw new Error(frError(error));
+}
+
+/** Connexion par e-mail et mot de passe ; renvoie l'utilisateur. */
+export async function signInPassword(cfg, email, password) {
+  const sb = await getClient(cfg);
+  const { data, error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new Error(frError(error));
+  return data.user;
+}
+
+/**
+ * Création du compte. Renvoie l'utilisateur s'il est connecté tout de suite (confirmation d'e-mail
+ * désactivée sur le projet), sinon null : il faut d'abord cliquer le lien de confirmation reçu.
+ */
+export async function signUpPassword(cfg, email, password) {
+  const sb = await getClient(cfg);
+  const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: 'https://ahmedgellida.github.io/jalons/' } });
+  if (error) throw new Error(frError(error));
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error(frError('already registered'));
+  return data.session ? data.user : null;
 }
 
 /** Vérifie le code reçu ; renvoie l'utilisateur connecté. */

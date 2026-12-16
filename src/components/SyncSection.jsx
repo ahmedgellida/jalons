@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Database, ExternalLink, Github, Laptop, Mail, RefreshCw, Smartphone } from 'lucide-react';
 import { useStore } from '../store/store';
 import { createGist, encryptSnapshot, findGist, getConfig, getStatus, isConfigured, providerOf, pullRemote, pushRemote, setConfig, snapshot, subscribeStatus } from '../lib/sync';
-import { builtInProject, projectOf, sendCode, signOutSupabase, verifyCode } from '../lib/supabaseSync';
+import { builtInProject, projectOf, sendCode, signInPassword, signOutSupabase, signUpPassword, verifyCode } from '../lib/supabaseSync';
 import { fetchRemote } from './SyncManager';
 import { Button, Field, inputCls } from './ui';
 
@@ -30,6 +30,8 @@ export default function SyncSection() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [codeSent, setCodeSent] = useState(false);
+  const [authMode, setAuthMode] = useState('password'); // 'password' | 'code' (code : SMTP personnel requis)
+  const [accountPw, setAccountPw] = useState('');
 
   const sbProject = { url: sbUrl, key: sbKey };
 
@@ -49,13 +51,25 @@ export default function SyncSection() {
     }
   };
 
-  const connectSupabase = async () => {
-    if (!/^\d{6,10}$/.test(code.replace(/\s/g, ''))) return setMsg('Saisissez le code à chiffres reçu par e-mail.');
+  const checkProject = () => {
+    if (!builtInProject() && (!sbUrl.trim() || !sbKey.trim())) return 'Renseignez l’URL du projet et la clé publique (Supabase → Project Settings → API Keys).';
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return 'Adresse e-mail invalide.';
+    return '';
+  };
+
+  /** Connexion (getUser renvoie l'utilisateur Supabase, ou null s'il faut d'abord confirmer l'e-mail). */
+  const connectSupabase = async (getUser) => {
+    const err = checkProject();
+    if (err) return setMsg(err);
     if (pass.length < 8) return setMsg('Choisissez une phrase secrète de 8 caractères minimum (la même sur chaque appareil).');
     setBusy(true);
     setMsg('');
     try {
-      const user = await verifyCode(sbProject, email, code);
+      const user = await getUser();
+      if (!user) {
+        setMsg('Compte créé. Ouvrez l’e-mail « Confirm your email address » reçu de Supabase, cliquez sur le lien, puis revenez ici et cliquez sur « Se connecter ».');
+        return;
+      }
       const { url, key } = projectOf(sbProject);
       const c = { provider: 'supabase', url: builtInProject() ? undefined : url, key: builtInProject() ? undefined : key, email: user.email || email.trim(), userId: user.id, passphrase: pass };
       const text = await pullRemote(c);
@@ -103,6 +117,7 @@ export default function SyncSection() {
     setPass('');
     setCode('');
     setCodeSent(false);
+    setAccountPw('');
     setMsg(text);
   };
 
@@ -207,7 +222,7 @@ export default function SyncSection() {
           {provider === 'supabase' ? (
             <>
               <p className="text-zinc-600 dark:text-zinc-400">
-                Connexion par code reçu par e-mail, échanges instantanés entre appareils. Les données restent chiffrées avec votre phrase secrète : Supabase ne voit
+                Connexion par e-mail et mot de passe, échanges instantanés entre appareils. Les données restent chiffrées avec votre phrase secrète : Supabase ne voit
                 qu'un texte illisible.
               </p>
               {!builtInProject() && (
@@ -223,24 +238,80 @@ export default function SyncSection() {
               <Field label="Adresse e-mail">
                 <div className="flex gap-2">
                   <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="vous@exemple.com" autoComplete="email" />
-                  <Button size="sm" disabled={busy} onClick={askCode} className="shrink-0">
-                    <Mail className="h-3.5 w-3.5" /> {codeSent ? 'Renvoyer' : 'Recevoir le code'}
-                  </Button>
+                  {authMode === 'code' && (
+                    <Button size="sm" disabled={busy} onClick={askCode} className="shrink-0">
+                      <Mail className="h-3.5 w-3.5" /> {codeSent ? 'Renvoyer' : 'Recevoir le code'}
+                    </Button>
+                  )}
                 </div>
               </Field>
-              {codeSent && (
-                <>
+              {authMode === 'password' ? (
+                <Field label="Mot de passe du compte Supabase">
+                  <input type="password" autoComplete="current-password" className={inputCls} value={accountPw} onChange={(e) => setAccountPw(e.target.value)} />
+                </Field>
+              ) : (
+                codeSent && (
                   <Field label="Code reçu par e-mail">
                     <input inputMode="numeric" autoComplete="one-time-code" className={inputCls} value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" />
                   </Field>
-                  <Field label="Phrase secrète (8 caractères minimum, la même sur chaque appareil)">
+                )
+              )}
+              {(authMode === 'password' || codeSent) && (
+                <>
+                  <Field label="Phrase secrète de chiffrement (8 caractères minimum, la même sur chaque appareil)">
                     <input type="password" autoComplete="new-password" className={inputCls} value={pass} onChange={(e) => setPass(e.target.value)} />
                   </Field>
-                  <Button size="sm" variant="primary" disabled={busy} onClick={connectSupabase}>
-                    <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Activer la synchronisation
-                  </Button>
+                  <p className="text-zinc-500">
+                    Le mot de passe ouvre votre compte Supabase ; la phrase secrète chiffre vos données et n’est jamais envoyée. Choisissez-les différents.
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {authMode === 'password' ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={busy}
+                          onClick={() => (accountPw ? connectSupabase(() => signInPassword(sbProject, email, accountPw)) : setMsg('Saisissez le mot de passe du compte.'))}
+                        >
+                          <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Se connecter
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={busy}
+                          onClick={() =>
+                            accountPw.length >= 8
+                              ? connectSupabase(() => signUpPassword(sbProject, email, accountPw))
+                              : setMsg('Choisissez un mot de passe de compte de 8 caractères minimum.')
+                          }
+                        >
+                          Créer le compte (première fois)
+                        </Button>
+                      </>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        disabled={busy}
+                        onClick={() =>
+                          /^\d{6,10}$/.test(code.replace(/\s/g, '')) ? connectSupabase(() => verifyCode(sbProject, email, code)) : setMsg('Saisissez le code à chiffres reçu par e-mail.')
+                        }
+                      >
+                        <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Activer la synchronisation
+                      </Button>
+                    )}
+                  </div>
                 </>
               )}
+              <button
+                type="button"
+                className="text-zinc-500 underline"
+                onClick={() => {
+                  setAuthMode(authMode === 'password' ? 'code' : 'password');
+                  setMsg('');
+                }}
+              >
+                {authMode === 'password' ? 'Utiliser plutôt un code reçu par e-mail (SMTP personnel requis)' : 'Utiliser plutôt e-mail + mot de passe'}
+              </button>
             </>
           ) : (
           <>

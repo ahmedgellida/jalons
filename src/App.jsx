@@ -53,6 +53,11 @@ const MODALS = {
   newDates: NewDateModal,
 };
 
+// Retour du lien de confirmation Supabase (#access_token=… ou #error=…) : on nettoie l'adresse.
+if (typeof window !== 'undefined' && /(^#|&)(access_token|error_description|error)=/.test(window.location.hash)) {
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/dashboard`);
+}
+
 // Navigation par hash : #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan
 const parseHash = () => {
   const [, view = 'dashboard', goalId = null] = window.location.hash.split('/');
