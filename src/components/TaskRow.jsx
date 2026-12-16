@@ -1,9 +1,10 @@
 import {
-  CalendarDays, CalendarPlus, CheckCircle2, Circle, Clock, Hourglass, Pencil, Play, Repeat, SkipForward, Square, Timer, Trash2,
+  CalendarDays, CalendarPlus, CalendarSync, CheckCircle2, Circle, Clock, Hourglass, Pencil, Play, Repeat, SkipForward, Square, Timer, Trash2,
 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, RECURRENCE, TASK_STATUS } from '../lib/constants';
 import { fmtDate, fmtMinutes, slotLabel, todayISO } from '../lib/dates';
+import { googleCalendarUrl } from '../lib/ics';
 import { Badge, IconButton, cx } from './ui';
 
 export default function TaskRow({ task, showGoal = false, draggable = false }) {
@@ -105,6 +106,11 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
           {!done && (
             <IconButton title="Planifier" onClick={() => openModal('schedule', { taskId: task.id })}>
               <CalendarPlus />
+            </IconButton>
+          )}
+          {!done && task.date && (
+            <IconButton title="Ajouter à Google Agenda" onClick={() => window.open(googleCalendarUrl(task, idx), '_blank', 'noopener')}>
+              <CalendarSync />
             </IconButton>
           )}
           {!done && task.date && (

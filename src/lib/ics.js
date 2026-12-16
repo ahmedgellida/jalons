@@ -1,0 +1,116 @@
+// Export du planning vers un agenda (Google Agenda, Outlook, Apple Calendrier).
+// - buildICS : fichier iCalendar (RFC 5545) des tâches planifiées, à importer ;
+// - googleCalendarUrl : lien « ajouter cet événement » pré-rempli pour une tâche.
+// Les heures sont converties en UTC depuis l'heure locale de l'appareil.
+import { addDays, parseISO, todayISO } from './dates';
+
+const APP_URL = 'https://ahmedgellida.github.io/jalons/';
+const p2 = (n) => String(n).padStart(2, '0');
+
+export const utcStamp = (d) =>
+  `${d.getUTCFullYear()}${p2(d.getUTCMonth() + 1)}${p2(d.getUTCDate())}T${p2(d.getUTCHours())}${p2(d.getUTCMinutes())}${p2(d.getUTCSeconds())}Z`;
+const dayStamp = (iso) => iso.replaceAll('-', '');
+
+/** Début et fin d'une tâche (null si elle n'a pas d'heure). */
+export function taskSpan(t) {
+  if (!t.date || !t.startTime) return null;
+  const [h, m] = t.startTime.split(':').map(Number);
+  const start = parseISO(t.date);
+  start.setHours(h, m, 0, 0);
+  return { start, end: new Date(start.getTime() + Math.max(5, t.estimatedMinutes || 30) * 60000) };
+}
+
+const esc = (s) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+
+/** Replie une ligne à 75 octets (UTF-8), sans couper un caractère. */
+function fold(line) {
+  const enc = new TextEncoder();
+  if (enc.encode(line).length <= 75) return line;
+  const parts = [];
+  let cur = '';
+  let bytes = 0;
+  for (const ch of line) {
+    const b = enc.encode(ch).length;
+    if (bytes + b > (parts.length ? 74 : 75)) {
+      parts.push(cur);
+      cur = '';
+      bytes = 0;
+    }
+    cur += ch;
+    bytes += b;
+  }
+  parts.push(cur);
+  return parts.join('\r\n ');
+}
+
+function details(t, idx) {
+  const goal = idx.goalById[t.goalId];
+  const ms = t.milestoneId ? idx.milestoneById?.[t.milestoneId] : null;
+  return [goal && `Objectif : ${goal.title}`, ms && `Étape : ${ms.title}`, t.notes, `Jalons : ${APP_URL}#/planner`].filter(Boolean).join('\n');
+}
+
+export const PERIODS = [
+  { value: 7, label: '7 prochains jours' },
+  { value: 30, label: '30 prochains jours' },
+  { value: 90, label: '3 prochains mois' },
+  { value: 0, label: 'Tout ce qui est planifié' },
+];
+
+/** Tâches exportées : non terminées, datées entre aujourd'hui et aujourd'hui + days (0 = sans limite). */
+export function exportableTasks(state, { days = 30, allDay = false } = {}) {
+  const from = todayISO();
+  const to = days ? addDays(from, days - 1) : '9999-12-31';
+  return state.tasks
+    .filter((t) => t.status !== 'done' && t.date && t.date >= from && t.date <= to && (t.startTime || allDay))
+    .sort((a, b) => (a.date + (a.startTime || '')).localeCompare(b.date + (b.startTime || '')));
+}
+
+/**
+ * Fichier .ics. Chaque tâche garde le même UID d'un export à l'autre, avec un SEQUENCE
+ * croissant (date de modification) : un agenda qui gère les mises à jour remplace l'événement.
+ * lead : minutes d'alarme avant le début (-1 = aucune).
+ */
+export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, now = new Date() } = {}) {
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Jalons//Planning//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Jalons'];
+  const tasks = exportableTasks(state, { days, allDay });
+  for (const t of tasks) {
+    const span = taskSpan(t);
+    const goal = idx.goalById[t.goalId];
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:${t.id}@jalons`,
+      `DTSTAMP:${utcStamp(now)}`,
+      `SEQUENCE:${Math.max(0, Math.floor((t.updatedAt || 0) / 1000) - 1700000000)}`,
+      ...(span ? [`DTSTART:${utcStamp(span.start)}`, `DTEND:${utcStamp(span.end)}`] : [`DTSTART;VALUE=DATE:${dayStamp(t.date)}`, `DTEND;VALUE=DATE:${dayStamp(addDays(t.date, 1))}`]),
+      `SUMMARY:${esc(t.title)}`,
+      `DESCRIPTION:${esc(details(t, idx))}`,
+      ...(goal ? [`CATEGORIES:${esc(goal.title)}`] : []),
+      'TRANSP:OPAQUE'
+    );
+    if (span && lead >= 0) {
+      lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(t.title)}`, `TRIGGER:-PT${lead}M`, 'END:VALARM');
+    }
+    lines.push('END:VEVENT');
+  }
+  lines.push('END:VCALENDAR');
+  return { text: lines.map(fold).join('\r\n') + '\r\n', count: tasks.length };
+}
+
+export function downloadICS(text, name = `jalons-${todayISO()}.ics`) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+
+/** Lien Google Agenda pré-rempli (s'ouvre dans l'appli Google Agenda sur téléphone). */
+export function googleCalendarUrl(t, idx) {
+  const span = taskSpan(t);
+  const dates = span ? `${utcStamp(span.start)}/${utcStamp(span.end)}` : `${dayStamp(t.date)}/${dayStamp(addDays(t.date, 1))}`;
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: t.title, dates, details: details(t, idx) });
+  return `https://calendar.google.com/calendar/render?${q}`;
+}

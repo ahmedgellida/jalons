@@ -13,6 +13,7 @@ import ScheduleModal from './components/ScheduleModal';
 import TimeEntryModal from './components/TimeEntryModal';
 import SettingsModal from './components/SettingsModal';
 import CommitmentFormModal from './components/CommitmentFormModal';
+import CalendarExportModal from './components/CalendarExportModal';
 import Dashboard from './views/Dashboard';
 import GoalsView from './views/GoalsView';
 import GoalDetail from './views/GoalDetail';
@@ -29,6 +30,7 @@ const MODALS = {
   time: TimeEntryModal,
   settings: SettingsModal,
   commitment: CommitmentFormModal,
+  calendar: CalendarExportModal,
 };
 
 // Navigation par hash : #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan

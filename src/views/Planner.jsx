@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, Inbox, Play, Plus, Repeat } from 'lucide-react';
+import { AlertTriangle, CalendarPlus, CalendarSync, ChevronLeft, ChevronRight, Inbox, Play, Plus, Repeat } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, TASK_STATUS } from '../lib/constants';
@@ -271,6 +271,9 @@ export default function Planner() {
           <p className="mt-1 text-sm capitalize text-zinc-500">{title}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" onClick={() => openModal('calendar')} title="Exporter vers Google Agenda">
+            <CalendarSync className="h-3.5 w-3.5" /> Google Agenda
+          </Button>
           <div className="inline-flex rounded-md border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
             {[
               ['day', 'Jour'],
