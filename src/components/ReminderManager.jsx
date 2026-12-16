@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CalendarDays, Check, ClipboardCheck, Clock, Play, Repeat, X } from 'lucide-react';
+import { Bell, CalendarDays, Check, ClipboardCheck, Clock, Flag, Play, Repeat, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { dueReminders, getLog, getReminderConfig, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
 import { todayISO } from '../lib/dates';
@@ -28,6 +28,12 @@ export default function ReminderManager() {
     for (const r of due) log[r.key] = 'sent';
     saveLog(log);
     // Bilan mensuel : une seule notification par mois sur cet appareil.
+    // Échéances annoncées : mémorisées sur cet appareil (les clés qui ne sont plus d'actualité sont oubliées).
+    const dl = due.find((r) => r.kind === 'deadline');
+    if (dl) {
+      const c = getReminderConfig();
+      setReminderConfig({ ...c, deadlineNotified: [...new Set([...(c.deadlineNotified || []).slice(-200), ...dl.deadlineKeys])] });
+    }
     const rep = due.find((r) => r.kind === 'report');
     if (rep) {
       const c = getReminderConfig();
@@ -99,6 +105,8 @@ export default function ReminderManager() {
                 <Repeat className="h-4 w-4" />
               ) : t.kind === 'review' ? (
                 <ClipboardCheck className="h-4 w-4" />
+              ) : t.kind === 'deadline' ? (
+                <Flag className="h-4 w-4" />
               ) : (
                 <CalendarDays className="h-4 w-4" />
               )}
@@ -112,7 +120,19 @@ export default function ReminderManager() {
             </IconButton>
           </div>
           <div className="mt-2 flex justify-end gap-2">
-            {t.kind === 'review' ? (
+            {t.kind === 'deadline' ? (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  if (t.goalId) navigate('goal', t.goalId);
+                  else navigate('dashboard');
+                  dismiss(t.key);
+                }}
+              >
+                Voir
+              </Button>
+            ) : t.kind === 'review' ? (
               <>
                 <Button size="sm" onClick={() => snooze(t.key, 60)}>
                   <Clock className="h-3.5 w-3.5" /> Dans 1 h

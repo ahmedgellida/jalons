@@ -6,6 +6,7 @@ import { fmtMinutes, timeToMin, todayISO } from './dates';
 import { doneDates, habitsForDay } from './habits';
 import { pendingReport, pendingTitle } from './monthlyReport';
 import { pendingReview } from './reviewReminder';
+import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
 
 const CFG_KEY = 'jalons-reminders';
 const LOG_KEY = 'jalons-reminders-log';
@@ -115,6 +116,18 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
   // Revue hebdomadaire : une fois par jour au plus, tant qu'elle n'est pas enregistrée.
   const rv = pendingReview(state, idx, now, cfg.morningTime || '08:00');
   if (rv && ready(`v:${rv.week}`, true)) out.push({ key: `v:${rv.week}`, kind: 'review', week: rv.week, url: './#/review', title: rv.title, body: rv.body });
+
+  // Échéances : à partir de l'heure du résumé du matin, une notification groupée pour les étapes et objectifs
+  // qui entrent dans un nouveau stade (proche, aujourd'hui, dépassée) ; cfg.deadlineNotified retient ceux déjà annoncés.
+  const dr = deadlineReminderOf(state.settings);
+  if (dr.enabled && nowMin >= timeToMin(cfg.morningTime || '08:00')) {
+    const seen = new Set(cfg.deadlineNotified || []);
+    const fresh = upcomingDeadlines(state, idx, today, dr.days).filter((d) => !seen.has(d.key));
+    const n = deadlineNotification(fresh);
+    if (n && ready(`dl:${today}`, true)) {
+      out.push({ key: `dl:${today}`, kind: 'deadline', deadlineKeys: fresh.map((d) => d.key), goalId: fresh.length === 1 ? fresh[0].goalId : null, url: fresh.length === 1 ? `./#/goal/${fresh[0].goalId}` : './#/dashboard', ...n });
+    }
+  }
 
   const rep = pendingReport(state, idx, today);
   const fresh = rep && ((rep.month && cfg.reportNotified !== rep.month.ym) || (rep.year && cfg.yearNotified !== rep.year.year));

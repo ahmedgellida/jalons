@@ -58,6 +58,7 @@ export function migrate(data) {
       prayers: { ...DEFAULT_SETTINGS.prayers, ...s.settings?.prayers },
       backup: { ...DEFAULT_SETTINGS.backup, ...s.settings?.backup },
       reviewReminder: { ...DEFAULT_SETTINGS.reviewReminder, ...s.settings?.reviewReminder },
+      deadlineReminder: { ...DEFAULT_SETTINGS.deadlineReminder, ...s.settings?.deadlineReminder },
     },
   };
 }

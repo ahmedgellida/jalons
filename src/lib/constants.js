@@ -52,6 +52,7 @@ export const DEFAULT_SETTINGS = {
   autoEstimate: false, // ajuster les estimations chaque semaine selon le temps réel
   estimateAdjustedAt: null,
   autoSplit: false, // découper automatiquement les tâches trop longues
+  deadlineReminder: { enabled: true, days: 3 }, // rappel des échéances d'étapes et d'objectifs (jours avant)
   reviewReminder: { enabled: true, day: 6, time: '19:00' }, // rappel de revue : jour (0 = lundi … 6 = dimanche) et heure
   reportReminder: true, // rappel du bilan mensuel (1er → 7 du mois)
   reportSeenMonth: null, // dernier mois dont le bilan a été ouvert (AAAA-MM)

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store/store';
 import { reviewReminderOf } from '../lib/reviewReminder';
+import { deadlineReminderOf } from '../lib/deadlines';
 import { WEEKDAYS_LONG } from '../lib/constants';
 import { AlertTriangle, Bell, BellOff } from 'lucide-react';
 import { getReminderConfig, notifPermission, notifSupported, setReminderConfig, systemNotify } from '../lib/reminders';
@@ -14,6 +15,7 @@ export default function ReminderSection() {
   const [msg, setMsg] = useState('');
   const { state, actions } = useStore();
   const rr = reviewReminderOf(state.settings);
+  const dr = deadlineReminderOf(state.settings);
 
   const save = (patch) => {
     const next = { ...cfg, ...patch };
@@ -129,6 +131,37 @@ export default function ReminderSection() {
             <span className="mt-1 block text-zinc-500">
               Si la revue de la semaine n'est pas enregistrée, un rappel arrive au jour et à l'heure choisis (puis une fois par jour jusqu'à dimanche) ; le lundi matin,
               rattrapage pour la semaine écoulée. Réglage commun à tous vos appareils ; la notification suit les rappels de cet appareil.
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-start gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+          <input
+            type="checkbox"
+            className="mt-0.5 accent-indigo-600"
+            checked={dr.enabled}
+            onChange={(e) => actions.updateSettings({ deadlineReminder: { ...dr, enabled: e.target.checked } })}
+            aria-label="Rappel des échéances"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-zinc-700 dark:text-zinc-200">Rappel des échéances</span>
+              <select
+                className={inputCls + ' !w-auto'}
+                value={dr.days}
+                disabled={!dr.enabled}
+                onChange={(e) => actions.updateSettings({ deadlineReminder: { ...dr, days: Number(e.target.value) } })}
+                aria-label="Délai du rappel"
+              >
+                {[1, 2, 3, 5, 7, 14].map((n) => (
+                  <option key={n} value={n}>
+                    {n} jour{n > 1 ? 's' : ''} avant
+                  </option>
+                ))}
+              </select>
+            </div>
+            <span className="mt-1 block text-zinc-500">
+              Étapes et objectifs non terminés : carte « Échéances » sur le tableau de bord, et notification à l'heure du résumé du matin quand une date approche, arrive ou
+              est dépassée (une fois à chaque stade). Réglage commun à tous vos appareils.
             </span>
           </div>
         </div>

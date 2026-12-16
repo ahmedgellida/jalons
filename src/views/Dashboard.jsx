@@ -12,6 +12,7 @@ import GoalCard from '../components/GoalCard';
 import TaskRow from '../components/TaskRow';
 import HabitCheck from '../components/HabitCheck';
 import { MonthPriorities } from '../components/Priorities';
+import DeadlineCard from '../components/Deadlines';
 import { doneDates, habitsForDay } from '../lib/habits';
 
 function Kpi({ icon: Icon, label, value, sub, tone = 'default', children }) {
@@ -215,6 +216,9 @@ export default function Dashboard() {
           sub={atRisk.length ? atRisk.map((g) => g.title).join(', ') : 'Progression conforme au calendrier'}
         />
       </div>
+
+      {/* Échéances proches ou dépassées */}
+      <DeadlineCard />
 
       {/* Priorités du mois */}
       {(state.goals.length > 0 || (state.priorities || []).length > 0) && <MonthPriorities />}
