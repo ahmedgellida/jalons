@@ -5,6 +5,7 @@
 import { fmtMinutes, timeToMin, todayISO } from './dates';
 import { doneDates, habitsForDay } from './habits';
 import { pendingReport, pendingTitle } from './monthlyReport';
+import { pendingReview } from './reviewReminder';
 
 const CFG_KEY = 'jalons-reminders';
 const LOG_KEY = 'jalons-reminders-log';
@@ -111,6 +112,10 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
       });
     }
   }
+  // Revue hebdomadaire : une fois par jour au plus, tant qu'elle n'est pas enregistrée.
+  const rv = pendingReview(state, idx, now, cfg.morningTime || '08:00');
+  if (rv && ready(`v:${rv.week}`, true)) out.push({ key: `v:${rv.week}`, kind: 'review', week: rv.week, url: './#/review', title: rv.title, body: rv.body });
+
   const rep = pendingReport(state, idx, today);
   const fresh = rep && ((rep.month && cfg.reportNotified !== rep.month.ym) || (rep.year && cfg.yearNotified !== rep.year.year));
   if (fresh && nowMin >= timeToMin(cfg.morningTime || '08:00')) {

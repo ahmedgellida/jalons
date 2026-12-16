@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store/store';
+import { reviewReminderOf } from '../lib/reviewReminder';
+import { WEEKDAYS_LONG } from '../lib/constants';
 import { AlertTriangle, Bell, BellOff } from 'lucide-react';
 import { getReminderConfig, notifPermission, notifSupported, setReminderConfig, systemNotify } from '../lib/reminders';
 import { isIOS, isStandalone } from '../lib/install';
@@ -11,6 +13,7 @@ export default function ReminderSection() {
   const [perm, setPerm] = useState(notifPermission);
   const [msg, setMsg] = useState('');
   const { state, actions } = useStore();
+  const rr = reviewReminderOf(state.settings);
 
   const save = (patch) => {
     const next = { ...cfg, ...patch };
@@ -90,6 +93,45 @@ export default function ReminderSection() {
         {!notifSupported() && !iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Ce navigateur ne gère pas les notifications : rappels dans l'application seulement.</p>}
         {iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Sur iPhone, installez d'abord Jalons sur l'écran d'accueil (Partager → Sur l'écran d'accueil), puis activez les rappels depuis l'application installée.</p>}
         {msg && <p className="text-indigo-600 dark:text-indigo-400">{msg}</p>}
+        <div className="flex flex-wrap items-start gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+          <input
+            type="checkbox"
+            className="mt-0.5 accent-indigo-600"
+            checked={rr.enabled}
+            onChange={(e) => actions.updateSettings({ reviewReminder: { ...rr, enabled: e.target.checked } })}
+            aria-label="Rappel de revue hebdomadaire"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-zinc-700 dark:text-zinc-200">Rappel de revue hebdomadaire</span>
+              <select
+                className={inputCls + ' !w-auto'}
+                value={rr.day}
+                disabled={!rr.enabled}
+                onChange={(e) => actions.updateSettings({ reviewReminder: { ...rr, day: Number(e.target.value) } })}
+                aria-label="Jour du rappel"
+              >
+                {WEEKDAYS_LONG.map((d, i) => (
+                  <option key={d} value={i}>
+                    {d.toLowerCase()}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="time"
+                className={inputCls + ' !w-auto'}
+                value={rr.time}
+                disabled={!rr.enabled}
+                onChange={(e) => e.target.value && actions.updateSettings({ reviewReminder: { ...rr, time: e.target.value } })}
+                aria-label="Heure du rappel"
+              />
+            </div>
+            <span className="mt-1 block text-zinc-500">
+              Si la revue de la semaine n'est pas enregistrée, un rappel arrive au jour et à l'heure choisis (puis une fois par jour jusqu'à dimanche) ; le lundi matin,
+              rattrapage pour la semaine écoulée. Réglage commun à tous vos appareils ; la notification suit les rappels de cet appareil.
+            </span>
+          </div>
+        </div>
         <label className="flex items-start gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
           <input
             type="checkbox"
