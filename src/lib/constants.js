@@ -49,6 +49,8 @@ export const DEFAULT_SETTINGS = {
   allocationPct: 60, // part du temps libre consacrée aux objectifs
   minSlot: 30, // créneau libre minimal pris en compte (min)
   sessionMax: 60, // durée maximale d'une session élémentaire (min)
+  autoEstimate: false, // ajuster les estimations chaque semaine selon le temps réel
+  estimateAdjustedAt: null,
   autoSplit: false, // découper automatiquement les tâches trop longues
   reschedule: 'ask', // tâches en retard : 'ask' (proposer), 'auto' (à l'ouverture), 'off'
   // Horaires de prière calculés automatiquement (bloqués dans le temps disponible et le plan)

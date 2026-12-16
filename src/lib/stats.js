@@ -136,8 +136,8 @@ export function monthInsights(m, prev, state, idx) {
   if (neglected.length && m.elapsedDays >= 7) {
     out.push({ tone: 'warning', text: `Aucun temps ce mois-ci sur : ${neglected.map((g) => `« ${g.title} »`).join(', ')}. Planifiez au moins une session ou revoyez l'échéance.` });
   }
-  if (m.accuracy != null && m.accuracy > 1.2) out.push({ tone: 'warning', text: `Vos tâches ont pris ${Math.round((m.accuracy - 1) * 100)} % de temps en plus que prévu : majorez vos estimations d'autant.` });
-  else if (m.accuracy != null && m.accuracy < 0.8) out.push({ tone: 'info', text: `Vos tâches ont pris ${Math.round((1 - m.accuracy) * 100)} % de temps en moins que prévu : vos estimations sont prudentes, le plan peut être plus ambitieux.` });
+  if (m.accuracy != null && m.accuracy > 1.2) out.push({ tone: 'warning', action: 'estimate', text: `Vos tâches ont pris ${Math.round((m.accuracy - 1) * 100)} % de temps en plus que prévu : ajustez les estimations des tâches restantes.` });
+  else if (m.accuracy != null && m.accuracy < 0.8) out.push({ tone: 'info', action: 'estimate', text: `Vos tâches ont pris ${Math.round((1 - m.accuracy) * 100)} % de temps en moins que prévu : vos estimations sont prudentes, elles peuvent être réduites.` });
   else if (m.accuracy != null) out.push({ tone: 'good', text: `Estimations fiables : écart de ${Math.round(Math.abs(m.accuracy - 1) * 100)} % seulement entre prévu et réel.` });
   if (m.total > 0) {
     const best = m.byWeekday.indexOf(Math.max(...m.byWeekday));

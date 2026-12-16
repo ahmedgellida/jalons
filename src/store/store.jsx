@@ -178,7 +178,12 @@ export function reducer(state, a) {
     case 'task/update': {
       const before = state.tasks.find((t) => t.id === a.id);
       if (!before) return state;
-      let s = updTask(state, a.id, withKeep(state, before, a.patch));
+      // Estimation modifiée à la main : elle devient la nouvelle référence de l'ajustement automatique.
+      const manualEstimate =
+        'estimatedMinutes' in a.patch && a.patch.estimatedMinutes !== before.estimatedMinutes && !('estimateFactor' in a.patch)
+          ? { estimateBase: null, estimateFactor: null }
+          : {};
+      let s = updTask(state, a.id, { ...withKeep(state, before, a.patch), ...manualEstimate });
       s = syncMilestone(s, before.milestoneId);
       const after = s.tasks.find((t) => t.id === a.id);
       if (after.milestoneId !== before.milestoneId) s = syncMilestone(s, after.milestoneId);

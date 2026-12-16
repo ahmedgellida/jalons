@@ -97,10 +97,11 @@ export function insights(r, state, idx) {
   if (r.accuracy != null && r.accuracy > 1.2) {
     out.push({
       tone: 'warning',
-      text: `Vos tâches ont pris en moyenne ${Math.round((r.accuracy - 1) * 100)} % de temps en plus que prévu. Majorez vos prochaines estimations d'autant pour un plan réaliste.`,
+      text: `Vos tâches ont pris en moyenne ${Math.round((r.accuracy - 1) * 100)} % de temps en plus que prévu. Ajustez les estimations des tâches restantes pour un plan réaliste.`,
+      action: 'estimate',
     });
   } else if (r.accuracy != null && r.accuracy < 0.8) {
-    out.push({ tone: 'info', text: `Vous surestimez vos tâches (${Math.round((1 - r.accuracy) * 100)} % de temps en moins que prévu) : vos estimations peuvent être réduites.` });
+    out.push({ tone: 'info', action: 'estimate', text: `Vous surestimez vos tâches (${Math.round((1 - r.accuracy) * 100)} % de temps en moins que prévu) : vos estimations peuvent être réduites.` });
   } else if (r.accuracy != null) {
     out.push({ tone: 'good', text: 'Vos estimations sont fiables (écart inférieur à 20 %).' });
   }

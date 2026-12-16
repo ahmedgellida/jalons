@@ -58,7 +58,7 @@ const FIELDS = [
 
 export default function WeeklyReview() {
   const { state, idx, actions } = useStore();
-  const { navigate } = useUI();
+  const { navigate, openModal } = useUI();
   const T = todayISO();
   // Lundi / mardi : revue de la semaine écoulée si elle n'a pas encore été faite.
   const [week, setWeek] = useState(() => {
@@ -167,8 +167,8 @@ export default function WeeklyReview() {
                   <Icon className="mt-0.5 h-4 w-4 shrink-0" />
                   <span className="flex-1">{t.text}</span>
                   {t.action && (
-                    <Button size="sm" variant="ghost" className="-my-1" onClick={() => navigate(t.action)}>
-                      {t.action === 'plan' ? 'Plan' : 'Capacité'}
+                    <Button size="sm" variant="ghost" className="-my-1" onClick={() => (t.action === 'estimate' ? openModal('estimate') : navigate(t.action))}>
+                      {t.action === 'plan' ? 'Plan' : t.action === 'estimate' ? 'Ajuster' : 'Capacité'}
                     </Button>
                   )}
                 </div>

@@ -18,6 +18,7 @@ import RescheduleModal from './components/RescheduleModal';
 import RescheduleBanner from './components/RescheduleBanner';
 import ProtectionFormModal from './components/ProtectionFormModal';
 import SplitModal from './components/SplitModal';
+import EstimateModal from './components/EstimateModal';
 import Dashboard from './views/Dashboard';
 import GoalsView from './views/GoalsView';
 import GoalDetail from './views/GoalDetail';
@@ -42,6 +43,7 @@ const MODALS = {
   protection: ProtectionFormModal,
   split: SplitModal,
   habit: HabitFormModal,
+  estimate: EstimateModal,
 };
 
 // Navigation par hash : #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan

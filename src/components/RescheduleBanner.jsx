@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarClock, Scissors, ShieldCheck, Undo2, X } from 'lucide-react';
+import { CalendarClock, Gauge, Scissors, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { movesToPatches, overdueTasks, protectedConflicts, reschedule } from '../lib/reschedule';
 import { announceReschedule, onReschedule } from '../lib/rescheduleEvents';
 import { buildSplit, splitCandidates } from '../lib/split';
+import { autoDue, buildAdjust, calibrate, proposals } from '../lib/estimates';
+import { fmtMinutes, todayISO } from '../lib/dates';
 import { Button, IconButton } from './ui';
 
 const signature = (protections = []) =>
@@ -57,6 +59,18 @@ export default function RescheduleBanner() {
     announceReschedule({ count: moves.length, undo, auto: true, kind });
   };
 
+  // Ajustement hebdomadaire des estimations (réglage autoEstimate).
+  useEffect(() => {
+    if (paused || !autoDue(state.settings) || document.visibilityState !== 'visible') return;
+    const { state: s, idx: i } = ref.current;
+    const list = proposals(s, i, calibrate(s, i));
+    actions.updateSettings({ estimateAdjustedAt: todayISO() });
+    if (!list.length) return;
+    const res = buildAdjust(s, i, list);
+    actions.bulkUpdateTasks(res.apply);
+    announceReschedule({ kind: 'estimate', count: res.count, undo: res.undo, auto: true, added: res.added, moved: res.moved });
+  }, [state.settings.autoEstimate, state.settings.estimateAdjustedAt, paused, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Retards : seulement sur l'appareil utilisé (page visible), pour éviter deux replanifications concurrentes.
   useEffect(() => {
     if (mode !== 'auto' || paused || !overdue.length || document.visibilityState !== 'visible') return;
@@ -72,6 +86,33 @@ export default function RescheduleBanner() {
     setDismissed((d) => ({ ...d, protected: false }));
     if (mode === 'auto' && !paused && document.visibilityState === 'visible' && protectedConflicts(ref.current.state).length) runAuto('protected');
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (done?.kind === 'estimate') {
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+        <Gauge className="h-4 w-4 shrink-0" />
+        <span className="flex-1">
+          Estimations de {done.count} tâche{done.count > 1 ? 's' : ''} ajustées{done.auto ? ' automatiquement' : ''} selon votre temps réel (
+          {done.added >= 0 ? '+' : '−'}
+          {fmtMinutes(Math.abs(done.added))} au total)
+          {done.moved ? `, ${done.moved} déplacée${done.moved > 1 ? 's' : ''} faute de place` : ''}.
+        </span>
+        <Button
+          size="sm"
+          onClick={() => {
+            actions.bulkUpdateTasks(done.undo);
+            setPaused(true);
+            setDone(null);
+          }}
+        >
+          <Undo2 className="h-3.5 w-3.5" /> Annuler
+        </Button>
+        <IconButton title="Fermer" onClick={() => setDone(null)}>
+          <X className="h-4 w-4" />
+        </IconButton>
+      </div>
+    );
+  }
 
   if (done?.kind === 'split') {
     return (

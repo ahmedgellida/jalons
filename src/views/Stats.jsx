@@ -3,12 +3,12 @@ import {
   BarChart3, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flame, Gauge, Info, Lightbulb, Repeat, Table2, Target, TrendingDown, TrendingUp,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { useStore } from '../store/store';
+import { useStore, useUI } from '../store/store';
 import { WEEKDAYS } from '../lib/constants';
 import { addDays, fmtDate, fmtMinutes, parseISO, todayISO } from '../lib/dates';
 import { OTHER_COLOR, chartTheme, goalColor, seriesColor } from '../lib/chartColors';
 import { addMonths, monthInsights, monthLabel, monthOf, monthStats, monthTrend } from '../lib/stats';
-import { Card, IconButton, ProgressBar, SectionTitle, cx } from '../components/ui';
+import { Button, Card, IconButton, ProgressBar, SectionTitle, cx } from '../components/ui';
 
 function Kpi({ icon: Icon, label, value, sub, trend }) {
   return (
@@ -105,6 +105,7 @@ function MonthHeatmap({ m }) {
 
 export default function Stats() {
   const { state, idx } = useStore();
+  const { openModal } = useUI();
   const T = todayISO();
   const current = monthOf(T);
   const [ym, setYm] = useState(current);
@@ -133,7 +134,10 @@ export default function Stats() {
           <h1 className="text-2xl font-semibold tracking-tight">Statistiques</h1>
           <p className="mt-1 text-sm text-zinc-500">Bilan du mois et tendance sur 6 mois.</p>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex flex-wrap items-center gap-1">
+          <Button size="sm" className="mr-2" onClick={() => openModal('estimate')} title="Ajuster les estimations selon le temps réellement passé">
+            <Gauge className="h-3.5 w-3.5" /> Ajuster les estimations
+          </Button>
           <IconButton title="Mois précédent" onClick={() => setYm((x) => addMonths(x, -1))}>
             <ChevronLeft />
           </IconButton>
@@ -165,7 +169,12 @@ export default function Stats() {
             {tips.map((t, i) => (
               <li key={i} className="flex gap-2">
                 <TipIcon tone={t.tone} />
-                <span>{t.text}</span>
+                <span className="flex-1">{t.text}</span>
+                {t.action === 'estimate' && (
+                  <Button size="sm" variant="ghost" className="-my-1 shrink-0" onClick={() => openModal('estimate')}>
+                    Ajuster
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
