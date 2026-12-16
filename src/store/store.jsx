@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useReducer } from 'react
 import { COMMITMENTS_VERSION, createSeed, defaultCommitments, SCHEMA_VERSION } from '../lib/seed';
 import { addDays, todayISO } from '../lib/dates';
 import { buildIndex, timerElapsed } from '../lib/calc';
+import { SYNCED_COLLECTIONS, applySnapshot, mergeSnapshots, snapshot } from '../lib/sync';
 import { DEFAULT_SETTINGS, RECURRENCE } from '../lib/constants';
 
 const STORAGE_KEY = 'jalons-app-state';
@@ -286,6 +287,12 @@ export function reducer(state, a) {
       return { ...createSeed(state.theme), backupInfo: state.backupInfo, settings: { ...createSeed(state.theme).settings, backup: state.settings.backup } };
     case 'backup/record':
       return { ...state, backupInfo: a.info };
+    // ── Synchronisation ──
+    case 'sync/apply':
+      // Fusion avec l'état courant (préserve les modifications faites pendant l'échange réseau).
+      return applySnapshot(state, mergeSnapshots(snapshot(state), a.snapshot));
+    case 'sync/replace':
+      return applySnapshot({ ...state, activeTimer: null }, a.snapshot);
     case 'data/import':
       return a.data;
     default:
@@ -293,10 +300,53 @@ export function reducer(state, a) {
   }
 }
 
+// ── Horodatage pour la synchronisation ───────────────────────────────
+// Après chaque action, les entités modifiées (nouvelle référence d'objet) reçoivent `updatedAt`
+// et les entités supprimées une « pierre tombale ». Les actions de synchronisation conservent
+// les horodatages reçus.
+const NO_STAMP = new Set(['sync/apply', 'sync/replace', 'theme/toggle', 'backup/record']);
+
+export function withSyncStamps(base) {
+  return (state, action) => {
+    const next = base(state, action);
+    if (next === state || NO_STAMP.has(action.type)) return next;
+    const now = Date.now();
+    let out = next;
+    let tombstones = next.tombstones || {};
+    let tombChanged = false;
+    for (const k of SYNCED_COLLECTIONS) {
+      const prev = state[k] || [];
+      const cur = next[k] || [];
+      if (prev === cur) continue;
+      const prevById = new Map(prev.map((x) => [x.id, x]));
+      let changed = false;
+      const stamped = cur.map((x) => {
+        if (prevById.get(x.id) === x) return x;
+        changed = true;
+        return { ...x, updatedAt: now };
+      });
+      if (changed) out = { ...out, [k]: stamped };
+      const curIds = new Set(cur.map((x) => x.id));
+      for (const x of prev) {
+        if (curIds.has(x.id)) continue;
+        if (!tombChanged) {
+          tombstones = { ...tombstones };
+          tombChanged = true;
+        }
+        tombstones[x.id] = now;
+      }
+    }
+    if (tombChanged) out = { ...out, tombstones };
+    if (next.settings !== state.settings) out = { ...out, settingsUpdatedAt: now };
+    return out;
+  };
+}
+export const syncedReducer = withSyncStamps(reducer);
+
 const StoreContext = createContext(null);
 
 export function StoreProvider({ children }) {
-  const [state, dispatch] = useReducer(reducer, undefined, loadState);
+  const [state, dispatch] = useReducer(syncedReducer, undefined, loadState);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -373,6 +423,8 @@ export function StoreProvider({ children }) {
       updateSettings: (patch) => dispatch({ type: 'settings/update', patch }),
       resetData: () => dispatch({ type: 'data/reset' }),
       importData: (data) => dispatch({ type: 'data/import', data }),
+      applySync: (snap) => dispatch({ type: 'sync/apply', snapshot: snap }),
+      replaceWithSync: (snap) => dispatch({ type: 'sync/replace', snapshot: snap }),
       recordBackup: (info) => dispatch({ type: 'backup/record', info }),
     };
   }, []);

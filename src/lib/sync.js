@@ -1,0 +1,211 @@
+// Synchronisation PC ↔ téléphone via un gist GitHub privé, chiffré de bout en bout.
+//
+// • Chaque entité (objectif, étape, tâche, temps, activité) porte un horodatage `updatedAt`
+//   et chaque suppression laisse une « pierre tombale » (tombstones[id] = date). La fusion garde,
+//   pour chaque identifiant, la version la plus récente : les modifications faites sur deux
+//   appareils différents sont toutes conservées.
+// • Le contenu est chiffré dans le navigateur (AES-GCM 256, clé dérivée de la phrase secrète par
+//   PBKDF2-SHA256, 250 000 itérations). GitHub ne voit qu'un texte illisible.
+// • Le jeton GitHub et la phrase secrète restent sur l'appareil (localStorage, hors sauvegardes).
+
+export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments'];
+const GIST_FILE = 'jalons-sync.json';
+const GIST_DESCRIPTION = 'Jalons — synchronisation (données chiffrées)';
+const CONFIG_KEY = 'jalons-sync-config';
+const TOMBSTONE_TTL = 120 * 86400000; // 120 jours
+const API = 'https://api.github.com';
+
+// ── Configuration locale & statut ────────────────────────────────────
+const listeners = new Set();
+let status = { state: 'off', lastSyncAt: null, error: null };
+
+export function getConfig() {
+  try {
+    return JSON.parse(localStorage.getItem(CONFIG_KEY)) || null;
+  } catch {
+    return null;
+  }
+}
+export function setConfig(cfg) {
+  if (cfg) localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
+  else localStorage.removeItem(CONFIG_KEY);
+  setStatus({ state: cfg?.gistId ? 'idle' : 'off', error: null });
+}
+export const getStatus = () => status;
+export function setStatus(patch) {
+  status = { ...status, ...patch };
+  listeners.forEach((f) => f(status));
+}
+export function subscribeStatus(f) {
+  listeners.add(f);
+  return () => listeners.delete(f);
+}
+status.state = getConfigSafe()?.gistId ? 'idle' : 'off';
+function getConfigSafe() {
+  return typeof localStorage === 'undefined' ? null : getConfig();
+}
+
+// ── Instantané & fusion ──────────────────────────────────────────────
+/** Partie synchronisée de l'état (sans thème, chronomètre ni réglages de sauvegarde locaux). */
+export function snapshot(state) {
+  const { backup, ...settings } = state.settings || {};
+  const snap = { version: state.version, commitmentsVersion: state.commitmentsVersion, settings, settingsUpdatedAt: state.settingsUpdatedAt || 0, tombstones: state.tombstones || {} };
+  for (const k of SYNCED_COLLECTIONS) snap[k] = state[k] || [];
+  return snap;
+}
+
+/** Sérialisation stable (indépendante de l'ordre des tableaux) pour détecter les différences. */
+export function fingerprint(snap) {
+  const norm = { settings: snap.settings, settingsUpdatedAt: snap.settingsUpdatedAt || 0 };
+  for (const k of SYNCED_COLLECTIONS) norm[k] = [...(snap[k] || [])].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+  norm.tombstones = Object.fromEntries(Object.entries(snap.tombstones || {}).sort(([a], [b]) => a.localeCompare(b)));
+  return JSON.stringify(norm);
+}
+
+function mergeCollection(local = [], remote = [], tombstones) {
+  const byId = new Map();
+  for (const x of [...local, ...remote]) {
+    const cur = byId.get(x.id);
+    if (!cur || (x.updatedAt || 0) > (cur.updatedAt || 0)) byId.set(x.id, x);
+  }
+  // Conserve l'ordre local, puis ajoute les nouveautés distantes.
+  const ordered = [];
+  const seen = new Set();
+  for (const x of [...local, ...remote]) {
+    if (seen.has(x.id)) continue;
+    seen.add(x.id);
+    const best = byId.get(x.id);
+    const t = tombstones[x.id];
+    if (!(t && t >= (best.updatedAt || 0))) ordered.push(best);
+  }
+  return ordered;
+}
+
+/** Fusionne deux instantanés (le plus récent gagne, entité par entité). */
+export function mergeSnapshots(local, remote, now = Date.now()) {
+  const tombstones = {};
+  for (const src of [local.tombstones || {}, remote.tombstones || {}]) {
+    for (const [id, t] of Object.entries(src)) if (now - t < TOMBSTONE_TTL && t > (tombstones[id] || 0)) tombstones[id] = t;
+  }
+  const remoteSettingsWin = (remote.settingsUpdatedAt || 0) > (local.settingsUpdatedAt || 0);
+  const merged = {
+    version: local.version,
+    commitmentsVersion: local.commitmentsVersion,
+    settings: remoteSettingsWin ? remote.settings : local.settings,
+    settingsUpdatedAt: Math.max(local.settingsUpdatedAt || 0, remote.settingsUpdatedAt || 0),
+    tombstones,
+  };
+  for (const k of SYNCED_COLLECTIONS) merged[k] = mergeCollection(local[k], remote[k], tombstones);
+  return merged;
+}
+
+/** Applique un instantané à l'état complet (réglages de sauvegarde et thème restent locaux). */
+export function applySnapshot(state, snap) {
+  const next = { ...state, tombstones: snap.tombstones, settingsUpdatedAt: snap.settingsUpdatedAt };
+  for (const k of SYNCED_COLLECTIONS) next[k] = snap[k];
+  next.settings = { ...state.settings, ...snap.settings, backup: state.settings.backup };
+  if (next.activeTimer && !next.tasks.some((t) => t.id === next.activeTimer.taskId)) next.activeTimer = null;
+  return next;
+}
+
+// ── Chiffrement ──────────────────────────────────────────────────────
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const toB64 = (buf) => {
+  const bytes = new Uint8Array(buf);
+  let s = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+};
+const fromB64 = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const keyCache = new Map();
+
+async function deriveKey(passphrase, saltB64) {
+  const id = `${saltB64}|${passphrase}`;
+  if (!keyCache.has(id)) {
+    const base = await crypto.subtle.importKey('raw', enc.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
+    keyCache.set(
+      id,
+      await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: fromB64(saltB64), iterations: 250000, hash: 'SHA-256' },
+        base,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      )
+    );
+  }
+  return keyCache.get(id);
+}
+
+export async function encryptSnapshot(snap, passphrase, saltB64) {
+  const salt = saltB64 || toB64(crypto.getRandomValues(new Uint8Array(16)));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(passphrase, salt);
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify({ ...snap, savedAt: Date.now() })));
+  return JSON.stringify({ app: 'jalons', format: 1, salt, iv: toB64(iv), data: toB64(data) });
+}
+
+export async function decryptSnapshot(text, passphrase) {
+  const box = JSON.parse(text);
+  if (box.app !== 'jalons') throw new Error('Fichier de synchronisation non reconnu.');
+  const key = await deriveKey(passphrase, box.salt);
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, key, fromB64(box.data));
+    return { snap: JSON.parse(dec.decode(plain)), salt: box.salt };
+  } catch {
+    throw new Error("Phrase secrète incorrecte : utilisez exactement la même que sur l'autre appareil.");
+  }
+}
+
+// ── API GitHub (gist privé) ──────────────────────────────────────────
+async function gh(token, path, options = {}) {
+  const res = await fetch(`${API}${path}`, {
+    ...options,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+    },
+  });
+  if (res.status === 401) throw new Error('Jeton GitHub invalide ou expiré.');
+  if (res.status === 403 || res.status === 404) throw new Error("Le jeton GitHub n'a pas l'autorisation « Gists : lecture et écriture ».");
+  if (!res.ok) throw new Error(`GitHub a répondu ${res.status}.`);
+  return res.json();
+}
+
+async function readGistContent(token, gist) {
+  const file = gist.files?.[GIST_FILE];
+  if (!file) return null;
+  if (!file.truncated) return file.content;
+  const res = await fetch(file.raw_url, { headers: { Authorization: `Bearer ${token}` } });
+  return res.text();
+}
+
+/** Cherche le gist de synchronisation existant du compte. */
+export async function findGist(token) {
+  for (let page = 1; page <= 10; page++) {
+    const list = await gh(token, `/gists?per_page=100&page=${page}`);
+    const hit = list.find((g) => g.description === GIST_DESCRIPTION && g.files?.[GIST_FILE]);
+    if (hit) return hit.id;
+    if (list.length < 100) return null;
+  }
+  return null;
+}
+
+export async function createGist(token, content) {
+  const g = await gh(token, '/gists', {
+    method: 'POST',
+    body: JSON.stringify({ description: GIST_DESCRIPTION, public: false, files: { [GIST_FILE]: { content } } }),
+  });
+  return g.id;
+}
+
+export async function pullGist(token, gistId) {
+  return readGistContent(token, await gh(token, `/gists/${gistId}`));
+}
+
+export async function pushGist(token, gistId, content) {
+  await gh(token, `/gists/${gistId}`, { method: 'PATCH', body: JSON.stringify({ files: { [GIST_FILE]: { content } } }) });
+}

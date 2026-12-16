@@ -3,6 +3,7 @@ import { CloudUpload, Download, FolderOpen, RotateCcw, Upload } from 'lucide-rea
 import { useStore, migrate } from '../store/store';
 import { downloadBackup, folderPermission, forgetFolder, fsSupported, getFolder, pickFolder, writeBackup } from '../lib/backup';
 import { Button, Field, Modal, inputCls } from './ui';
+import SyncSection from './SyncSection';
 
 function BackupSection() {
   const { state, actions } = useStore();
@@ -178,6 +179,8 @@ export default function SettingsModal({ onClose }) {
           <p className="mt-1.5 text-[11px] text-zinc-400">Une pause longue est proposée tous les 4 cycles de focus.</p>
         </section>
 
+        <SyncSection />
+
         <BackupSection />
 
         <section>
@@ -194,7 +197,7 @@ export default function SettingsModal({ onClose }) {
               size="sm"
               variant="danger"
               onClick={() => {
-                if (window.confirm('Remplacer toutes vos données par les données de démonstration ?')) {
+                if (window.confirm('Remplacer toutes vos données par les données de démonstration ? Si la synchronisation est active, vos autres appareils seront aussi réinitialisés.')) {
                   actions.resetData();
                   setMsg('Données de démonstration restaurées.');
                 }

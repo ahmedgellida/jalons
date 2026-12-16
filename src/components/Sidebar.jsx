@@ -1,8 +1,9 @@
-import { CalendarDays, Hourglass, LayoutDashboard, Moon, Plus, Route, Settings, Sun, Target } from 'lucide-react';
+import { CalendarDays, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, Target } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
 import { cx } from './ui';
 import InstallApp from './InstallApp';
+import { useSyncStatus } from './SyncSection';
 
 const NAV = [
   { view: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
@@ -11,6 +12,27 @@ const NAV = [
   { view: 'capacity', label: 'Temps disponible', icon: Hourglass },
   { view: 'plan', label: 'Plan long terme', icon: Route },
 ];
+
+function SyncIndicator({ onClick }) {
+  const st = useSyncStatus();
+  if (st.state === 'off') return null;
+  const Icon = st.state === 'error' ? CloudOff : st.state === 'syncing' ? RefreshCw : Cloud;
+  const title =
+    st.state === 'error' ? `Synchronisation : ${st.error}` : st.state === 'syncing' ? 'Synchronisation…' : 'Synchronisé avec vos autres appareils';
+  return (
+    <button
+      type="button"
+      title={title}
+      onClick={onClick}
+      className={cx(
+        'rounded-md p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800',
+        st.state === 'error' ? 'text-red-500' : st.state === 'syncing' ? 'text-indigo-500' : 'text-emerald-500'
+      )}
+    >
+      <Icon className={cx('h-4 w-4', st.state === 'syncing' && 'animate-spin')} />
+    </button>
+  );
+}
 
 export default function Sidebar({ onNavigate }) {
   const { state, idx, actions } = useStore();
@@ -102,6 +124,7 @@ export default function Sidebar({ onNavigate }) {
           {state.theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           {state.theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
         </button>
+        <SyncIndicator onClick={() => openModal('settings')} />
         <button
           type="button"
           title="Paramètres"
