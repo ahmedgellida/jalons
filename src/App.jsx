@@ -25,6 +25,8 @@ import Planner from './views/Planner';
 import Capacity from './views/Capacity';
 import LongPlan from './views/LongPlan';
 import WeeklyReview from './views/WeeklyReview';
+import Habits from './views/Habits';
+import HabitFormModal from './components/HabitFormModal';
 
 const MODALS = {
   goal: GoalFormModal,
@@ -38,12 +40,13 @@ const MODALS = {
   reschedule: RescheduleModal,
   protection: ProtectionFormModal,
   split: SplitModal,
+  habit: HabitFormModal,
 };
 
 // Navigation par hash : #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan
 const parseHash = () => {
   const [, view = 'dashboard', goalId = null] = window.location.hash.split('/');
-  return { view: ['dashboard', 'goals', 'goal', 'planner', 'capacity', 'plan', 'review'].includes(view) ? view : 'dashboard', goalId };
+  return { view: ['dashboard', 'goals', 'goal', 'planner', 'habits', 'capacity', 'plan', 'review'].includes(view) ? view : 'dashboard', goalId };
 };
 
 export default function App() {
@@ -107,6 +110,7 @@ export default function App() {
             {route.view === 'capacity' && <Capacity />}
             {route.view === 'plan' && <LongPlan />}
             {route.view === 'review' && <WeeklyReview />}
+            {route.view === 'habits' && <Habits />}
           </div>
         </main>
       </div>

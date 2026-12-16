@@ -2,11 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, BarChart3, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock, Flame, Gauge, Inbox,
   Info, Lightbulb, Save, Table2, Target, Timer,
+  Repeat,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, HEALTH } from '../lib/constants';
 import { insights, reviewId, weekReview } from '../lib/review';
+import { weekHabits } from '../lib/habits';
 import { addDays, fmtDate, fmtHours, fmtMinutes, startOfWeek, todayISO } from '../lib/dates';
 import { chartTheme } from '../lib/chartColors';
 import { weekdayOf } from '../lib/capacity';
@@ -69,6 +71,7 @@ export default function WeeklyReview() {
 
   const r = useMemo(() => weekReview(state, idx, week, T), [state, idx, week, T]);
   const tips = insights(r, state, idx);
+  const habitWeek = useMemo(() => weekHabits(state, week, T), [state, week, T]);
   const id = reviewId(week);
   const saved = state.reviews.find((x) => x.id === id);
   const previous = [...state.reviews].filter((x) => x.weekStart < week).sort((a, b) => b.weekStart.localeCompare(a.weekStart))[0];
@@ -278,6 +281,32 @@ export default function WeeklyReview() {
           </p>
         </Card>
       </div>
+
+      {/* Habitudes de la semaine */}
+      {habitWeek.length > 0 && (
+        <section>
+          <SectionTitle icon={Repeat}>Habitudes</SectionTitle>
+          <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {habitWeek.map((h) => (
+              <div key={h.habit.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+                <span className="min-w-0 flex-1 truncate font-medium">{h.habit.title}</span>
+                <span className="w-24 shrink-0 text-right text-xs tabular-nums text-zinc-500">
+                  {h.hit} / {h.target || '—'}
+                  {h.minutes ? ` · ${fmtMinutes(h.minutes)}` : ''}
+                </span>
+                <div className="w-28 shrink-0">
+                  <ProgressBar
+                    value={h.rate ?? 0}
+                    size="sm"
+                    barClass={h.rate == null ? 'bg-zinc-300' : h.rate >= 80 ? 'bg-emerald-500' : h.rate >= 50 ? 'bg-amber-500' : 'bg-red-500'}
+                  />
+                </div>
+                <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums">{h.rate == null ? '—' : `${h.rate} %`}</span>
+              </div>
+            ))}
+          </Card>
+        </section>
+      )}
 
       {/* Tâches non terminées */}
       <section>

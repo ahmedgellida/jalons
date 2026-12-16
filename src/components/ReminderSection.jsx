@@ -89,7 +89,7 @@ export default function ReminderSection() {
         {iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Sur iPhone, installez d'abord Jalons sur l'écran d'accueil (Partager → Sur l'écran d'accueil), puis activez les rappels depuis l'application installée.</p>}
         {msg && <p className="text-indigo-600 dark:text-indigo-400">{msg}</p>}
         <p className="text-zinc-500">
-          Un rappel par tâche planifiée avec une heure, et un résumé le matin. Ils fonctionnent tant que Jalons est ouvert (onglet ou application, même en
+          Un rappel par tâche planifiée et par habitude avec une heure, et un résumé le matin. Ils fonctionnent tant que Jalons est ouvert (onglet ou application, même en
           arrière-plan) : le téléphone peut suspendre une application fermée depuis longtemps. Réglage propre à chaque appareil.
         </p>
       </div>

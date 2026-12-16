@@ -54,7 +54,7 @@ export function weekReview(state, idx, weekStart, today = todayISO()) {
     })
     .filter((r) => r.planned || r.actualMin);
 
-  const weekCapacity = weeklyCapacity(state.commitments || [], state.settings, weekStart, state.protections);
+  const weekCapacity = weeklyCapacity(state.commitments || [], state.settings, weekStart, state.protections, state.habits);
   // Capacité au prorata des jours écoulés pour la semaine en cours.
   const capacity = weekCapacity.days.slice(0, elapsedDays).reduce((s, d) => s + d.plannableMin, 0) * (state.settings.allocationPct / 100);
 

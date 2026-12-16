@@ -144,7 +144,7 @@ export function generatePlan(state, idx, options = {}) {
   const active = () => goals.filter((g) => queues[g.id].length);
 
   for (let date = start, k = 0; active().length && date <= limit; date = addDays(date, 1), k++) {
-    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, state.protections)]);
+    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, state.protections, state.habits)]);
     if (date === today) {
       slots = slots.map(([a, b]) => [Math.max(a, nowMin), b]).filter(([a, b]) => b - a >= settings.minSlot);
     }

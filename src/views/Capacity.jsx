@@ -44,6 +44,14 @@ function DayTimeline({ day, commitments, settings }) {
           title={`Libre : ${minToTime(a)} – ${minToTime(b)} (${fmtMinutes(b - a)})`}
         />
       ))}
+      {(day.habits || []).map(([a, b, h]) => (
+        <div
+          key={`h${h.id}-${a}`}
+          className="absolute inset-y-1 rounded-sm bg-amber-400/80 dark:bg-amber-500/70"
+          style={{ left: pct(a), width: `max(3px, ${pct(b - a)})` }}
+          title={`Habitude : ${h.title} (${h.time}, ${fmtMinutes(h.minutes)})`}
+        />
+      ))}
       {(day.protected || []).map(([a, b, p]) => (
         <div
           key={`p${p.id}-${a}`}
@@ -141,7 +149,7 @@ export default function Capacity() {
   const { openModal, navigate } = useUI();
   const { commitments, settings } = state;
   const protections = state.protections || [];
-  const cap = weeklyCapacity(commitments, settings, undefined, protections);
+  const cap = weeklyCapacity(commitments, settings, undefined, protections, state.habits);
   const T = todayISO();
   const setSetting = (k, num) => (e) => actions.updateSettings({ [k]: num ? Math.max(0, Number(e.target.value) || 0) : e.target.value });
 
@@ -186,7 +194,7 @@ export default function Capacity() {
           icon={Hourglass}
           label="Libre exploitable"
           value={fmtHours(cap.plannableMin)}
-          sub={`Créneaux ≥ ${settings.minSlot} min entre ${settings.dayStart} et ${settings.dayEnd}${cap.protectedMin ? ` · ${fmtHours(cap.protectedMin)} protégées cette semaine` : ''}`}
+          sub={`Créneaux ≥ ${settings.minSlot} min entre ${settings.dayStart} et ${settings.dayEnd}${cap.protectedMin ? ` · ${fmtHours(cap.protectedMin)} protégées cette semaine` : ''}${cap.habitMin ? ` · ${fmtHours(cap.habitMin)} d'habitudes` : ''}`}
         />
         <Kpi icon={Target} label="Disponible pour les objectifs" value={fmtHours(cap.goalMin)} sub={`${settings.allocationPct} % du libre exploitable`} />
       </div>

@@ -49,6 +49,8 @@ export function migrate(data) {
     commitments: s.commitments || [],
     reviews: s.reviews || [],
     protections: s.protections || [],
+    habits: s.habits || [],
+    habitLogs: s.habitLogs || [],
     settings: {
       ...DEFAULT_SETTINGS,
       ...s.settings,
@@ -144,6 +146,8 @@ export function reducer(state, a) {
         tasks: state.tasks.filter((t) => t.goalId !== a.id),
         timeEntries: state.timeEntries.filter((e) => !taskIds.has(e.taskId)),
         activeTimer: state.activeTimer && taskIds.has(state.activeTimer.taskId) ? null : state.activeTimer,
+        // Les habitudes liées sont conservées, simplement détachées de l'objectif.
+        habits: (state.habits || []).map((h) => (h.goalId === a.id ? { ...h, goalId: null } : h)),
       };
     }
 
@@ -256,6 +260,25 @@ export function reducer(state, a) {
       return { ...state, commitments: state.commitments.map((c) => (c.id === a.id ? { ...c, ...a.patch } : c)) };
     case 'commitment/delete':
       return { ...state, commitments: state.commitments.filter((c) => c.id !== a.id) };
+
+    // ── Habitudes ──
+    case 'habit/add':
+      return { ...state, habits: [...(state.habits || []), a.habit] };
+    case 'habit/update':
+      return { ...state, habits: (state.habits || []).map((h) => (h.id === a.id ? { ...h, ...a.patch } : h)) };
+    case 'habit/delete':
+      return {
+        ...state,
+        habits: (state.habits || []).filter((h) => h.id !== a.id),
+        habitLogs: (state.habitLogs || []).filter((l) => l.habitId !== a.id),
+      };
+    case 'habit/toggle': {
+      const logs = state.habitLogs || [];
+      const id = `${a.habitId}@${a.date}`;
+      return logs.some((l) => l.id === id)
+        ? { ...state, habitLogs: logs.filter((l) => l.id !== id) }
+        : { ...state, habitLogs: [...logs, { id, habitId: a.habitId, date: a.date, minutes: a.minutes || 0 }] };
+    }
 
     case 'protection/add':
       return { ...state, protections: [...(state.protections || []), a.protection] };
@@ -406,6 +429,16 @@ export function withSyncStamps(base) {
         return { ...x, updatedAt: now };
       });
       if (changed) out = { ...out, [k]: stamped };
+      // Un élément recréé avec le même identifiant (ex. habitude recochée) efface sa pierre tombale.
+      for (const x of cur) {
+        if (tombstones[x.id] && !prevById.has(x.id)) {
+          if (!tombChanged) {
+            tombstones = { ...tombstones };
+            tombChanged = true;
+          }
+          delete tombstones[x.id];
+        }
+      }
       const curIds = new Set(cur.map((x) => x.id));
       for (const x of prev) {
         if (curIds.has(x.id)) continue;
@@ -489,6 +522,10 @@ export function StoreProvider({ children }) {
       addCommitment: (data) => dispatch({ type: 'commitment/add', commitment: { id: uid(), ...data } }),
       updateCommitment: (id, patch) => dispatch({ type: 'commitment/update', id, patch }),
       deleteCommitment: (id) => dispatch({ type: 'commitment/delete', id }),
+      addHabit: (data) => dispatch({ type: 'habit/add', habit: { id: uid(), archived: false, startDate: todayISO(), ...data } }),
+      updateHabit: (id, patch) => dispatch({ type: 'habit/update', id, patch }),
+      deleteHabit: (id) => dispatch({ type: 'habit/delete', id }),
+      toggleHabit: (habitId, date, minutes) => dispatch({ type: 'habit/toggle', habitId, date, minutes }),
       addProtection: (data) => dispatch({ type: 'protection/add', protection: { id: uid(), ...data } }),
       updateProtection: (id, patch) => dispatch({ type: 'protection/update', id, patch }),
       deleteProtection: (id) => dispatch({ type: 'protection/delete', id }),

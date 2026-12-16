@@ -98,9 +98,9 @@ export function reschedule(state, idx, now = new Date(), { tasks } = {}) {
   const span = SEARCH_DAYS + Math.max(0, diffDays(today, furthest));
   for (let i = 0; i < span; i++) {
     const date = addDays(today, i);
-    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, state.protections)]);
+    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, state.protections, state.habits)]);
     if (i === 0) slots = slots.map(([a, b]) => [Math.max(a, startMin), b]).filter(([a, b]) => b - a >= MIN);
-    const free = freeSlots(state.commitments, weekdayOf(date), settings, blockedIntervals(date, settings, state.protections));
+    const free = freeSlots(state.commitments, weekdayOf(date), settings, blockedIntervals(date, settings, state.protections, state.habits));
     const budget = Math.floor((total(free) * settings.allocationPct) / 100) - (used[date] || 0);
     days.push({ date, slots, budget });
   }

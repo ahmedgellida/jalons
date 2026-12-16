@@ -2,6 +2,7 @@
 // Les intervalles sont exprimés en minutes depuis minuit : [début, fin[.
 import { addDays, parseISO, timeToMin, todayISO, weekDays } from './dates';
 import { prayerIntervals } from './prayer';
+import { habitIntervals } from './habits';
 
 /** 0 = lundi … 6 = dimanche */
 export const weekdayOf = (iso) => (parseISO(iso).getDay() + 6) % 7;
@@ -104,28 +105,32 @@ export function protectedIntervals(protections = [], iso) {
   return out;
 }
 
-/** Tout ce que le plan doit éviter à une date, en plus des activités : prières + plages protégées. */
-export const blockedIntervals = (iso, settings, protections) => [
+/** Tout ce que le plan doit éviter à une date, en plus des activités : prières, plages protégées, habitudes à heure fixe. */
+export const blockedIntervals = (iso, settings, protections, habits) => [
   ...prayerBusy(iso, settings),
   ...protectedIntervals(protections, iso).map(([a, b]) => [a, b]),
+  ...habitIntervals(habits, iso).map(([a, b]) => [a, b]),
 ];
 
 /**
  * Synthèse hebdomadaire (semaine contenant refDate, les prières variant chaque jour) :
  * temps obligatoire, libre, planifiable et alloué aux objectifs.
  */
-export function weeklyCapacity(commitments, settings, refDate = todayISO(), protections = []) {
+export function weeklyCapacity(commitments, settings, refDate = todayISO(), protections = [], habits = []) {
   const days = weekDays(refDate).map((date, d) => {
     const prayers = prayerIntervals(date, settings);
     const prayerIv = prayers.map(([a, b]) => [a, b]);
     const prot = protectedIntervals(protections, date);
     const busy = mergeIntervals([...busyIntervals(commitments, d), ...prayerIv]);
+    const hab = habitIntervals(habits, date);
     const unprotected = freeSlots(commitments, d, settings, prayerIv);
-    const slots = freeSlots(commitments, d, settings, [...prayerIv, ...prot.map(([a, b]) => [a, b])]);
+    const noHabit = freeSlots(commitments, d, settings, [...prayerIv, ...prot.map(([a, b]) => [a, b])]);
+    const slots = freeSlots(commitments, d, settings, [...prayerIv, ...prot.map(([a, b]) => [a, b]), ...hab.map(([a, b]) => [a, b])]);
     return {
-      weekday: d, date, prayers, protected: prot, busy, slots,
+      weekday: d, date, prayers, protected: prot, habits: hab, busy, slots,
       busyMin: total(busy), freeMin: 1440 - total(busy), plannableMin: total(slots),
-      protectedMin: Math.max(0, total(unprotected) - total(slots)),
+      protectedMin: Math.max(0, total(unprotected) - total(noHabit)),
+      habitMin: Math.max(0, total(noHabit) - total(slots)),
     };
   });
   const sum = (k) => days.reduce((s, x) => s + x[k], 0);
@@ -141,6 +146,7 @@ export function weeklyCapacity(commitments, settings, refDate = todayISO(), prot
     freeMin: sum('freeMin'),
     plannableMin,
     protectedMin: sum('protectedMin'),
+    habitMin: sum('habitMin'),
     goalMin: Math.round((plannableMin * settings.allocationPct) / 100),
   };
 }

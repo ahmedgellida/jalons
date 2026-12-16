@@ -1,4 +1,4 @@
-import { CalendarDays, ClipboardCheck, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, Target } from 'lucide-react';
+import { CalendarDays, ClipboardCheck, Repeat, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, Target } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
 import { cx } from './ui';
@@ -9,6 +9,7 @@ const NAV = [
   { view: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
   { view: 'goals', label: 'Objectifs', icon: Target },
   { view: 'planner', label: 'Planificateur', icon: CalendarDays },
+  { view: 'habits', label: 'Habitudes', icon: Repeat },
   { view: 'capacity', label: 'Temps disponible', icon: Hourglass },
   { view: 'plan', label: 'Plan long terme', icon: Route },
   { view: 'review', label: 'Revue hebdo', icon: ClipboardCheck },

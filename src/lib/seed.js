@@ -167,6 +167,8 @@ export function createSeed(theme, { demo = false } = {}) {
     commitments: defaultCommitments(),
     reviews: [],
     protections: [],
+    habits: [],
+    habitLogs: [],
     commitmentsVersion: COMMITMENTS_VERSION,
     activeTimer: null,
   };

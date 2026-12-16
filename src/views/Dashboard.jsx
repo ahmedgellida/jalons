@@ -10,6 +10,8 @@ import { chartTheme, goalColor } from '../lib/chartColors';
 import { Button, Card, EmptyState, IconButton, ProgressBar, SectionTitle, cx } from '../components/ui';
 import GoalCard from '../components/GoalCard';
 import TaskRow from '../components/TaskRow';
+import HabitCheck from '../components/HabitCheck';
+import { doneDates, habitsForDay } from '../lib/habits';
 
 function Kpi({ icon: Icon, label, value, sub, tone = 'default', children }) {
   const tones = {
@@ -68,6 +70,8 @@ export default function Dashboard() {
   const atRisk = state.goals.filter((g) => idx.goalStats[g.id].health === 'at_risk');
 
   const todayTasks = state.tasks.filter((t) => t.date === T).sort(byTime);
+  const todayHabits = habitsForDay(state, T);
+  const habitDone = doneDates(state.habitLogs);
   const overdue = state.tasks.filter((t) => t.date && t.date < T && t.status !== 'done');
 
   const timeByGoal = useMemo(
@@ -262,6 +266,23 @@ export default function Dashboard() {
             ))}
             {!todayTasks.length && <EmptyState icon={CalendarCheck} title="Rien de prévu aujourd'hui" text="Programmez des tâches depuis le planificateur." />}
           </div>
+          {todayHabits.length > 0 && (
+            <div className="mt-5">
+              <h3 className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-zinc-500">
+                <span>
+                  Habitudes du jour · {todayHabits.filter((h) => habitDone[h.id]?.has(T)).length}/{todayHabits.length}
+                </span>
+                <button type="button" className="font-medium normal-case tracking-normal text-indigo-600 hover:underline dark:text-indigo-400" onClick={() => navigate('habits')}>
+                  Toutes
+                </button>
+              </h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {todayHabits.map((h) => (
+                  <HabitCheck key={h.id} habit={h} />
+                ))}
+              </div>
+            </div>
+          )}
           {overdue.length > 0 && (
             <div className="mt-5">
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">

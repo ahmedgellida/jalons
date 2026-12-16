@@ -1,0 +1,203 @@
+import { useMemo, useState } from 'react';
+import { Archive, ArchiveRestore, Flame, Pencil, Plus, Repeat, Trash2, Trophy } from 'lucide-react';
+import { useStore, useUI } from '../store/store';
+import { CATEGORIES, WEEKDAYS } from '../lib/constants';
+import { doneDates, frequencyLabel, habitStats, isScheduled } from '../lib/habits';
+import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/dates';
+import { CheckButton } from '../components/HabitCheck';
+import { HABIT_PRESETS } from '../components/HabitFormModal';
+import { Button, Card, EmptyState, IconButton, SectionTitle, cx } from '../components/ui';
+
+const WEEKS = 12;
+
+/** Calendrier des 12 dernières semaines (colonnes = semaines, lignes = jours). Un clic coche / décoche un jour passé. */
+function HabitCalendar({ habit, done }) {
+  const { actions } = useStore();
+  const T = todayISO();
+  const first = addDays(startOfWeek(T), -7 * (WEEKS - 1));
+  const weeks = Array.from({ length: WEEKS }, (_, w) => addDays(first, 7 * w));
+  return (
+    <div className="flex gap-2">
+      <div className="flex flex-col gap-[3px] pt-[1px] text-[9px] leading-[12px] text-zinc-400">
+        {WEEKDAYS.map((d, i) => (
+          <span key={d} className={cx('h-3', i % 2 && 'invisible')}>
+            {d.slice(0, 1)}
+          </span>
+        ))}
+      </div>
+      <div className="flex gap-[3px] overflow-x-auto">
+        {weeks.map((ws) => (
+          <div key={ws} className="flex flex-col gap-[3px]">
+            {Array.from({ length: 7 }, (_, i) => {
+              const d = addDays(ws, i);
+              const future = d > T;
+              const before = d < (habit.startDate || '0000');
+              const isDone = done?.has(d);
+              const expected = isScheduled(habit, d) && habit.frequency !== 'weekly';
+              const state = future || before ? 'none' : isDone ? 'done' : expected && d !== T ? 'missed' : 'free';
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  disabled={future || before}
+                  onClick={() => actions.toggleHabit(habit.id, d, habit.minutes)}
+                  title={`${fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' })} : ${isDone ? 'fait' : future ? 'à venir' : before ? 'avant la création' : state === 'missed' ? 'manqué' : 'non fait'}`}
+                  className={cx(
+                    'h-3 w-3 rounded-[3px] transition',
+                    state === 'done' && 'bg-emerald-500 hover:bg-emerald-600',
+                    state === 'missed' && 'bg-zinc-300 hover:bg-emerald-300 dark:bg-zinc-600',
+                    state === 'free' && 'bg-zinc-100 hover:bg-emerald-200 dark:bg-zinc-800',
+                    state === 'none' && 'bg-transparent ring-1 ring-inset ring-zinc-100 dark:ring-zinc-800',
+                    d === T && 'ring-2 ring-indigo-400'
+                  )}
+                />
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function HabitCard({ habit, done }) {
+  const { idx, actions } = useStore();
+  const { openModal } = useUI();
+  const T = todayISO();
+  const st = habitStats(habit, done, T);
+  const goal = habit.goalId ? idx.goalById[habit.goalId] : null;
+  const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+  const canToday = isScheduled(habit, T);
+  return (
+    <Card className={cx('p-4', habit.archived && 'opacity-60')}>
+      <div className="flex items-start gap-3">
+        {!habit.archived && canToday && <CheckButton habit={habit} date={T} done={st.doneToday} />}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            {goal && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[goal.category]?.color }} />}
+            <h3 className="truncate font-semibold">{habit.title}</h3>
+          </div>
+          <p className="mt-0.5 text-xs text-zinc-500">
+            {[frequencyLabel(habit), habit.time && `à ${habit.time}`, habit.minutes ? fmtMinutes(habit.minutes) : null, goal?.title].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <div className="flex shrink-0">
+          <IconButton title="Modifier" onClick={() => openModal('habit', { habit })}>
+            <Pencil />
+          </IconButton>
+          <IconButton title={habit.archived ? 'Réactiver' : 'Archiver (mettre en pause)'} onClick={() => actions.updateHabit(habit.id, { archived: !habit.archived })}>
+            {habit.archived ? <ArchiveRestore /> : <Archive />}
+          </IconButton>
+          <IconButton
+            title="Supprimer"
+            className="hover:!text-red-600"
+            onClick={() => window.confirm(`Supprimer « ${habit.title} » et tout son historique ?`) && actions.deleteHabit(habit.id)}
+          >
+            <Trash2 />
+          </IconButton>
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-lg bg-amber-50 px-2 py-2 dark:bg-amber-500/10">
+          <div className="flex items-center justify-center gap-1 text-lg font-semibold tabular-nums text-amber-700 dark:text-amber-300">
+            <Flame className="h-4 w-4" />
+            {st.current}
+          </div>
+          <div className="text-[10px] text-zinc-500">Série ({st.unit}s)</div>
+        </div>
+        <div className="rounded-lg bg-zinc-50 px-2 py-2 dark:bg-zinc-800/60">
+          <div className="flex items-center justify-center gap-1 text-lg font-semibold tabular-nums">
+            <Trophy className="h-4 w-4 text-zinc-400" />
+            {st.best}
+          </div>
+          <div className="text-[10px] text-zinc-500">Record</div>
+        </div>
+        <div className="rounded-lg bg-zinc-50 px-2 py-2 dark:bg-zinc-800/60">
+          <div className="text-lg font-semibold tabular-nums">{st.rate == null ? '—' : `${st.rate} %`}</div>
+          <div className="text-[10px] text-zinc-500">{habit.frequency === 'weekly' ? 'Réussite 4 sem.' : 'Réussite 30 j'}</div>
+        </div>
+      </div>
+      {habit.frequency === 'weekly' && (
+        <p className="mt-2 text-xs text-zinc-500">
+          Cette semaine : <span className="font-medium text-zinc-700 dark:text-zinc-200">{st.thisWeek} / {st.target}</span>
+          {st.thisWeek >= st.target ? ' ✓' : ''}
+        </p>
+      )}
+
+      <div className="mt-4">
+        <HabitCalendar habit={habit} done={done} />
+        <p className="mt-1.5 text-[10px] text-zinc-400">
+          {plural(done?.size || 0, 'fois')} au total · cliquez une case pour corriger un jour passé
+        </p>
+      </div>
+    </Card>
+  );
+}
+
+export default function Habits() {
+  const { state } = useStore();
+  const { openModal } = useUI();
+  const [showArchived, setShowArchived] = useState(false);
+  const done = useMemo(() => doneDates(state.habitLogs), [state.habitLogs]);
+  const habits = state.habits || [];
+  const active = habits.filter((h) => !h.archived);
+  const archived = habits.filter((h) => h.archived);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-semibold tracking-tight">Habitudes</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Les petites actions répétées qui font avancer vos objectifs. Une habitude avec une heure réserve son créneau : le plan n'y place pas de tâche.
+          </p>
+        </div>
+        <Button variant="primary" onClick={() => openModal('habit')}>
+          <Plus className="h-4 w-4" /> Nouvelle habitude
+        </Button>
+      </div>
+
+      {active.length ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {active.map((h) => (
+            <HabitCard key={h.id} habit={h} done={done[h.id]} />
+          ))}
+        </div>
+      ) : (
+        <EmptyState icon={Repeat} title="Aucune habitude" text="Commencez petit : une habitude de 10 à 20 minutes tenue chaque jour vaut mieux qu'un grand effort ponctuel." />
+      )}
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs text-zinc-500">Exemples :</span>
+        {HABIT_PRESETS.map((q) => (
+          <Button key={q.title} size="sm" variant="ghost" onClick={() => openModal('habit', { defaults: q })}>
+            <Plus className="h-3 w-3" /> {q.title}
+          </Button>
+        ))}
+      </div>
+
+      {archived.length > 0 && (
+        <section>
+          <SectionTitle
+            icon={Archive}
+            action={
+              <Button size="sm" variant="ghost" onClick={() => setShowArchived((v) => !v)}>
+                {showArchived ? 'Masquer' : 'Afficher'}
+              </Button>
+            }
+          >
+            Archivées ({archived.length})
+          </SectionTitle>
+          {showArchived && (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {archived.map((h) => (
+                <HabitCard key={h.id} habit={h} done={done[h.id]} />
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}

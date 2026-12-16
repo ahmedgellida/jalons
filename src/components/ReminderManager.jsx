@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, CalendarDays, Clock, Play, X } from 'lucide-react';
+import { Bell, CalendarDays, Check, Clock, Play, Repeat, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { dueReminders, getLog, getReminderConfig, saveLog, systemNotify } from '../lib/reminders';
+import { todayISO } from '../lib/dates';
 import { Button, IconButton } from './ui';
 
 const TICK = 20000;
@@ -50,8 +51,14 @@ export default function ReminderManager() {
 
   // Retire les rappels de tâches terminées ou supprimées entre-temps.
   useEffect(() => {
-    setToasts((ts) => ts.filter((t) => t.kind !== 'task' || (idx.taskById[t.taskId] && idx.taskById[t.taskId].status !== 'done')));
-  }, [idx]);
+    const today = todayISO();
+    const doneHabit = (id) => (state.habitLogs || []).some((l) => l.habitId === id && l.date === today);
+    setToasts((ts) =>
+      ts.filter((t) =>
+        t.kind === 'task' ? idx.taskById[t.taskId] && idx.taskById[t.taskId].status !== 'done' : t.kind === 'habit' ? !doneHabit(t.habitId) : true
+      )
+    );
+  }, [idx, state.habitLogs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dismiss = (key) => setToasts((ts) => ts.filter((t) => t.key !== key));
   const snooze = (key) => {
@@ -72,7 +79,7 @@ export default function ReminderManager() {
         >
           <div className="flex items-start gap-3">
             <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
-              {t.kind === 'task' ? <Bell className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}
+              {t.kind === 'task' ? <Bell className="h-4 w-4" /> : t.kind === 'habit' ? <Repeat className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold">{t.title}</p>
@@ -83,7 +90,23 @@ export default function ReminderManager() {
             </IconButton>
           </div>
           <div className="mt-2 flex justify-end gap-2">
-            {t.kind === 'task' ? (
+            {t.kind === 'habit' ? (
+              <>
+                <Button size="sm" onClick={() => snooze(t.key)}>
+                  <Clock className="h-3.5 w-3.5" /> +{SNOOZE_MIN} min
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    actions.toggleHabit(t.habitId, todayISO(), t.minutes);
+                    dismiss(t.key);
+                  }}
+                >
+                  <Check className="h-3.5 w-3.5" /> Fait
+                </Button>
+              </>
+            ) : t.kind === 'task' ? (
               <>
                 <Button size="sm" onClick={() => snooze(t.key)}>
                   <Clock className="h-3.5 w-3.5" /> +{SNOOZE_MIN} min

@@ -3,6 +3,7 @@
 // (onglet, fenêtre ou application installée encore active en arrière-plan).
 // Les réglages et l'historique restent propres à chaque appareil (non synchronisés).
 import { fmtMinutes, timeToMin, todayISO } from './dates';
+import { doneDates, habitsForDay } from './habits';
 
 const CFG_KEY = 'jalons-reminders';
 const LOG_KEY = 'jalons-reminders-log';
@@ -73,6 +74,23 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
       ]
         .filter(Boolean)
         .join(' · '),
+    });
+  }
+
+  // Habitudes à heure fixe, non cochées aujourd'hui.
+  const hDone = doneDates(state.habitLogs);
+  for (const h of habitsForDay(state, today)) {
+    if (!h.time || hDone[h.id]?.has(today)) continue;
+    const start = timeToMin(h.time);
+    const key = `h:${h.id}:${today}`;
+    if (!ready(key, nowMin >= start - cfg.lead && nowMin <= start + GRACE)) continue;
+    out.push({
+      key,
+      kind: 'habit',
+      habitId: h.id,
+      minutes: h.minutes,
+      title: h.title,
+      body: ['Habitude', `à ${h.time}`, h.minutes ? fmtMinutes(h.minutes) : null].filter(Boolean).join(' · '),
     });
   }
 
