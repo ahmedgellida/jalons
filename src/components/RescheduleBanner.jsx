@@ -98,8 +98,8 @@ export default function RescheduleBanner() {
         <Button
           size="sm"
           onClick={() => {
-            for (const [id, date] of Object.entries(done.undo.milestones)) actions.updateMilestone(id, { targetDate: date });
-            for (const [id, date] of Object.entries(done.undo.goals)) actions.updateGoal(id, { deadline: date });
+            for (const [id, date] of Object.entries(done.undo.milestones)) actions.updateMilestone(id, { targetDate: date }, { source: 'undo' });
+            for (const [id, date] of Object.entries(done.undo.goals)) actions.updateGoal(id, { deadline: date }, { source: 'undo' });
             setDone(null);
           }}
         >

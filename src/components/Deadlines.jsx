@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, CalendarClock, Flag, Target, Wand2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { deadlineReminderOf, upcomingDeadlines, whenLabel } from '../lib/deadlines';
+import { postponeCount } from '../lib/dateChanges';
 import { fmtDate, fmtMinutes, todayISO } from '../lib/dates';
 import { goalColor } from '../lib/chartColors';
 import { Button, Card, ProgressBar, SectionTitle, cx } from './ui';
@@ -76,6 +77,7 @@ export default function DeadlineCard() {
                     {d.remainingMin ? ` · ~${fmtMinutes(d.remainingMin)}` : ''}
                   </span>
                 )}
+                {postponeCount(state, d.id) > 0 && <span className="text-amber-600 dark:text-amber-400">déjà reportée {postponeCount(state, d.id)}×</span>}
                 {d.unplanned > 0 && d.stage !== 'overdue' && (
                   <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
                     <AlertTriangle className="h-3 w-3" />

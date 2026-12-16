@@ -7,6 +7,7 @@ import { OTHER_COLOR, goalColor } from '../lib/chartColors';
 import { yearInsights, yearStats } from '../lib/stats';
 import { H2, Td, Th, ct, pctAccuracy } from './MonthlyReport';
 import { prioritiesScore } from '../lib/priorities';
+import { changesBetween, changesSummary, shiftOf } from '../lib/dateChanges';
 
 const MONTH_INITIALS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const CELL = 10;
@@ -77,6 +78,11 @@ export default function AnnualReport({ year }) {
   const tips = yearInsights(y, prev, state);
   const isCurrent = y.last >= T;
   const prio = prioritiesScore(state, y.months.map((r) => r.ym));
+  const moves = changesBetween(state, y.first, y.last);
+  const movesSum = changesSummary(moves);
+  const mostMoved = Object.entries(
+    moves.filter((c) => shiftOf(c) > 0).reduce((acc, c) => ({ ...acc, [c.goalId]: (acc[c.goalId] || 0) + 1 }), {})
+  ).sort((a, b) => b[1] - a[1])[0];
   const delta = prev.total ? Math.round(((y.total - prev.total) / prev.total) * 100) : null;
 
   const chartGoals = state.goals.filter((g) => y.months.some((r) => r[g.id]));
@@ -292,12 +298,18 @@ export default function AnnualReport({ year }) {
       )}
 
       {/* Estimations et revues */}
-      {(y.accuracy != null || y.reviewsCount > 0 || prio.set > 0) && (
+      {(y.accuracy != null || y.reviewsCount > 0 || prio.set > 0 || moves.length > 0) && (
         <div className="avoid-break">
           <H2>Méthode</H2>
           {y.accuracy != null && (
             <p>
               Estimations : {fmtMinutes(y.actMin)} passées pour {fmtMinutes(y.estMin)} prévues sur les tâches terminées mesurées, soit <b>{pctAccuracy(y.accuracy)}</b>.
+            </p>
+          )}
+          {movesSum.postponed > 0 && (
+            <p>
+              Reports de dates : {movesSum.postponed} date{movesSum.postponed > 1 ? 's' : ''} repoussée{movesSum.postponed > 1 ? 's' : ''}, +{movesSum.days} j au total
+              {mostMoved && idx.goalById[mostMoved[0]] ? ` (le plus souvent : « ${idx.goalById[mostMoved[0]].title} », ${mostMoved[1]} fois)` : ''}.
             </p>
           )}
           {prio.set > 0 && (

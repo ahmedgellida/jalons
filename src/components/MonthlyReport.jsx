@@ -8,6 +8,7 @@ import { OTHER_COLOR, chartTheme, goalColor } from '../lib/chartColors';
 import { addMonths, monthInsights, monthLabel, monthStats, monthTrend } from '../lib/stats';
 import { calibrate } from '../lib/estimates';
 import { prioritiesOf } from '../lib/priorities';
+import { SOURCES, changesBetween, changesSummary, shiftOf } from '../lib/dateChanges';
 
 export const ct = chartTheme('light');
 export const pctAccuracy = (a) => (a == null ? '—' : `${a >= 1 ? '+' : '−'}${Math.round(Math.abs(a - 1) * 100)} %`);
@@ -74,6 +75,8 @@ export default function MonthlyReport({ ym }) {
   const progressEnd = (gid) => (isCurrent ? idx.goalStats[gid]?.progress : lastIn?.progress?.[gid] ?? idx.goalStats[gid]?.progress);
   const monthReviews = reviews.filter((r) => r.weekStart >= addDays(m.first, -6) && r.weekStart <= m.last && (r.wins || r.blockers || r.nextFocus));
 
+  const moves = changesBetween(state, m.first, m.last);
+  const movesSum = changesSummary(moves);
   const prios = prioritiesOf(state, ym);
   const nextPrios = prioritiesOf(state, addMonths(ym, 1));
   const goalName = (id) => idx.goalById[id]?.title;
@@ -292,6 +295,48 @@ export default function MonthlyReport({ ym }) {
             Gain du mois : progression comparée à la photo de la dernière revue hebdomadaire précédant le mois
             {before ? ` (semaine du ${fmtDate(before.weekStart)})` : ' (aucune revue enregistrée avant ce mois)'}.
           </p>
+        </div>
+      )}
+
+      {/* Reports de dates */}
+      {moves.length > 0 && (
+        <div className="avoid-break">
+          <H2>Reports de dates</H2>
+          <p className="mb-1 text-[10px] text-zinc-600">
+            {movesSum.postponed} date{movesSum.postponed > 1 ? 's' : ''} repoussée{movesSum.postponed > 1 ? 's' : ''}
+            {movesSum.days ? ` (+${movesSum.days} j au total)` : ''}
+            {movesSum.advanced ? `, ${movesSum.advanced} avancée${movesSum.advanced > 1 ? 's' : ''}` : ''}.
+          </p>
+          <table className="w-full border-collapse text-[10px]">
+            <thead>
+              <tr>
+                <Th>Le</Th>
+                <Th>Étape ou objectif</Th>
+                <Th right>Ancienne date</Th>
+                <Th right>Nouvelle date</Th>
+                <Th right>Écart</Th>
+                <Th>Raison</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {moves.map((c) => (
+                <tr key={c.id}>
+                  <Td>{fmtDate(c.at)}</Td>
+                  <Td>
+                    {c.kind === 'goal' ? `Objectif « ${idx.goalById[c.entityId]?.title || c.title} »` : idx.milestoneById[c.entityId]?.title || c.title}
+                    {c.kind === 'milestone' && idx.goalById[c.goalId] && <span className="block text-[8.5px] text-zinc-500">{idx.goalById[c.goalId].title}</span>}
+                  </Td>
+                  <Td right>{fmtDate(c.from, { day: 'numeric', month: 'short', year: '2-digit' })}</Td>
+                  <Td right>{fmtDate(c.to, { day: 'numeric', month: 'short', year: '2-digit' })}</Td>
+                  <Td right>{`${shiftOf(c) > 0 ? '+' : ''}${shiftOf(c)} j`}</Td>
+                  <Td>
+                    {c.reason || <span className="text-zinc-400">—</span>}
+                    <span className="block text-[8.5px] text-zinc-500">{SOURCES[c.source]}</span>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 

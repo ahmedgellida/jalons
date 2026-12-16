@@ -22,6 +22,8 @@ export default function NewDateModal({ focus, onClose }) {
     Object.fromEntries(items.map((p) => [p.key, { on: p.feasible && (!focus || p.key === focus || (p.kind === 'goal' && focusNeedsGoal(items, focus, p))), date: p.proposed || '' }]))
   );
   const chosen = items.filter((p) => rows[p.key].on && rows[p.key].date);
+  const [reason, setReason] = useState('');
+  const meta = { source: 'proposal', reason };
 
   const apply = () => {
     const undo = { milestones: {}, goals: {} };
@@ -29,10 +31,10 @@ export default function NewDateModal({ focus, onClose }) {
       const date = rows[p.key].date;
       if (p.kind === 'milestone') {
         undo.milestones[p.id] = p.current;
-        actions.updateMilestone(p.id, { targetDate: date });
+        actions.updateMilestone(p.id, { targetDate: date }, meta);
       } else {
         undo.goals[p.id] = p.current;
-        actions.updateGoal(p.id, { deadline: date });
+        actions.updateGoal(p.id, { deadline: date }, meta);
       }
     }
     announceReschedule({ kind: 'dates', count: chosen.length, undo, auto: false });
@@ -114,6 +116,10 @@ export default function NewDateModal({ focus, onClose }) {
               );
             })}
           </ul>
+          <label className="block">
+            <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Raison du report (facultatif, gardée dans l'historique)</span>
+            <input className={inputCls} value={reason} maxLength={160} onChange={(e) => setReason(e.target.value)} placeholder="Ex. : semaine chargée au travail, tâches sous-estimées…" />
+          </label>
           <p className="flex gap-1.5 text-xs text-zinc-500">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             Calcul : le plan répartit le travail restant sur vos créneaux libres (activités obligatoires, prières, temps protégés et habitudes déduits), avec{' '}

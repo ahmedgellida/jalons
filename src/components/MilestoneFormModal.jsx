@@ -11,13 +11,15 @@ export default function MilestoneFormModal({ milestone, goalId, onClose }) {
     milestone || { title: '', description: '', targetDate: goal?.deadline || '', status: 'todo' }
   );
   const [error, setError] = useState('');
+  const [reason, setReason] = useState('');
+  const dateChanged = editing && milestone.targetDate && form.targetDate && form.targetDate !== milestone.targetDate;
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   const submit = (e) => {
     e.preventDefault();
     if (!form.title.trim()) return setError('Le titre est obligatoire.');
     const data = { title: form.title.trim(), description: form.description, targetDate: form.targetDate, status: form.status };
-    if (editing) actions.updateMilestone(milestone.id, data);
+    if (editing) actions.updateMilestone(milestone.id, data, { source: 'manual', reason });
     else actions.addMilestone({ ...data, goalId });
     onClose();
   };
@@ -56,6 +58,11 @@ export default function MilestoneFormModal({ milestone, goalId, onClose }) {
             </select>
           </Field>
         </div>
+        {dateChanged && (
+          <Field label={form.targetDate > milestone.targetDate ? 'Raison du report (facultatif)' : 'Raison du changement (facultatif)'} hint="Gardée dans l'historique des reports de l'objectif.">
+            <input className={inputCls} value={reason} maxLength={160} onChange={(e) => setReason(e.target.value)} placeholder="Ex. : imprévu professionnel, estimation trop optimiste…" />
+          </Field>
+        )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
     </Modal>

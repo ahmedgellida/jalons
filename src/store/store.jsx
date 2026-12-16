@@ -52,6 +52,7 @@ export function migrate(data) {
     habits: s.habits || [],
     habitLogs: s.habitLogs || [],
     priorities: s.priorities || [],
+    dateChanges: s.dateChanges || [],
     settings: {
       ...DEFAULT_SETTINGS,
       ...s.settings,
@@ -108,6 +109,34 @@ function syncMilestone(s, milestoneId) {
   return { ...s, milestones: s.milestones.map((x) => (x.id === m.id ? { ...x, status } : x)) };
 }
 
+/**
+ * Historique des reports : trace chaque changement de date cible d'étape (targetDate) ou d'échéance d'objectif
+ * (deadline). Une annulation (meta.source = 'undo') retire l'entrée correspondante au lieu d'en ajouter une.
+ */
+function recordDateChange(s, a, kind, entity, field) {
+  const from = entity?.[field];
+  const to = a.patch?.[field];
+  if (!entity || !from || !to || from === to) return s;
+  const list = s.dateChanges || [];
+  if (a.meta?.source === 'undo') {
+    const last = [...list].reverse().find((c) => c.entityId === entity.id && c.from === to && c.to === from);
+    if (last) return { ...s, dateChanges: list.filter((c) => c.id !== last.id) };
+  }
+  const change = {
+    id: a.changeId || `dc-${entity.id}-${from}-${to}`,
+    kind,
+    entityId: entity.id,
+    goalId: kind === 'goal' ? entity.id : entity.goalId,
+    title: entity.title,
+    from,
+    to,
+    at: a.at || todayISO(),
+    source: a.meta?.source || 'manual',
+    reason: (a.meta?.reason || '').trim(),
+  };
+  return { ...s, dateChanges: [...list, change] };
+}
+
 /** Arrête le chronomètre ; enregistre le temps de concentration si save = true. */
 function stopTimer(s, now, save) {
   const t = s.activeTimer;
@@ -138,8 +167,10 @@ export function reducer(state, a) {
       if (a.milestones?.length) s = { ...s, milestones: [...s.milestones, ...a.milestones] };
       return s;
     }
-    case 'goal/update':
-      return { ...state, goals: state.goals.map((g) => (g.id === a.id ? { ...g, ...a.patch } : g)) };
+    case 'goal/update': {
+      const s = { ...state, goals: state.goals.map((g) => (g.id === a.id ? { ...g, ...a.patch } : g)) };
+      return recordDateChange(s, a, 'goal', state.goals.find((g) => g.id === a.id), 'deadline');
+    }
     case 'goal/delete': {
       const taskIds = new Set(state.tasks.filter((t) => t.goalId === a.id).map((t) => t.id));
       return {
@@ -152,6 +183,7 @@ export function reducer(state, a) {
         // Les habitudes liées sont conservées, simplement détachées de l'objectif.
         habits: (state.habits || []).map((h) => (h.goalId === a.id ? { ...h, goalId: null } : h)),
         priorities: (state.priorities || []).map((p) => (p.goalId === a.id ? { ...p, goalId: null } : p)),
+        dateChanges: (state.dateChanges || []).filter((c) => c.goalId !== a.id),
       };
     }
 
@@ -160,14 +192,17 @@ export function reducer(state, a) {
       const order = Math.max(-1, ...state.milestones.filter((m) => m.goalId === a.milestone.goalId).map((m) => m.order)) + 1;
       return { ...state, milestones: [...state.milestones, { order, ...a.milestone }] };
     }
-    case 'milestone/update':
-      return { ...state, milestones: state.milestones.map((m) => (m.id === a.id ? { ...m, ...a.patch } : m)) };
+    case 'milestone/update': {
+      const s = { ...state, milestones: state.milestones.map((m) => (m.id === a.id ? { ...m, ...a.patch } : m)) };
+      return recordDateChange(s, a, 'milestone', state.milestones.find((m) => m.id === a.id), 'targetDate');
+    }
     case 'milestone/delete':
       // Les tâches de l'étape sont conservées et rattachées directement à l'objectif.
       return {
         ...state,
         milestones: state.milestones.filter((m) => m.id !== a.id),
         tasks: state.tasks.map((t) => (t.milestoneId === a.id ? { ...t, milestoneId: null } : t)),
+        dateChanges: (state.dateChanges || []).filter((c) => c.entityId !== a.id),
       };
     case 'milestone/reorder': {
       const pos = Object.fromEntries(a.orderedIds.map((id, i) => [id, i]));
@@ -377,6 +412,7 @@ export function reducer(state, a) {
         timeEntries: state.timeEntries.filter((e) => !taskIds.has(e.taskId)),
         activeTimer: state.activeTimer && taskIds.has(state.activeTimer.taskId) ? null : state.activeTimer,
         priorities: (state.priorities || []).map((p) => (goalIds.has(p.goalId) ? { ...p, goalId: null } : p)),
+        dateChanges: (state.dateChanges || []).filter((c) => !goalIds.has(c.goalId)),
       };
     }
     case 'backup/record':
@@ -503,7 +539,8 @@ export function StoreProvider({ children }) {
         dispatch({ type: 'goal/add', goal, milestones });
         return goal.id;
       },
-      updateGoal: (id, patch) => dispatch({ type: 'goal/update', id, patch }),
+      // meta : { source: 'manual' | 'proposal' | 'undo', reason } — pour l'historique des reports.
+      updateGoal: (id, patch, meta) => dispatch({ type: 'goal/update', id, patch, meta, changeId: uid(), at: todayISO() }),
       deleteGoal: (id) => dispatch({ type: 'goal/delete', id }),
 
       addMilestone: (data) => {
@@ -511,7 +548,7 @@ export function StoreProvider({ children }) {
         dispatch({ type: 'milestone/add', milestone });
         return milestone.id;
       },
-      updateMilestone: (id, patch) => dispatch({ type: 'milestone/update', id, patch }),
+      updateMilestone: (id, patch, meta) => dispatch({ type: 'milestone/update', id, patch, meta, changeId: uid(), at: todayISO() }),
       deleteMilestone: (id) => dispatch({ type: 'milestone/delete', id }),
       reorderMilestones: (orderedIds) => dispatch({ type: 'milestone/reorder', orderedIds }),
 

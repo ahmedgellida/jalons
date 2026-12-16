@@ -18,6 +18,8 @@ export default function GoalFormModal({ goal, onClose }) {
   );
   const [steps, setSteps] = useState(['', '']);
   const [error, setError] = useState('');
+  const [reason, setReason] = useState('');
+  const dateChanged = editing && goal.deadline && form.deadline && form.deadline !== goal.deadline;
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? (e.target.type === 'checkbox' ? e.target.checked : e.target.value) : e }));
 
   const submit = (e) => {
@@ -26,7 +28,7 @@ export default function GoalFormModal({ goal, onClose }) {
     if (form.deadline < form.startDate) return setError("L'échéance doit être postérieure à la date de début.");
     const data = { ...form, title: form.title.trim(), manualEstimateMinutes: Number(form.manualEstimateMinutes) || 0 };
     if (editing) {
-      actions.updateGoal(goal.id, data);
+      actions.updateGoal(goal.id, data, { source: 'manual', reason });
       onClose();
     } else {
       const id = actions.addGoal(data, steps.map((s) => s.trim()).filter(Boolean));
@@ -79,6 +81,11 @@ export default function GoalFormModal({ goal, onClose }) {
             <input type="date" className={inputCls} value={form.deadline} onChange={set('deadline')} required />
           </Field>
         </div>
+        {dateChanged && (
+          <Field label={form.deadline > goal.deadline ? 'Raison du report (facultatif)' : 'Raison du changement (facultatif)'} hint="Gardée dans l'historique des reports de l'objectif.">
+            <input className={inputCls} value={reason} maxLength={160} onChange={(e) => setReason(e.target.value)} placeholder="Ex. : imprévu professionnel, estimation trop optimiste…" />
+          </Field>
+        )}
 
         <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
           <div className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Temps estimé total</div>

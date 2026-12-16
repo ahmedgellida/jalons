@@ -10,6 +10,8 @@ import { CATEGORIES, HEALTH, MILESTONE_STATUS, PRIORITIES } from '../lib/constan
 import { countdownLabel, fmtDate, fmtMinutes, todayISO } from '../lib/dates';
 import { Badge, Button, Card, EmptyState, IconButton, ProgressBar, cx, inputCls } from '../components/ui';
 import TaskRow from '../components/TaskRow';
+import DateHistory from '../components/DateHistory';
+import { postponeCount } from '../lib/dateChanges';
 
 function Stat({ label, children, sub }) {
   return (
@@ -85,9 +87,10 @@ function Stepper({ milestones, stats, onSelect }) {
 }
 
 function MilestoneCard({ m, index, count, expanded, onToggle, dnd, onMove }) {
-  const { idx, actions } = useStore();
+  const { state, idx, actions } = useStore();
   const { openModal } = useUI();
   const s = idx.milestoneStats[m.id];
+  const postponed = postponeCount(state, m.id);
   const tasks = idx.tasksByMilestone[m.id];
   const st = MILESTONE_STATUS[m.status];
   const overdue = m.status !== 'done' && m.targetDate && m.targetDate < todayISO();
@@ -152,6 +155,11 @@ function MilestoneCard({ m, index, count, expanded, onToggle, dnd, onMove }) {
               <span className={cx('inline-flex items-center gap-1', overdue && 'font-medium text-red-600 dark:text-red-400')}>
                 <CalendarClock className="h-3.5 w-3.5" /> {fmtDate(m.targetDate, { day: 'numeric', month: 'short', year: 'numeric' })}
               </span>
+              {postponed > 0 && (
+                <span className="font-medium text-amber-600 dark:text-amber-400" title="Voir l'historique des reports en bas de page">
+                  reportée {postponed}×
+                </span>
+              )}
               <span className="inline-flex items-center gap-1">
                 <ListTodo className="h-3.5 w-3.5" /> {s.tasksDone}/{s.tasksTotal} tâches
               </span>
@@ -391,6 +399,8 @@ export default function GoalDetail({ goalId }) {
           )}
         </div>
       </section>
+
+      <DateHistory goalId={goalId} />
 
       <section>
         <div className="mb-3 flex items-center justify-between">
