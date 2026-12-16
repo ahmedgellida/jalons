@@ -6,6 +6,7 @@ import { addDays, fmtDate, fmtMinutes, parseISO, todayISO } from '../lib/dates';
 import { OTHER_COLOR, goalColor } from '../lib/chartColors';
 import { yearInsights, yearStats } from '../lib/stats';
 import { H2, Td, Th, ct, pctAccuracy } from './MonthlyReport';
+import { prioritiesScore } from '../lib/priorities';
 
 const MONTH_INITIALS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
 const CELL = 10;
@@ -75,6 +76,7 @@ export default function AnnualReport({ year }) {
   const prev = yearStats(state, idx, year - 1, T);
   const tips = yearInsights(y, prev, state);
   const isCurrent = y.last >= T;
+  const prio = prioritiesScore(state, y.months.map((r) => r.ym));
   const delta = prev.total ? Math.round(((y.total - prev.total) / prev.total) * 100) : null;
 
   const chartGoals = state.goals.filter((g) => y.months.some((r) => r[g.id]));
@@ -290,12 +292,17 @@ export default function AnnualReport({ year }) {
       )}
 
       {/* Estimations et revues */}
-      {(y.accuracy != null || y.reviewsCount > 0) && (
+      {(y.accuracy != null || y.reviewsCount > 0 || prio.set > 0) && (
         <div className="avoid-break">
           <H2>Méthode</H2>
           {y.accuracy != null && (
             <p>
               Estimations : {fmtMinutes(y.actMin)} passées pour {fmtMinutes(y.estMin)} prévues sur les tâches terminées mesurées, soit <b>{pctAccuracy(y.accuracy)}</b>.
+            </p>
+          )}
+          {prio.set > 0 && (
+            <p>
+              Priorités mensuelles : {prio.done} tenue{prio.done > 1 ? 's' : ''} sur {prio.set} fixée{prio.set > 1 ? 's' : ''} ({Math.round((prio.done / prio.set) * 100)} %).
             </p>
           )}
           {y.reviewsCount > 0 && (

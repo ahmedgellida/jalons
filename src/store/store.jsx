@@ -51,6 +51,7 @@ export function migrate(data) {
     protections: s.protections || [],
     habits: s.habits || [],
     habitLogs: s.habitLogs || [],
+    priorities: s.priorities || [],
     settings: {
       ...DEFAULT_SETTINGS,
       ...s.settings,
@@ -148,6 +149,7 @@ export function reducer(state, a) {
         activeTimer: state.activeTimer && taskIds.has(state.activeTimer.taskId) ? null : state.activeTimer,
         // Les habitudes liées sont conservées, simplement détachées de l'objectif.
         habits: (state.habits || []).map((h) => (h.goalId === a.id ? { ...h, goalId: null } : h)),
+        priorities: (state.priorities || []).map((p) => (p.goalId === a.id ? { ...p, goalId: null } : p)),
       };
     }
 
@@ -372,10 +374,21 @@ export function reducer(state, a) {
         tasks: state.tasks.filter((t) => !taskIds.has(t.id)),
         timeEntries: state.timeEntries.filter((e) => !taskIds.has(e.taskId)),
         activeTimer: state.activeTimer && taskIds.has(state.activeTimer.taskId) ? null : state.activeTimer,
+        priorities: (state.priorities || []).map((p) => (goalIds.has(p.goalId) ? { ...p, goalId: null } : p)),
       };
     }
     case 'backup/record':
       return { ...state, backupInfo: a.info };
+    // ── Priorités du mois ──
+    case 'priority/add': {
+      const list = state.priorities || [];
+      const order = Math.max(-1, ...list.filter((p) => p.ym === a.priority.ym).map((p) => p.order ?? 0)) + 1;
+      return { ...state, priorities: [...list, { goalId: null, done: false, order, ...a.priority }] };
+    }
+    case 'priority/update':
+      return { ...state, priorities: (state.priorities || []).map((p) => (p.id === a.id ? { ...p, ...a.patch } : p)) };
+    case 'priority/delete':
+      return { ...state, priorities: (state.priorities || []).filter((p) => p.id !== a.id) };
     // ── Revue hebdomadaire ──
     case 'review/save': {
       const exists = state.reviews.some((r) => r.id === a.review.id);
@@ -552,6 +565,9 @@ export function StoreProvider({ children }) {
       clearDemo: () => dispatch({ type: 'demo/clear' }),
       importData: (data) => dispatch({ type: 'data/import', data }),
       saveReview: (review) => dispatch({ type: 'review/save', review }),
+      addPriority: (priority) => dispatch({ type: 'priority/add', priority: { id: uid(), createdAt: todayISO(), ...priority } }),
+      updatePriority: (id, patch) => dispatch({ type: 'priority/update', id, patch }),
+      deletePriority: (id) => dispatch({ type: 'priority/delete', id }),
       bulkUpdateTasks: (patches) => dispatch({ type: 'task/bulk', patches }),
       applySplit: ({ updates, adds }) =>
         dispatch({ type: 'plan/apply', updates, adds: adds.map((t) => ({ spawnedNext: false, createdAt: todayISO(), ...t })) }),

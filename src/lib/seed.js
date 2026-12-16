@@ -169,6 +169,7 @@ export function createSeed(theme, { demo = false } = {}) {
     protections: [],
     habits: [],
     habitLogs: [],
+    priorities: [],
     commitmentsVersion: COMMITMENTS_VERSION,
     activeTimer: null,
   };

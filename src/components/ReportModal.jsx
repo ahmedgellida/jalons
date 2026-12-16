@@ -6,6 +6,8 @@ import AnnualReport from './AnnualReport';
 import { addMonths, monthLabel, monthOf } from '../lib/stats';
 import { previousMonth } from '../lib/monthlyReport';
 import { useStore } from '../store/store';
+import { PriorityEditor } from './Priorities';
+import { prioritiesOf } from '../lib/priorities';
 import { todayISO } from '../lib/dates';
 import { Button, IconButton, Modal, cx } from './ui';
 
@@ -105,6 +107,20 @@ export default function ReportModal({ kind: initialKind = 'month', ym: initialYm
           </IconButton>
         </div>
       </div>
+      {/* Priorités du mois suivant : à fixer en relisant le bilan */}
+      {kind === 'month' && addMonths(ym, 1) >= currentYm && (
+        <details className="mb-3 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-800" open={prioritiesOf(state, addMonths(ym, 1)).length === 0}>
+          <summary className="cursor-pointer select-none text-sm font-semibold">
+            Priorités de {monthLabel(addMonths(ym, 1))}
+            <span className="ml-2 font-normal text-zinc-500">
+              {prioritiesOf(state, addMonths(ym, 1)).length ? `${prioritiesOf(state, addMonths(ym, 1)).length} fixée${prioritiesOf(state, addMonths(ym, 1)).length > 1 ? 's' : ''} · imprimée${prioritiesOf(state, addMonths(ym, 1)).length > 1 ? 's' : ''} dans ce bilan` : 'à fixer à partir de ce bilan'}
+            </span>
+          </summary>
+          <div className="mt-3">
+            <PriorityEditor ym={addMonths(ym, 1)} />
+          </div>
+        </details>
+      )}
       {/* Aperçu : feuille blanche, quel que soit le thème */}
       <div className="max-h-[62vh] overflow-auto rounded-lg bg-zinc-200 p-3 dark:bg-zinc-800">
         <div className="mx-auto w-fit rounded bg-white p-6 shadow">{report}</div>

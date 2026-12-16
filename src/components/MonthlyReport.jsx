@@ -7,6 +7,7 @@ import { addDays, fmtDate, fmtMinutes, parseISO, todayISO } from '../lib/dates';
 import { OTHER_COLOR, chartTheme, goalColor } from '../lib/chartColors';
 import { addMonths, monthInsights, monthLabel, monthStats, monthTrend } from '../lib/stats';
 import { calibrate } from '../lib/estimates';
+import { prioritiesOf } from '../lib/priorities';
 
 export const ct = chartTheme('light');
 export const pctAccuracy = (a) => (a == null ? '—' : `${a >= 1 ? '+' : '−'}${Math.round(Math.abs(a - 1) * 100)} %`);
@@ -73,6 +74,10 @@ export default function MonthlyReport({ ym }) {
   const progressEnd = (gid) => (isCurrent ? idx.goalStats[gid]?.progress : lastIn?.progress?.[gid] ?? idx.goalStats[gid]?.progress);
   const monthReviews = reviews.filter((r) => r.weekStart >= addDays(m.first, -6) && r.weekStart <= m.last && (r.wins || r.blockers || r.nextFocus));
 
+  const prios = prioritiesOf(state, ym);
+  const nextPrios = prioritiesOf(state, addMonths(ym, 1));
+  const goalName = (id) => idx.goalById[id]?.title;
+
   const goals = state.goals
     .filter((g) => g.startDate <= m.last && (g.deadline >= m.first || m.byGoal[g.id]))
     .map((g) => {
@@ -122,6 +127,53 @@ export default function MonthlyReport({ ym }) {
               <li key={i}>{t.text}</li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {/* Priorités */}
+      {(prios.length > 0 || nextPrios.length > 0) && (
+        <div className="avoid-break">
+          <H2>Priorités</H2>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="mb-1 text-[10px] font-semibold text-zinc-600">
+                Priorités du mois{prios.length > 0 && ` · ${prios.filter((p) => p.done).length} sur ${prios.length} tenue${prios.filter((p) => p.done).length > 1 ? 's' : ''}`}
+              </div>
+              {prios.length ? (
+                <ul className="space-y-1">
+                  {prios.map((p) => (
+                    <li key={p.id} className="flex gap-1.5">
+                      <span className={p.done ? 'font-bold text-emerald-700' : isCurrent ? 'text-zinc-400' : 'font-bold text-red-700'}>{p.done ? '✓' : isCurrent ? '○' : '✗'}</span>
+                      <span>
+                        {p.text}
+                        <span className="text-zinc-500">
+                          {' '}— {p.done ? 'tenue' : isCurrent ? 'en cours' : 'non tenue'}
+                          {goalName(p.goalId) && ` · ${goalName(p.goalId)}`}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-zinc-500">Aucune priorité fixée pour ce mois.</p>
+              )}
+            </div>
+            <div>
+              <div className="mb-1 text-[10px] font-semibold text-zinc-600">Pour {monthLabel(addMonths(ym, 1))}</div>
+              {nextPrios.length ? (
+                <ol className="list-decimal space-y-1 pl-4">
+                  {nextPrios.map((p) => (
+                    <li key={p.id}>
+                      {p.text}
+                      {goalName(p.goalId) && <span className="text-zinc-500"> · {goalName(p.goalId)}</span>}
+                    </li>
+                  ))}
+                </ol>
+              ) : (
+                <p className="text-zinc-500">À fixer.</p>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
