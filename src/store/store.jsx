@@ -5,6 +5,7 @@ import { addDays, todayISO } from '../lib/dates';
 import { buildIndex, timerElapsed } from '../lib/calc';
 import { SYNCED_COLLECTIONS, applySnapshot, mergeSnapshots, snapshot } from '../lib/sync';
 import { DEFAULT_SETTINGS, RECURRENCE } from '../lib/constants';
+import { onProtected } from '../lib/reschedule';
 
 const STORAGE_KEY = 'jalons-app-state';
 
@@ -71,6 +72,15 @@ function loadState() {
 }
 
 // ── Helpers purs ─────────────────────────────────────────────────────
+/**
+ * Programmation manuelle : si l'utilisateur place lui-même la tâche sur un temps protégé,
+ * c'est voulu (keepProtected) et elle ne sera pas « libérée ».
+ */
+const withKeep = (state, task, patch) => {
+  if (!('date' in patch) && !('startTime' in patch) && !('estimatedMinutes' in patch)) return patch;
+  const next = { ...task, ...patch };
+  return { ...patch, keepProtected: Boolean(onProtected(state.protections, next)) };
+};
 const updTask = (s, id, patch) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
 
 const addEntry = (s, e) => ({ ...s, timeEntries: [...s.timeEntries, { id: uid(), note: '', ...e }] });
@@ -164,7 +174,7 @@ export function reducer(state, a) {
     case 'task/update': {
       const before = state.tasks.find((t) => t.id === a.id);
       if (!before) return state;
-      let s = updTask(state, a.id, a.patch);
+      let s = updTask(state, a.id, withKeep(state, before, a.patch));
       s = syncMilestone(s, before.milestoneId);
       const after = s.tasks.find((t) => t.id === a.id);
       if (after.milestoneId !== before.milestoneId) s = syncMilestone(s, after.milestoneId);
@@ -199,7 +209,7 @@ export function reducer(state, a) {
       const patch = { date: a.date, startTime: a.startTime === undefined ? task.startTime : a.startTime };
       if (a.estimatedMinutes) patch.estimatedMinutes = a.estimatedMinutes;
       if (task.status === 'postponed') patch.status = 'planned';
-      return updTask(state, a.id, patch);
+      return updTask(state, a.id, withKeep(state, task, patch));
     }
     case 'task/postpone': {
       const task = state.tasks.find((t) => t.id === a.id);

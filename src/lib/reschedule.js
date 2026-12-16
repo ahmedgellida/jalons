@@ -6,8 +6,8 @@
 // Chaque tâche est placée entière dans le premier créneau libre qui la contient, à partir
 // de maintenant, en respectant la part du temps libre allouée aux objectifs chaque jour.
 // Ordre : priorité de l'objectif, date cible de l'étape, date d'origine.
-import { addDays, minToTime, timeToMin, todayISO } from './dates';
-import { blockedIntervals, freeSlots, total, weekdayOf } from './capacity';
+import { addDays, diffDays, minToTime, timeToMin, todayISO } from './dates';
+import { blockedIntervals, freeSlots, protectedIntervals, total, weekdayOf } from './capacity';
 
 export const MISSED_GRACE = 30;
 export const SEARCH_DAYS = 60;
@@ -32,13 +32,41 @@ export function overdueTasks(state, idx, now = new Date()) {
   });
 }
 
+/** La tâche (avec heure) chevauche-t-elle un temps protégé ? */
+export function onProtected(protections, t) {
+  if (!t?.date || !t.startTime) return null;
+  const s = timeToMin(t.startTime);
+  const e = s + Math.max(1, t.estimatedMinutes || 0);
+  const hit = protectedIntervals(protections, t.date).find(([a, b]) => s < b && a < e);
+  return hit ? hit[2] : null;
+}
+
 /**
+ * Tâches à venir posées sur un temps protégé (hors celles que l'utilisateur a choisi d'y garder,
+ * `keepProtected`, posé aussi quand il les y programme lui-même).
+ */
+export function protectedConflicts(state, now = new Date()) {
+  const today = todayISO();
+  const nm = nowMinutes(now);
+  return state.tasks.filter((t) => {
+    if (t.status === 'done' || !t.date || !t.startTime || t.keepProtected || t.date < today) return false;
+    if (state.activeTimer?.taskId === t.id) return false;
+    if (t.date === today && timeToMin(t.startTime) + (t.estimatedMinutes || 0) <= nm) return false;
+    return Boolean(onProtected(state.protections, t));
+  });
+}
+
+/**
+ * Déplace des tâches vers les premiers créneaux libres.
+ * Par défaut : les tâches en retard. { tasks } : une autre liste (ex. conflits avec un temps protégé),
+ * chaque tâche étant alors replacée à partir de son jour d'origine, jamais avant.
  * @returns {{ moves: [{ task, minutes, from: {date,startTime}, to: {date,startTime}, lateForMilestone }], unplaced: [task] }}
  */
-export function reschedule(state, idx, now = new Date()) {
+export function reschedule(state, idx, now = new Date(), { tasks } = {}) {
   const settings = state.settings;
   const today = todayISO();
-  const late = overdueTasks(state, idx, now);
+  const keepDay = Boolean(tasks);
+  const late = tasks || overdueTasks(state, idx, now);
   if (!late.length) return { moves: [], unplaced: [] };
   const lateIds = new Set(late.map((t) => t.id));
 
@@ -65,7 +93,10 @@ export function reschedule(state, idx, now = new Date()) {
 
   const startMin = Math.ceil(nowMinutes(now) / 15) * 15;
   const days = [];
-  for (let i = 0; i < SEARCH_DAYS; i++) {
+  // Fenêtre de recherche : SEARCH_DAYS jours après le jour d'origine le plus lointain.
+  const furthest = keepDay ? late.reduce((m, t) => (t.date > m ? t.date : m), today) : today;
+  const span = SEARCH_DAYS + Math.max(0, diffDays(today, furthest));
+  for (let i = 0; i < span; i++) {
     const date = addDays(today, i);
     let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, state.protections)]);
     if (i === 0) slots = slots.map(([a, b]) => [Math.max(a, startMin), b]).filter(([a, b]) => b - a >= MIN);
@@ -80,6 +111,7 @@ export function reschedule(state, idx, now = new Date()) {
     const minutes = up5((t.estimatedMinutes || 30) - (idx.actualByTask[t.id] || 0));
     let done = false;
     for (const d of days) {
+      if (keepDay && d.date < t.date) continue;
       if (d.budget < minutes) continue;
       // Début arrondi aux 5 min suivantes (les fins de prière tombent à la minute près).
       const slot = d.slots.find(([a, b]) => b - ceil5(a) >= minutes);
@@ -105,8 +137,8 @@ export function movesToPatches(moves) {
   const undo = {};
   for (const m of moves) {
     const t = m.task;
-    apply[t.id] = { date: m.to.date, startTime: m.to.startTime, estimatedMinutes: Math.max(t.estimatedMinutes || 0, m.minutes), reschedules: (t.reschedules || 0) + 1 };
-    undo[t.id] = { date: t.date, startTime: t.startTime, estimatedMinutes: t.estimatedMinutes, reschedules: t.reschedules || 0, status: t.status };
+    apply[t.id] = { date: m.to.date, startTime: m.to.startTime, estimatedMinutes: Math.max(t.estimatedMinutes || 0, m.minutes), reschedules: (t.reschedules || 0) + 1, keepProtected: false };
+    undo[t.id] = { date: t.date, startTime: t.startTime, estimatedMinutes: t.estimatedMinutes, reschedules: t.reschedules || 0, status: t.status, keepProtected: Boolean(t.keepProtected) };
   }
   return { apply, undo };
 }

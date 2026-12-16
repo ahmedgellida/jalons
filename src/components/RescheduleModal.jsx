@@ -1,15 +1,15 @@
 import { useMemo } from 'react';
-import { AlertTriangle, ArrowRight, CalendarClock } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CalendarClock, ShieldCheck } from 'lucide-react';
 import { useStore } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
 import { fmtDate, fmtMinutes, todayISO } from '../lib/dates';
-import { movesToPatches, reschedule, SEARCH_DAYS } from '../lib/reschedule';
+import { movesToPatches, onProtected, protectedConflicts, reschedule, SEARCH_DAYS } from '../lib/reschedule';
 import { announceReschedule } from '../lib/rescheduleEvents';
 import { Button, Modal, cx } from './ui';
 
 export const MODES = [
-  { value: 'ask', label: 'Me proposer', text: 'Un bandeau signale les tâches en retard ; vous validez.' },
-  { value: 'auto', label: 'Automatique', text: "Replanifiées dès l'ouverture de l'application (annulable)." },
+  { value: 'ask', label: 'Me proposer', text: 'Un bandeau signale les tâches en retard ou sur un temps protégé ; vous validez.' },
+  { value: 'auto', label: 'Automatique', text: "Déplacées dès l'ouverture ou dès l'ajout d'une protection (annulable)." },
   { value: 'off', label: 'Désactivée', text: 'Aucune proposition.' },
 ];
 
@@ -20,15 +20,21 @@ const dayLabel = (iso) => {
 };
 
 /** Aperçu et application de la replanification des tâches en retard. */
-export default function RescheduleModal({ onClose }) {
+export default function RescheduleModal({ kind = 'late', onClose }) {
   const { state, idx, actions } = useStore();
-  const plan = useMemo(() => reschedule(state, idx), [state, idx]);
+  const prot = kind === 'protected';
+  const conflicts = useMemo(() => (prot ? protectedConflicts(state) : null), [prot, state]);
+  const plan = useMemo(() => (prot ? reschedule(state, idx, new Date(), { tasks: conflicts }) : reschedule(state, idx)), [prot, conflicts, state, idx]);
   const mode = state.settings.reschedule || 'ask';
 
   const apply = () => {
     const { apply: patches, undo } = movesToPatches(plan.moves);
     actions.bulkUpdateTasks(patches);
-    announceReschedule({ count: plan.moves.length, undo, auto: false });
+    announceReschedule({ count: plan.moves.length, undo, auto: false, kind });
+    onClose();
+  };
+  const keepAll = () => {
+    actions.bulkUpdateTasks(Object.fromEntries(conflicts.map((t) => [t.id, { keepProtected: true }])));
     onClose();
   };
 
@@ -36,24 +42,32 @@ export default function RescheduleModal({ onClose }) {
     <Modal
       open
       onClose={onClose}
-      title="Replanifier les tâches en retard"
+      title={prot ? 'Libérer les temps protégés' : 'Replanifier les tâches en retard'}
       width="max-w-xl"
       footer={
         <>
           <Button onClick={onClose}>Fermer</Button>
+          {prot && conflicts.length > 0 && (
+            <Button onClick={keepAll} title="Ne plus signaler ces tâches">
+              <ShieldCheck className="h-4 w-4" /> Les garder là
+            </Button>
+          )}
           <Button variant="primary" onClick={apply} disabled={!plan.moves.length}>
-            <CalendarClock className="h-4 w-4" /> Replanifier {plan.moves.length || ''} tâche{plan.moves.length > 1 ? 's' : ''}
+            <CalendarClock className="h-4 w-4" /> {prot ? 'Déplacer' : 'Replanifier'} {plan.moves.length || ''} tâche{plan.moves.length > 1 ? 's' : ''}
           </Button>
         </>
       }
     >
       <div className="space-y-4 text-sm">
-        {!plan.moves.length && !plan.unplaced.length && <p className="text-zinc-500">Aucune tâche en retard. 👌</p>}
+        {!plan.moves.length && !plan.unplaced.length && (
+          <p className="text-zinc-500">{prot ? 'Aucune tâche sur un temps protégé. 👌' : 'Aucune tâche en retard. 👌'}</p>
+        )}
 
         {plan.moves.length > 0 && (
           <div>
             <p className="mb-2 text-xs text-zinc-500">
-              Chaque tâche est placée entière dans le premier créneau libre, en respectant vos activités obligatoires, les prières, les tâches déjà prévues et la part
+              {prot ? "Chaque tâche est déplacée vers le premier créneau libre à partir de son jour d'origine, " : 'Chaque tâche est placée entière dans le premier créneau libre, '}
+              en respectant vos activités obligatoires, les prières, les tâches déjà prévues et la part
               de temps allouée aux objectifs ({state.settings.allocationPct} %).
             </p>
             <ul className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
@@ -65,10 +79,11 @@ export default function RescheduleModal({ onClose }) {
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-medium">{m.task.title}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-zinc-500">
-                        <span className="text-red-600 line-through decoration-red-300 dark:text-red-400">
+                        <span className={cx('line-through', prot ? 'text-indigo-600 decoration-indigo-300 dark:text-indigo-400' : 'text-red-600 decoration-red-300 dark:text-red-400')}>
                           {fmtDate(m.from.date)}
                           {m.from.startTime && ` ${m.from.startTime}`}
                         </span>
+                        {prot && <span className="text-indigo-600 dark:text-indigo-400">({onProtected(state.protections, m.task)?.title})</span>}
                         <ArrowRight className="h-3 w-3" />
                         <span className="font-medium text-zinc-700 dark:text-zinc-200">
                           {dayLabel(m.to.date)} {m.to.startTime}
