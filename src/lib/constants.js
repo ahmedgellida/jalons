@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS = {
   autoSplit: false, // découper automatiquement les tâches trop longues
   reportReminder: true, // rappel du bilan mensuel (1er → 7 du mois)
   reportSeenMonth: null, // dernier mois dont le bilan a été ouvert (AAAA-MM)
+  reportSeenYear: null, // dernière année dont le bilan annuel a été ouvert
   reschedule: 'ask', // tâches en retard : 'ask' (proposer), 'auto' (à l'ouverture), 'off'
   // Horaires de prière calculés automatiquement (bloqués dans le temps disponible et le plan)
   prayers: { enabled: false, city: 'casablanca', duration: 15 },

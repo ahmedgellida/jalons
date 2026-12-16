@@ -8,12 +8,12 @@ import { OTHER_COLOR, chartTheme, goalColor } from '../lib/chartColors';
 import { addMonths, monthInsights, monthLabel, monthStats, monthTrend } from '../lib/stats';
 import { calibrate } from '../lib/estimates';
 
-const ct = chartTheme('light');
-const pctAccuracy = (a) => (a == null ? '—' : `${a >= 1 ? '+' : '−'}${Math.round(Math.abs(a - 1) * 100)} %`);
-const Th = ({ children, right }) => <th className={`border-b border-zinc-300 px-2 py-1 font-semibold first:pl-0 last:pr-0 ${right ? 'text-right' : 'text-left'}`}>{children}</th>;
-const Td = ({ children, right, className = '' }) => <td className={`border-b border-zinc-100 px-2 py-1 first:pl-0 last:pr-0 ${right ? 'text-right tabular-nums' : ''} ${className}`}>{children}</td>;
+export const ct = chartTheme('light');
+export const pctAccuracy = (a) => (a == null ? '—' : `${a >= 1 ? '+' : '−'}${Math.round(Math.abs(a - 1) * 100)} %`);
+export const Th = ({ children, right }) => <th className={`border-b border-zinc-300 px-2 py-1 font-semibold first:pl-0 last:pr-0 ${right ? 'text-right' : 'text-left'}`}>{children}</th>;
+export const Td = ({ children, right, className = '' }) => <td className={`border-b border-zinc-100 px-2 py-1 first:pl-0 last:pr-0 ${right ? 'text-right tabular-nums' : ''} ${className}`}>{children}</td>;
 
-function H2({ children }) {
+export function H2({ children }) {
   return <h2 className="mb-2 mt-5 border-b-2 border-indigo-600 pb-1 text-[13px] font-bold uppercase tracking-wide text-indigo-700">{children}</h2>;
 }
 

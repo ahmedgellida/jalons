@@ -29,7 +29,10 @@ export default function ReminderManager() {
     saveLog(log);
     // Bilan mensuel : une seule notification par mois sur cet appareil.
     const rep = due.find((r) => r.kind === 'report');
-    if (rep) setReminderConfig({ ...getReminderConfig(), reportNotified: rep.ym });
+    if (rep) {
+      const c = getReminderConfig();
+      setReminderConfig({ ...c, reportNotified: rep.ym || c.reportNotified, yearNotified: rep.year || c.yearNotified });
+    }
     const foreground = document.visibilityState === 'visible' && document.hasFocus();
     for (const r of due) {
       if (!foreground) systemNotify(r);

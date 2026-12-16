@@ -2,27 +2,33 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, FileDown } from 'lucide-react';
 import MonthlyReport from './MonthlyReport';
+import AnnualReport from './AnnualReport';
 import { addMonths, monthLabel, monthOf } from '../lib/stats';
 import { previousMonth } from '../lib/monthlyReport';
 import { useStore } from '../store/store';
 import { todayISO } from '../lib/dates';
-import { Button, IconButton, Modal } from './ui';
+import { Button, IconButton, Modal, cx } from './ui';
 
 /**
- * Aperçu du bilan mensuel et export PDF.
+ * Aperçu des bilans (mensuel ou annuel) et export PDF.
  * L'export utilise l'impression du navigateur (« Enregistrer au format PDF ») : aucune
  * bibliothèque, graphiques vectoriels nets ; le titre du document devient le nom du fichier.
  */
-export default function ReportModal({ ym: initial, onClose }) {
-  const current = monthOf(todayISO());
-  const [ym, setYm] = useState(initial || current);
+export default function ReportModal({ kind: initialKind = 'month', ym: initialYm, year: initialYear, onClose }) {
+  const T = todayISO();
+  const currentYm = monthOf(T);
+  const currentYear = Number(T.slice(0, 4));
+  const [kind, setKind] = useState(initialKind);
+  const [ym, setYm] = useState(initialYm || currentYm);
+  const [year, setYear] = useState(initialYear || Number((initialYm || currentYm).slice(0, 4)));
   const savedTitle = useRef(null);
   const { state, actions } = useStore();
 
-  // Ouvrir le bilan du mois écoulé vaut lecture : le rappel de fin de mois s'arrête (sur tous les appareils).
+  // Ouvrir le bilan du mois (ou de l'année) écoulé vaut lecture : son rappel s'arrête (sur tous les appareils).
   useEffect(() => {
-    if (ym === previousMonth() && (state.settings.reportSeenMonth || '') < ym) actions.updateSettings({ reportSeenMonth: ym });
-  }, [ym]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (kind === 'month' && ym === previousMonth() && (state.settings.reportSeenMonth || '') < ym) actions.updateSettings({ reportSeenMonth: ym });
+    if (kind === 'year' && year === currentYear - 1 && (state.settings.reportSeenYear || 0) < year) actions.updateSettings({ reportSeenYear: year });
+  }, [kind, ym, year]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Remet la page dans son état normal après l'impression (ou à la fermeture de la fenêtre).
   useEffect(() => {
@@ -41,16 +47,22 @@ export default function ReportModal({ ym: initial, onClose }) {
   const exportPdf = () => {
     if (savedTitle.current == null) savedTitle.current = document.title;
     // Le titre du document devient le nom de fichier proposé pour le PDF.
-    document.title = `Jalons – Bilan ${monthLabel(ym)}`;
+    document.title = kind === 'year' ? `Jalons – Bilan annuel ${year}` : `Jalons – Bilan ${monthLabel(ym)}`;
     document.body.classList.add('printing-report');
     requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
   };
+
+  const report = kind === 'year' ? <AnnualReport year={year} /> : <MonthlyReport ym={ym} />;
+  const nav =
+    kind === 'year'
+      ? { label: `Année ${year}`, prev: () => setYear((x) => x - 1), next: () => setYear((x) => x + 1), atEnd: year >= currentYear }
+      : { label: monthLabel(ym), prev: () => setYm((x) => addMonths(x, -1)), next: () => setYm((x) => addMonths(x, 1)), atEnd: ym >= currentYm };
 
   return (
     <Modal
       open
       onClose={onClose}
-      title="Bilan mensuel"
+      title={kind === 'year' ? 'Bilan annuel' : 'Bilan mensuel'}
       width="max-w-4xl"
       footer={
         <>
@@ -62,28 +74,43 @@ export default function ReportModal({ ym: initial, onClose }) {
         </>
       }
     >
-      <div className="mb-3 flex items-center justify-center gap-1">
-        <IconButton title="Mois précédent" onClick={() => setYm((x) => addMonths(x, -1))}>
-          <ChevronLeft />
-        </IconButton>
-        <span className="w-40 text-center text-sm font-semibold capitalize">{monthLabel(ym)}</span>
-        <IconButton title="Mois suivant" disabled={ym >= current} onClick={() => setYm((x) => addMonths(x, 1))}>
-          <ChevronRight />
-        </IconButton>
+      <div className="mb-3 flex flex-wrap items-center justify-center gap-3">
+        <div className="inline-flex rounded-lg bg-zinc-100 p-0.5 text-xs font-medium dark:bg-zinc-800" role="tablist">
+          {[
+            ['month', 'Mensuel'],
+            ['year', 'Annuel'],
+          ].map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              role="tab"
+              aria-selected={kind === k}
+              onClick={() => {
+                if (k === 'year' && kind === 'month') setYear(Number(ym.slice(0, 4)));
+                setKind(k);
+              }}
+              className={cx('rounded-md px-3 py-1', kind === k ? 'bg-white shadow-sm dark:bg-zinc-700' : 'text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200')}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1">
+          <IconButton title={kind === 'year' ? 'Année précédente' : 'Mois précédent'} onClick={nav.prev}>
+            <ChevronLeft />
+          </IconButton>
+          <span className="w-40 text-center text-sm font-semibold capitalize">{nav.label}</span>
+          <IconButton title={kind === 'year' ? 'Année suivante' : 'Mois suivant'} disabled={nav.atEnd} onClick={nav.next}>
+            <ChevronRight />
+          </IconButton>
+        </div>
       </div>
       {/* Aperçu : feuille blanche, quel que soit le thème */}
       <div className="max-h-[62vh] overflow-auto rounded-lg bg-zinc-200 p-3 dark:bg-zinc-800">
-        <div className="mx-auto w-fit rounded bg-white p-6 shadow">
-          <MonthlyReport ym={ym} />
-        </div>
+        <div className="mx-auto w-fit rounded bg-white p-6 shadow">{report}</div>
       </div>
       {/* Exemplaire destiné à l'impression : invisible à l'écran, seul visible sur la page imprimée. */}
-      {createPortal(
-        <div id="print-report">
-          <MonthlyReport ym={ym} />
-        </div>,
-        document.body
-      )}
+      {createPortal(<div id="print-report">{report}</div>, document.body)}
     </Modal>
   );
 }

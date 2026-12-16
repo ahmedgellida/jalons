@@ -135,8 +135,8 @@ export default function Stats() {
           <p className="mt-1 text-sm text-zinc-500">Bilan du mois et tendance sur 6 mois.</p>
         </div>
         <div className="flex flex-wrap items-center gap-1">
-          <Button size="sm" onClick={() => openModal('report', { ym })} title="Aperçu et export PDF du bilan du mois">
-            <FileDown className="h-3.5 w-3.5" /> Bilan PDF
+          <Button size="sm" onClick={() => openModal('report', { ym })} title="Aperçu et export PDF des bilans mensuel et annuel">
+            <FileDown className="h-3.5 w-3.5" /> Bilans PDF
           </Button>
           <Button size="sm" className="mr-2" onClick={() => openModal('estimate')} title="Ajuster les estimations selon le temps réellement passé">
             <Gauge className="h-3.5 w-3.5" /> Ajuster les estimations
