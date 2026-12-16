@@ -2,6 +2,16 @@
 
 Application web (React + Tailwind) pour gérer des **objectifs personnels et professionnels**, les découper en **étapes (jalons)** et en **tâches programmées**, et suivre précisément **le temps passé** et **la progression**.
 
+## Version en ligne et installation sur téléphone
+
+**https://ahmedgellida.github.io/jalons/** (GitHub Pages, branche `gh-pages` ; sources sur la branche `main`).
+
+- **Android (Chrome)** : ouvrir l'adresse → menu « Installer l'application » (ou bouton dans le menu de l'app).
+- **iPhone (Safari)** : ouvrir l'adresse → Partager → « Sur l'écran d'accueil ».
+- Les données restent sur chaque appareil (`localStorage`) ; pour retrouver ses données sur le téléphone : Paramètres → « Importer / restaurer » avec un fichier de `sauvegardes/`.
+- Publier une nouvelle version : `.\publier.ps1 "message"`.
+- La version publique contient une semaine type neutre ; les prières sont désactivées par défaut.
+
 ## Lancer l'application
 
 | Besoin | Commande |
@@ -21,6 +31,8 @@ app1/
 ├── index.html
 ├── package.json · vite.config.js · tailwind.config.js · postcss.config.js
 ├── lancer.ps1                  # synchro locale + dev/build
+├── publier.ps1                 # publication sur GitHub Pages
+├── public/                     # manifeste, service worker, icônes (PWA)
 ├── dist/index.html             # build autonome
 └── src/
     ├── main.jsx                # point d'entrée (StoreProvider)
