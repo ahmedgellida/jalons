@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarClock, Gauge, Scissors, ShieldCheck, Undo2, X } from 'lucide-react';
+import { CalendarClock, CalendarCheck, Gauge, Scissors, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { movesToPatches, overdueTasks, protectedConflicts, reschedule } from '../lib/reschedule';
 import { announceReschedule, onReschedule } from '../lib/rescheduleEvents';
@@ -18,7 +18,7 @@ const signature = (protections = []) =>
  */
 export default function RescheduleBanner() {
   const { state, idx, actions } = useStore();
-  const { openModal } = useUI();
+  const { openModal, navigate } = useUI();
   const mode = state.settings.reschedule || 'ask';
   const [tick, setTick] = useState(0);
   const [done, setDone] = useState(null); // { count, undo, auto, kind }
@@ -86,6 +86,41 @@ export default function RescheduleBanner() {
     setDismissed((d) => ({ ...d, protected: false }));
     if (mode === 'auto' && !paused && document.visibilityState === 'visible' && protectedConflicts(ref.current.state).length) runAuto('protected');
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (done?.kind === 'dates') {
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+        <CalendarCheck className="h-4 w-4 shrink-0" />
+        <span className="flex-1">
+          {done.count} date{done.count > 1 ? 's' : ''} cible{done.count > 1 ? 's' : ''} mise{done.count > 1 ? 's' : ''} à jour. Relancez le plan pour reprogrammer les tâches en
+          conséquence.
+        </span>
+        <Button
+          size="sm"
+          onClick={() => {
+            for (const [id, date] of Object.entries(done.undo.milestones)) actions.updateMilestone(id, { targetDate: date });
+            for (const [id, date] of Object.entries(done.undo.goals)) actions.updateGoal(id, { deadline: date });
+            setDone(null);
+          }}
+        >
+          <Undo2 className="h-3.5 w-3.5" /> Annuler
+        </Button>
+        <Button
+          size="sm"
+          variant="primary"
+          onClick={() => {
+            navigate('plan');
+            setDone(null);
+          }}
+        >
+          Relancer le plan
+        </Button>
+        <IconButton title="Fermer" onClick={() => setDone(null)}>
+          <X className="h-4 w-4" />
+        </IconButton>
+      </div>
+    );
+  }
 
   if (done?.kind === 'estimate') {
     return (

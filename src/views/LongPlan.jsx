@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CalendarCheck, CheckCircle2, Flag, Info, Sparkles, Undo2, Wand2 } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, CalendarClock, CheckCircle2, Flag, Info, Sparkles, Undo2, Wand2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
 import { weeklyCapacity } from '../lib/capacity';
@@ -175,7 +175,7 @@ function groupBy(list, keyFn) {
 
 export default function LongPlan() {
   const { state, idx, actions } = useStore();
-  const { navigate } = useUI();
+  const { navigate, openModal } = useUI();
   const T = todayISO();
   const [opts, setOpts] = useState({ startDate: T, allocationPct: state.settings.allocationPct, sessionMax: state.settings.sessionMax, bufferPct: 15 });
   const [tab, setTab] = useState('short');
@@ -276,7 +276,18 @@ export default function LongPlan() {
 
       {/* Synthèse par objectif */}
       <section>
-        <SectionTitle icon={Sparkles}>Faisabilité par objectif</SectionTitle>
+        <SectionTitle
+          icon={Sparkles}
+          action={
+            plan.goals.some((g) => g.lateDays > 0 || g.lateMilestones.length || g.unplaced > 0) && (
+              <Button size="sm" onClick={() => openModal('newDates')} title="Calculer des dates réalistes selon votre temps disponible">
+                <CalendarClock className="h-3.5 w-3.5" /> Proposer de nouvelles dates
+              </Button>
+            )
+          }
+        >
+          Faisabilité par objectif
+        </SectionTitle>
         <Card className="overflow-x-auto">
           <table className="w-full min-w-[720px] text-sm">
             <thead>

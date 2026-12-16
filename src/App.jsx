@@ -22,6 +22,7 @@ import SplitModal from './components/SplitModal';
 import EstimateModal from './components/EstimateModal';
 import ReportModal from './components/ReportModal';
 import PrioritiesModal from './components/Priorities';
+import NewDateModal from './components/NewDateModal';
 import Dashboard from './views/Dashboard';
 import GoalsView from './views/GoalsView';
 import GoalDetail from './views/GoalDetail';
@@ -49,6 +50,7 @@ const MODALS = {
   estimate: EstimateModal,
   report: ReportModal,
   priorities: PrioritiesModal,
+  newDates: NewDateModal,
 };
 
 // Navigation par hash : #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan

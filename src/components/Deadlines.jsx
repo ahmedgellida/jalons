@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CalendarClock, Flag, Target } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Flag, Target, Wand2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { deadlineReminderOf, upcomingDeadlines, whenLabel } from '../lib/deadlines';
 import { fmtDate, fmtMinutes, todayISO } from '../lib/dates';
@@ -28,11 +28,18 @@ export default function DeadlineCard() {
       <SectionTitle
         icon={CalendarClock}
         action={
-          list.length > SHOWN && (
-            <Button size="sm" variant="ghost" onClick={() => setAll((x) => !x)}>
-              {all ? 'Réduire' : `Tout voir (${list.length})`}
-            </Button>
-          )
+          <div className="flex gap-1">
+            {(late > 0 || list.some((d) => d.unplanned > 0)) && (
+              <Button size="sm" variant="ghost" onClick={() => openModal('newDates')} title="Calculer des dates réalistes selon votre temps disponible">
+                <Wand2 className="h-3.5 w-3.5" /> Proposer des dates
+              </Button>
+            )}
+            {list.length > SHOWN && (
+              <Button size="sm" variant="ghost" onClick={() => setAll((x) => !x)}>
+                {all ? 'Réduire' : `Tout voir (${list.length})`}
+              </Button>
+            )}
+          </div>
         }
       >
         Échéances
@@ -78,13 +85,8 @@ export default function DeadlineCard() {
               </div>
             </div>
             <div className="flex gap-1">
-              <Button
-                size="sm"
-                variant="ghost"
-                title="Changer la date cible"
-                onClick={() => (d.kind === 'milestone' ? openModal('milestone', { milestone: d.milestone }) : openModal('goal', { goal: d.goal }))}
-              >
-                Date
+              <Button size="sm" variant="ghost" title="Proposer une date réaliste selon votre temps disponible" onClick={() => openModal('newDates', { focus: `${d.kind}:${d.id}` })}>
+                Nouvelle date
               </Button>
               <Button size="sm" onClick={() => navigate('goal', d.goalId)}>
                 Voir
