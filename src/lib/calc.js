@@ -17,6 +17,24 @@ export function milestoneProgress(m, tasks) {
   return Math.round((tasks.filter((t) => t.status === 'done').length / tasks.length) * 100);
 }
 
+/**
+ * Temps des habitudes comptées dans un objectif : un enregistrement par jour coché
+ * { goalId, habitId, date, minutes } (durée au moment du cochage, sinon durée de l'habitude).
+ */
+export function habitTimeEntries(state) {
+  const goals = new Set(state.goals.map((g) => g.id));
+  const byId = {};
+  for (const h of state.habits || []) if (h.goalId && goals.has(h.goalId) && h.countsForGoal !== false) byId[h.id] = h;
+  const out = [];
+  for (const l of state.habitLogs || []) {
+    const h = byId[l.habitId];
+    if (!h) continue;
+    const minutes = l.minutes || h.minutes || 0;
+    if (minutes > 0) out.push({ goalId: h.goalId, habitId: h.id, date: l.date, minutes });
+  }
+  return out;
+}
+
 /** Construit tous les index et statistiques dérivés de l'état. */
 export function buildIndex(state, today = todayISO()) {
   const goalById = {};
@@ -46,6 +64,9 @@ export function buildIndex(state, today = todayISO()) {
     if (t.milestoneId && tasksByMilestone[t.milestoneId]) tasksByMilestone[t.milestoneId].push(t);
     else directTasksByGoal[t.goalId]?.push(t);
   }
+
+  const habitByGoal = {};
+  for (const e of habitTimeEntries(state)) habitByGoal[e.goalId] = (habitByGoal[e.goalId] || 0) + e.minutes;
 
   const sumEst = (ts) => ts.reduce((s, t) => s + (t.estimatedMinutes || 0), 0);
   const sumAct = (ts) => ts.reduce((s, t) => s + (actualByTask[t.id] || 0), 0);
@@ -95,7 +116,9 @@ export function buildIndex(state, today = todayISO()) {
       tasksDone,
       tasksTotal: ts.length,
       estimated,
-      actual,
+      actual, // temps passé sur les tâches (comparé à l'estimation, santé, calibrage)
+      habitTime: habitByGoal[g.id] || 0, // temps des habitudes liées
+      invested: actual + (habitByGoal[g.id] || 0), // temps investi total
       daysLeft,
       health,
     };
@@ -109,8 +132,10 @@ export function buildIndex(state, today = todayISO()) {
 }
 
 /** Minutes enregistrées par jour sur une semaine, ventilées par objectif. */
+/** Temps investi par objectif et par jour de la semaine (tâches + habitudes liées). */
 export function weeklyBreakdown(state, idx, anyDayOfWeek) {
   const days = weekDays(anyDayOfWeek);
+  const habit = habitTimeEntries(state);
   return days.map((d) => {
     const row = { date: d, total: 0 };
     for (const e of state.timeEntries) {
@@ -120,12 +145,21 @@ export function weeklyBreakdown(state, idx, anyDayOfWeek) {
       row[goalId] = (row[goalId] || 0) + e.minutes;
       row.total += e.minutes;
     }
+    for (const e of habit) {
+      if (e.date !== d) continue;
+      row[e.goalId] = (row[e.goalId] || 0) + e.minutes;
+      row.total += e.minutes;
+    }
     return row;
   });
 }
 
+/** Temps investi entre deux dates (tâches + habitudes liées à un objectif). */
 export function minutesBetween(state, from, to) {
-  return state.timeEntries.filter((e) => e.date >= from && e.date <= to).reduce((s, e) => s + e.minutes, 0);
+  const inRange = (e) => e.date >= from && e.date <= to;
+  return (
+    state.timeEntries.filter(inRange).reduce((s, e) => s + e.minutes, 0) + habitTimeEntries(state).filter(inRange).reduce((s, e) => s + e.minutes, 0)
+  );
 }
 
 export function weekRange(iso) {

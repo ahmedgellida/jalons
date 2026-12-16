@@ -72,6 +72,7 @@ export default function WeeklyReview() {
   const r = useMemo(() => weekReview(state, idx, week, T), [state, idx, week, T]);
   const tips = insights(r, state, idx);
   const habitWeek = useMemo(() => weekHabits(state, week, T), [state, week, T]);
+  const habitLinkedMin = r.byGoal.reduce((sum, g) => sum + (g.habitMin || 0), 0);
   const id = reviewId(week);
   const saved = state.reviews.find((x) => x.id === id);
   const previous = [...state.reviews].filter((x) => x.weekStart < week).sort((a, b) => b.weekStart.localeCompare(a.weekStart))[0];
@@ -142,7 +143,7 @@ export default function WeeklyReview() {
             <ProgressBar className="mt-3" size="sm" value={r.completion} barClass={r.completion >= 80 ? 'bg-emerald-500' : r.completion >= 60 ? 'bg-amber-500' : 'bg-red-500'} />
           )}
         </Kpi>
-        <Kpi icon={Clock} label="Temps investi" value={fmtHours(r.actualMin)} sub={`prévu ${fmtHours(r.plannedMin)} · capacité ${fmtHours(r.capacity)}${r.ongoing ? ` (${r.elapsedDays} j écoulés)` : ''}`}>
+        <Kpi icon={Clock} label="Temps investi" value={fmtHours(r.actualMin)} sub={`prévu ${fmtHours(r.plannedMin)} · capacité ${fmtHours(r.capacity)}${r.ongoing ? ` (${r.elapsedDays} j écoulés)` : ''}${habitLinkedMin ? ` · + ${fmtHours(habitLinkedMin)} d'habitudes liées` : ''}`}>
           <ProgressBar className="mt-3" size="sm" value={r.capacity ? (r.actualMin / r.capacity) * 100 : 0} barClass="bg-sky-500" />
         </Kpi>
         <Kpi
@@ -257,6 +258,7 @@ export default function WeeklyReview() {
                       </span>
                       <span className="tabular-nums">
                         <span className="font-medium text-zinc-800 dark:text-zinc-200">{fmtMinutes(g.actualMin)}</span> / {fmtMinutes(g.plannedMin)}
+                        {g.habitMin > 0 && <span className="text-zinc-400"> (dont {fmtMinutes(g.habitMin)} d'habitudes)</span>}
                       </span>
                       <span className="tabular-nums">
                         {start != null ? (

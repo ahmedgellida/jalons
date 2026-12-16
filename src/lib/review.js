@@ -1,6 +1,7 @@
 // Calculs de la revue hebdomadaire : prévu vs réalisé, précision des estimations, recommandations.
 import { diffDays, fmtHours, todayISO, weekDays } from './dates';
 import { weeklyCapacity } from './capacity';
+import { habitTimeEntries } from './calc';
 
 const sum = (list, f) => list.reduce((s, x) => s + (f(x) || 0), 0);
 
@@ -40,16 +41,19 @@ export function weekReview(state, idx, weekStart, today = todayISO()) {
     .sort((a, b) => b.actual - b.estimated - (a.actual - a.estimated))
     .slice(0, 5);
 
+  const habitWeek = habitTimeEntries(state).filter((e) => inWeek(e.date));
   const byGoal = state.goals
     .map((g) => {
       const gt = tasks.filter((t) => t.goalId === g.id);
       const ge = entries.filter((e) => idx.taskById[e.taskId]?.goalId === g.id);
+      const habitMin = sum(habitWeek.filter((e) => e.goalId === g.id), (e) => e.minutes);
       return {
         goal: g,
         planned: gt.length,
         done: gt.filter((t) => t.status === 'done').length,
         plannedMin: sum(gt, (t) => t.estimatedMinutes),
-        actualMin: sum(ge, (e) => e.minutes),
+        actualMin: sum(ge, (e) => e.minutes) + habitMin, // temps investi (tâches + habitudes liées)
+        habitMin,
       };
     })
     .filter((r) => r.planned || r.actualMin);

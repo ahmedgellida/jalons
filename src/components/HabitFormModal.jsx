@@ -33,6 +33,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       timesPerWeek: f.frequency === 'weekly' ? Math.min(7, Math.max(1, Number(f.timesPerWeek) || 1)) : null,
       minutes: Math.max(0, Number(f.minutes) || 0),
       time: f.frequency !== 'weekly' && f.time ? f.time : null,
+      countsForGoal: f.countsForGoal !== false,
     };
     if (editing) actions.updateHabit(habit.id, data);
     else actions.addHabit(data);
@@ -124,6 +125,15 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
             ))}
           </select>
         </Field>
+        {f.goalId && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={f.countsForGoal !== false} onChange={(e) => setF((x) => ({ ...x, countsForGoal: e.target.checked }))} />
+            <span>
+              Compter ce temps dans l'objectif
+              <span className="block text-xs text-zinc-500">Chaque jour coché ajoute sa durée au temps investi de l'objectif (statistiques, revue, tableau de bord).</span>
+            </span>
+          </label>
+        )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
     </Modal>

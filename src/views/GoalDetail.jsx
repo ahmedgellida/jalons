@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import {
   ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronDown, ChevronRight, ChevronUp, Clock, Flag, GripVertical,
-  ListTodo, Pencil, Plus, RotateCcw, Trash2,
+  Flame, ListTodo, Pencil, Plus, Repeat, RotateCcw, Trash2,
 } from 'lucide-react';
+import { doneDates, frequencyLabel, habitStats } from '../lib/habits';
+import { CheckButton } from '../components/HabitCheck';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, HEALTH, MILESTONE_STATUS, PRIORITIES } from '../lib/constants';
 import { countdownLabel, fmtDate, fmtMinutes, todayISO } from '../lib/dates';
@@ -203,10 +205,13 @@ function MilestoneCard({ m, index, count, expanded, onToggle, dnd, onMove }) {
 }
 
 export default function GoalDetail({ goalId }) {
-  const { idx, actions } = useStore();
+  const { state, idx, actions } = useStore();
   const { navigate, openModal } = useUI();
   const goal = idx.goalById[goalId];
   const s = idx.goalStats[goalId];
+  const T = todayISO();
+  const linkedHabits = (state.habits || []).filter((h) => h.goalId === goalId);
+  const habitDone = doneDates(state.habitLogs);
   const milestones = idx.milestonesByGoal[goalId];
   const directTasks = idx.directTasksByGoal[goalId];
   const [expanded, setExpanded] = useState(() => new Set(milestones.filter((m) => m.status === 'in_progress').map((m) => m.id)));
@@ -294,6 +299,11 @@ export default function GoalDetail({ goalId }) {
         >
           {fmtMinutes(s.actual)}
           <span className="text-sm font-normal text-zinc-500"> / {fmtMinutes(s.estimated)}</span>
+          {s.habitTime > 0 && (
+            <span className="mt-0.5 block text-xs font-normal text-zinc-500">
+              + {fmtMinutes(s.habitTime)} d'habitudes = {fmtMinutes(s.invested)} investies
+            </span>
+          )}
         </Stat>
         <Stat
           label="Échéance"
@@ -304,6 +314,39 @@ export default function GoalDetail({ goalId }) {
           </span>
         </Stat>
       </div>
+
+      {linkedHabits.length > 0 && (
+        <Card className="p-4">
+          <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
+            <Repeat className="h-4 w-4 text-zinc-400" /> Habitudes liées
+            <span className="font-normal text-zinc-500">· {fmtMinutes(s.habitTime) || '0 min'} comptées dans cet objectif</span>
+          </h2>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {linkedHabits.map((h) => {
+              const hs = habitStats(h, habitDone[h.id], T);
+              const min = [...(habitDone[h.id] || [])].length * (h.minutes || 0);
+              return (
+                <div key={h.id} className={cx('flex items-center gap-3 rounded-lg border border-zinc-200 px-3 py-2 dark:border-zinc-800', h.archived && 'opacity-60')}>
+                  {!h.archived && hs.scheduledToday !== false && <CheckButton habit={h} date={T} done={hs.doneToday} size="sm" />}
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{h.title}</div>
+                    <div className="truncate text-[11px] text-zinc-500">
+                      {frequencyLabel(h)}
+                      {h.countsForGoal === false ? ' · temps non compté' : min ? ` · ${fmtMinutes(min)} au total` : ''}
+                    </div>
+                  </div>
+                  {hs.current > 0 && (
+                    <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                      <Flame className="h-3.5 w-3.5" />
+                      {hs.current}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
 
       {milestones.length > 0 && (
         <Card className="p-5">

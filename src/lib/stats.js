@@ -1,6 +1,7 @@
 // Statistiques mensuelles : temps investi, réalisation, précision des estimations, habitudes, tendances.
 import { addDays, diffDays, parseISO, todayISO } from './dates';
 import { doneDates, isScheduled } from './habits';
+import { habitTimeEntries } from './calc';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
@@ -55,6 +56,16 @@ export function monthStats(state, idx, ym, today = todayISO()) {
     const g = idx.taskById[e.taskId]?.goalId || '_other';
     byGoal[g] = (byGoal[g] || 0) + e.minutes;
   }
+  // Habitudes liées à un objectif : comptées dans son temps investi.
+  const habitByGoal = {};
+  for (const e of habitTimeEntries(state)) {
+    if (!inMonth(e.date)) continue;
+    total += e.minutes;
+    byDay[e.date] = (byDay[e.date] || 0) + e.minutes;
+    byWeekday[(parseISO(e.date).getDay() + 6) % 7] += e.minutes;
+    byGoal[e.goalId] = (byGoal[e.goalId] || 0) + e.minutes;
+    habitByGoal[e.goalId] = (habitByGoal[e.goalId] || 0) + e.minutes;
+  }
   const elapsedDays = until >= first ? diffDays(first, until) + 1 : 0;
 
   // Tâches
@@ -99,7 +110,7 @@ export function monthStats(state, idx, ym, today = todayISO()) {
 
   return {
     ym, first, last, days, elapsedDays,
-    total, byGoal, byDay, byWeekday,
+    total, byGoal, byDay, byWeekday, habitByGoal,
     activeDays: Object.keys(byDay).length,
     tasksDone: done.length,
     doneByGoal,

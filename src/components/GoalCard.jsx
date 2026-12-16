@@ -1,4 +1,4 @@
-import { CalendarClock, Clock, Flag } from 'lucide-react';
+import { CalendarClock, Clock, Flag, Repeat } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, HEALTH, MILESTONE_STATUS, PRIORITIES } from '../lib/constants';
 import { countdownLabel, fmtDate, fmtMinutes } from '../lib/dates';
@@ -87,6 +87,11 @@ export default function GoalCard({ goal }) {
           </span>
         </div>
         <ProgressBar value={timeRatio} size="sm" barClass={timeRatio > 100 ? 'bg-amber-500' : 'bg-sky-500'} />
+        {s.habitTime > 0 && (
+          <p className="mt-1.5 flex items-center gap-1 text-[11px] text-zinc-500">
+            <Repeat className="h-3 w-3" /> + {fmtMinutes(s.habitTime)} d'habitudes · {fmtMinutes(s.invested)} investies au total
+          </p>
+        )}
       </div>
     </Card>
   );
