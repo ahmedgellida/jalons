@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Database, ExternalLink, Github, Laptop, Mail, RefreshCw, Smartphone } from 'lucide-react';
 import { useStore } from '../store/store';
 import { createGist, encryptSnapshot, findGist, getConfig, getStatus, isConfigured, providerOf, pullRemote, pushRemote, setConfig, snapshot, subscribeStatus } from '../lib/sync';
-import { builtInProject, projectOf, sendCode, signInPassword, signOutSupabase, signUpPassword, verifyCode } from '../lib/supabaseSync';
+import { builtInProject, builtInUrl, projectOf, sendCode, signInPassword, signOutSupabase, signUpPassword, verifyCode } from '../lib/supabaseSync';
 import { fetchRemote } from './SyncManager';
 import { Button, Field, inputCls } from './ui';
 
@@ -36,7 +36,7 @@ export default function SyncSection() {
   const sbProject = { url: sbUrl, key: sbKey };
 
   const askCode = async () => {
-    if (!builtInProject() && (!sbUrl.trim() || !sbKey.trim())) return setMsg('Renseignez l’URL du projet et la clé publique (Supabase → Project Settings → API Keys).');
+    if (!projectOf(sbProject).url || !projectOf(sbProject).key) return setMsg('Renseignez l’URL du projet et la clé publique (Supabase → Project Settings → API Keys).');
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setMsg('Adresse e-mail invalide.');
     setBusy(true);
     setMsg('');
@@ -52,7 +52,7 @@ export default function SyncSection() {
   };
 
   const checkProject = () => {
-    if (!builtInProject() && (!sbUrl.trim() || !sbKey.trim())) return 'Renseignez l’URL du projet et la clé publique (Supabase → Project Settings → API Keys).';
+    if (!projectOf(sbProject).url || !projectOf(sbProject).key) return 'Renseignez l’URL du projet et la clé publique (Supabase → Project Settings → API Keys).';
     if (!/^\S+@\S+\.\S+$/.test(email.trim())) return 'Adresse e-mail invalide.';
     return '';
   };
@@ -71,7 +71,7 @@ export default function SyncSection() {
         return;
       }
       const { url, key } = projectOf(sbProject);
-      const c = { provider: 'supabase', url: builtInProject() ? undefined : url, key: builtInProject() ? undefined : key, email: user.email || email.trim(), userId: user.id, passphrase: pass };
+      const c = { provider: 'supabase', url: builtInUrl() ? undefined : url, key: builtInProject() ? undefined : key, email: user.email || email.trim(), userId: user.id, passphrase: pass };
       const text = await pullRemote(c);
       if (!text) {
         await pushRemote(c, await encryptSnapshot(snapshot(state), pass));
@@ -225,15 +225,15 @@ export default function SyncSection() {
                 Connexion par e-mail et mot de passe, échanges instantanés entre appareils. Les données restent chiffrées avec votre phrase secrète : Supabase ne voit
                 qu'un texte illisible.
               </p>
+              {!builtInUrl() && (
+                <Field label="URL du projet Supabase">
+                  <input className={inputCls} value={sbUrl} onChange={(e) => setSbUrl(e.target.value)} placeholder="https://xxxx.supabase.co" autoComplete="off" />
+                </Field>
+              )}
               {!builtInProject() && (
-                <>
-                  <Field label="URL du projet Supabase">
-                    <input className={inputCls} value={sbUrl} onChange={(e) => setSbUrl(e.target.value)} placeholder="https://xxxx.supabase.co" autoComplete="off" />
-                  </Field>
-                  <Field label="Clé publique (publishable / anon)">
-                    <input className={inputCls} value={sbKey} onChange={(e) => setSbKey(e.target.value)} placeholder="sb_publishable_…" autoComplete="off" />
-                  </Field>
-                </>
+                <Field label="Clé publique (Supabase → Project Settings → API Keys → publishable)">
+                  <input className={inputCls} value={sbKey} onChange={(e) => setSbKey(e.target.value)} placeholder="sb_publishable_…" autoComplete="off" />
+                </Field>
               )}
               <Field label="Adresse e-mail">
                 <div className="flex gap-2">

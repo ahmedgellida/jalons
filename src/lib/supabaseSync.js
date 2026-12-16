@@ -21,6 +21,7 @@ export function projectOf(cfg) {
   return { url: (SUPABASE_URL || cfg?.url || '').trim().replace(/\/+$/, ''), key: (SUPABASE_KEY || cfg?.key || '').trim() };
 }
 export const builtInProject = () => Boolean(SUPABASE_URL && SUPABASE_KEY);
+export const builtInUrl = () => Boolean(SUPABASE_URL);
 
 export async function getClient(cfg) {
   const { url, key } = projectOf(cfg);
