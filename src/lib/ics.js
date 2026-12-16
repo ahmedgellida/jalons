@@ -46,7 +46,7 @@ function fold(line) {
 function details(t, idx) {
   const goal = idx.goalById[t.goalId];
   const ms = t.milestoneId ? idx.milestoneById?.[t.milestoneId] : null;
-  return [goal && `Objectif : ${goal.title}`, ms && `Étape : ${ms.title}`, t.notes, `Jalons : ${APP_URL}#/planner`].filter(Boolean).join('\n');
+  return [goal && `Objectif : ${goal.title}`, ms && `Étape : ${ms.title}`, t.notes, `StepsTime : ${APP_URL}#/planner`].filter(Boolean).join('\n');
 }
 
 export const PERIODS = [
@@ -71,7 +71,7 @@ export function exportableTasks(state, { days = 30, allDay = false } = {}) {
  * lead : minutes d'alarme avant le début (-1 = aucune).
  */
 export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, now = new Date() } = {}) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Jalons//Planning//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Jalons'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//StepsTime//Planning//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:StepsTime'];
   const tasks = exportableTasks(state, { days, allDay });
   for (const t of tasks) {
     const span = taskSpan(t);

@@ -52,7 +52,7 @@ export default function Sidebar({ onNavigate }) {
           <Target className="h-4 w-4" />
         </div>
         <div>
-          <div className="text-sm font-bold tracking-tight">Jalons</div>
+          <div className="text-sm font-bold tracking-tight">StepsTime</div>
           <div className="text-[11px] text-zinc-500">Objectifs · étapes · temps</div>
         </div>
       </div>

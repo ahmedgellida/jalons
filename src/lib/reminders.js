@@ -1,5 +1,5 @@
 // Rappels des tâches du jour.
-// Aucun serveur : les rappels sont calculés sur l'appareil tant que Jalons est ouvert
+// Aucun serveur : les rappels sont calculés sur l'appareil tant que StepsTime est ouvert
 // (onglet, fenêtre ou application installée encore active en arrière-plan).
 // Les réglages et l'historique restent propres à chaque appareil (non synchronisés).
 import { fmtMinutes, timeToMin, todayISO } from './dates';

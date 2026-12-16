@@ -134,7 +134,7 @@ export default function Dashboard() {
         <Card className="overflow-hidden">
           <div className="bg-gradient-to-br from-indigo-500 to-violet-600 px-5 py-4 text-white">
             <div className="flex items-center gap-2 text-sm font-semibold">
-              <Sparkles className="h-4 w-4" /> Bienvenue dans Jalons
+              <Sparkles className="h-4 w-4" /> Bienvenue dans StepsTime
             </div>
             <p className="mt-1 text-sm text-indigo-100">Trois étapes pour transformer vos grands objectifs en un planning réaliste.</p>
           </div>

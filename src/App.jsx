@@ -106,7 +106,7 @@ export default function App() {
               <Menu className="h-5 w-5" />
             </button>
             <Target className="h-4 w-4 text-indigo-500" />
-            <span className="text-sm font-bold">Jalons</span>
+            <span className="text-sm font-bold">StepsTime</span>
           </header>
 
           <div className="mx-auto max-w-7xl px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pt-8">

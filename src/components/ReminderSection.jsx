@@ -63,7 +63,7 @@ export default function ReminderSection() {
               <Button
                 size="sm"
                 onClick={async () => {
-                  const ok = await systemNotify({ key: 'test', title: 'Jalons : rappel de test', body: 'Les notifications fonctionnent sur cet appareil.' });
+                  const ok = await systemNotify({ key: 'test', title: 'StepsTime : rappel de test', body: 'Les notifications fonctionnent sur cet appareil.' });
                   setMsg(ok ? 'Notification de test envoyée.' : "Notification impossible : autorisez-les dans le navigateur (icône à gauche de l'adresse).");
                 }}
               >
@@ -93,7 +93,7 @@ export default function ReminderSection() {
           </p>
         )}
         {!notifSupported() && !iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Ce navigateur ne gère pas les notifications : rappels dans l'application seulement.</p>}
-        {iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Sur iPhone, installez d'abord Jalons sur l'écran d'accueil (Partager → Sur l'écran d'accueil), puis activez les rappels depuis l'application installée.</p>}
+        {iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Sur iPhone, installez d'abord StepsTime sur l'écran d'accueil (Partager → Sur l'écran d'accueil), puis activez les rappels depuis l'application installée.</p>}
         {msg && <p className="text-indigo-600 dark:text-indigo-400">{msg}</p>}
         <div className="flex flex-wrap items-start gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
           <input
@@ -181,7 +181,7 @@ export default function ReminderSection() {
           </span>
         </label>
         <p className="text-zinc-500">
-          Un rappel par tâche planifiée et par habitude avec une heure, et un résumé le matin. Ils fonctionnent tant que Jalons est ouvert (onglet ou application, même en
+          Un rappel par tâche planifiée et par habitude avec une heure, et un résumé le matin. Ils fonctionnent tant que StepsTime est ouvert (onglet ou application, même en
           arrière-plan) : le téléphone peut suspendre une application fermée depuis longtemps. Réglage propre à chaque appareil.
         </p>
       </div>

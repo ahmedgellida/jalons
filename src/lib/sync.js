@@ -10,6 +10,7 @@
 
 export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments', 'reviews', 'protections', 'habits', 'habitLogs', 'priorities', 'dateChanges'];
 const GIST_FILE = 'jalons-sync.json';
+// Nom historique conservé (ancien nom de l'appli) : le gist existant est retrouvé par cette description.
 const GIST_DESCRIPTION = 'Jalons — synchronisation (données chiffrées)';
 const CONFIG_KEY = 'jalons-sync-config';
 const TOMBSTONE_TTL = 120 * 86400000; // 120 jours
