@@ -1,0 +1,370 @@
+import { useState } from 'react';
+import {
+  ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronDown, ChevronRight, ChevronUp, Clock, Flag, GripVertical,
+  ListTodo, Pencil, Plus, RotateCcw, Trash2,
+} from 'lucide-react';
+import { useStore, useUI } from '../store/store';
+import { CATEGORIES, HEALTH, MILESTONE_STATUS, PRIORITIES } from '../lib/constants';
+import { countdownLabel, fmtDate, fmtMinutes, todayISO } from '../lib/dates';
+import { Badge, Button, Card, EmptyState, IconButton, ProgressBar, cx, inputCls } from '../components/ui';
+import TaskRow from '../components/TaskRow';
+
+function Stat({ label, children, sub }) {
+  return (
+    <Card className="p-4">
+      <div className="text-xs font-medium text-zinc-500">{label}</div>
+      <div className="mt-2 text-xl font-semibold tabular-nums tracking-tight">{children}</div>
+      {sub && <div className="mt-2">{sub}</div>}
+    </Card>
+  );
+}
+
+function QuickAddTask({ goalId, milestoneId }) {
+  const { actions } = useStore();
+  const [title, setTitle] = useState('');
+  const submit = (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    actions.addTask({ title: title.trim(), goalId, milestoneId, estimatedMinutes: 30 });
+    setTitle('');
+  };
+  return (
+    <form onSubmit={submit} className="flex items-center gap-2">
+      <Plus className="ml-3 h-4 w-4 shrink-0 text-zinc-400" />
+      <input
+        className={cx(inputCls, 'border-dashed shadow-none')}
+        placeholder="Ajouter une tâche puis Entrée (30 min par défaut)…"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+      />
+    </form>
+  );
+}
+
+/** Frise des étapes (stepper horizontal). */
+function Stepper({ milestones, stats, onSelect }) {
+  return (
+    <div className="overflow-x-auto pb-1">
+      <ol className="flex min-w-max items-start">
+        {milestones.map((m, i) => {
+          const done = m.status === 'done';
+          const current = m.status === 'in_progress';
+          return (
+            <li key={m.id} className="flex items-start">
+              <button type="button" onClick={() => onSelect(m.id)} className="group flex w-36 flex-col items-center text-center">
+                <span
+                  className={cx(
+                    'flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold ring-4 transition',
+                    done
+                      ? 'bg-emerald-500 text-white ring-emerald-500/15'
+                      : current
+                        ? 'bg-indigo-600 text-white ring-indigo-500/20'
+                        : 'bg-white text-zinc-500 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-700'
+                  )}
+                >
+                  {done ? <Check className="h-4 w-4" /> : i + 1}
+                </span>
+                <span className="mt-2 line-clamp-2 px-2 text-xs font-medium group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
+                  {m.title}
+                </span>
+                <span className="mt-0.5 text-[11px] tabular-nums text-zinc-500">
+                  {stats[m.id].progress}% · {fmtDate(m.targetDate)}
+                </span>
+              </button>
+              {i < milestones.length - 1 && (
+                <span className={cx('mt-4 h-0.5 w-10 rounded-full', done ? 'bg-emerald-500' : 'bg-zinc-200 dark:bg-zinc-700')} />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+function MilestoneCard({ m, index, count, expanded, onToggle, dnd, onMove }) {
+  const { idx, actions } = useStore();
+  const { openModal } = useUI();
+  const s = idx.milestoneStats[m.id];
+  const tasks = idx.tasksByMilestone[m.id];
+  const st = MILESTONE_STATUS[m.status];
+  const overdue = m.status !== 'done' && m.targetDate && m.targetDate < todayISO();
+
+  return (
+    <div
+      id={`ms-${m.id}`}
+      draggable={dnd.armed === m.id}
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move';
+        e.dataTransfer.setData('text/plain', m.id);
+        dnd.setDragId(m.id);
+      }}
+      onDragEnd={dnd.reset}
+      onDragOver={(e) => {
+        if (!dnd.dragId) return;
+        e.preventDefault();
+        dnd.setOverId(m.id);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        dnd.drop(m.id);
+      }}
+      className={cx(
+        'rounded-xl border bg-white transition dark:bg-zinc-900',
+        dnd.overId === m.id && dnd.dragId !== m.id ? 'border-indigo-400 ring-2 ring-indigo-500/20' : 'border-zinc-200 dark:border-zinc-800',
+        dnd.dragId === m.id && 'opacity-50'
+      )}
+    >
+      <div className="flex items-center gap-2 px-3 py-3">
+        <span
+          className="cursor-grab touch-none text-zinc-300 hover:text-zinc-500 active:cursor-grabbing dark:text-zinc-600"
+          title="Glisser pour réordonner"
+          onMouseDown={() => dnd.setArmed(m.id)}
+          onMouseUp={() => dnd.setArmed(null)}
+        >
+          <GripVertical className="h-4 w-4" />
+        </span>
+        <div className="flex flex-col">
+          <button type="button" disabled={index === 0} onClick={() => onMove(-1)} className="text-zinc-400 hover:text-zinc-700 disabled:opacity-20 dark:hover:text-zinc-200" title="Monter">
+            <ChevronUp className="h-3.5 w-3.5" />
+          </button>
+          <button type="button" disabled={index === count - 1} onClick={() => onMove(1)} className="text-zinc-400 hover:text-zinc-700 disabled:opacity-20 dark:hover:text-zinc-200" title="Descendre">
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+        </div>
+        <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+          <span
+            className={cx(
+              'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+              m.status === 'done' ? 'bg-emerald-500 text-white' : m.status === 'in_progress' ? 'bg-indigo-600 text-white' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800'
+            )}
+          >
+            {m.status === 'done' ? <Check className="h-3.5 w-3.5" /> : index + 1}
+          </span>
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{m.title}</span>
+              <Badge className={st.badge} dot={st.dot}>{st.label}</Badge>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
+              <span className={cx('inline-flex items-center gap-1', overdue && 'font-medium text-red-600 dark:text-red-400')}>
+                <CalendarClock className="h-3.5 w-3.5" /> {fmtDate(m.targetDate, { day: 'numeric', month: 'short', year: 'numeric' })}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <ListTodo className="h-3.5 w-3.5" /> {s.tasksDone}/{s.tasksTotal} tâches
+              </span>
+              <span className="inline-flex items-center gap-1 tabular-nums">
+                <Clock className="h-3.5 w-3.5" /> {fmtMinutes(s.actual)} / {fmtMinutes(s.estimated)}
+              </span>
+            </div>
+          </div>
+          <div className="hidden w-32 sm:block">
+            <div className="mb-1 text-right text-xs font-semibold tabular-nums">{s.progress}%</div>
+            <ProgressBar value={s.progress} size="sm" barClass={m.status === 'done' ? 'bg-emerald-500' : 'bg-indigo-500'} />
+          </div>
+          {expanded ? <ChevronDown className="h-4 w-4 text-zinc-400" /> : <ChevronRight className="h-4 w-4 text-zinc-400" />}
+        </button>
+        <div className="flex items-center gap-0.5">
+          {m.status !== 'done' ? (
+            <IconButton title="Valider l'étape" onClick={() => actions.updateMilestone(m.id, { status: 'done' })}>
+              <CheckCircle2 />
+            </IconButton>
+          ) : (
+            <IconButton title="Rouvrir l'étape" onClick={() => actions.updateMilestone(m.id, { status: 'in_progress' })}>
+              <RotateCcw />
+            </IconButton>
+          )}
+          <IconButton title="Modifier l'étape" onClick={() => openModal('milestone', { milestone: m })}>
+            <Pencil />
+          </IconButton>
+          <IconButton
+            title="Supprimer l'étape"
+            className="hover:!text-red-600"
+            onClick={() =>
+              window.confirm(`Supprimer l'étape « ${m.title} » ? Ses tâches seront rattachées directement à l'objectif.`) &&
+              actions.deleteMilestone(m.id)
+            }
+          >
+            <Trash2 />
+          </IconButton>
+        </div>
+      </div>
+      {expanded && (
+        <div className="space-y-2 border-t border-zinc-100 bg-zinc-50/60 px-3 py-3 dark:border-zinc-800 dark:bg-zinc-950/40">
+          {m.description && <p className="px-1 pb-1 text-xs text-zinc-500">{m.description}</p>}
+          {tasks.map((t) => (
+            <TaskRow key={t.id} task={t} />
+          ))}
+          <QuickAddTask goalId={m.goalId} milestoneId={m.id} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function GoalDetail({ goalId }) {
+  const { idx, actions } = useStore();
+  const { navigate, openModal } = useUI();
+  const goal = idx.goalById[goalId];
+  const s = idx.goalStats[goalId];
+  const milestones = idx.milestonesByGoal[goalId];
+  const directTasks = idx.directTasksByGoal[goalId];
+  const [expanded, setExpanded] = useState(() => new Set(milestones.filter((m) => m.status === 'in_progress').map((m) => m.id)));
+
+  // Glisser-déposer des étapes
+  const [dragId, setDragId] = useState(null);
+  const [overId, setOverId] = useState(null);
+  const [armed, setArmed] = useState(null);
+  const reorder = (fromId, toId) => {
+    const ids = milestones.map((m) => m.id);
+    const from = ids.indexOf(fromId);
+    const to = ids.indexOf(toId);
+    if (from < 0 || to < 0 || from === to) return;
+    ids.splice(to, 0, ids.splice(from, 1)[0]);
+    actions.reorderMilestones(ids);
+  };
+  const dnd = {
+    dragId, overId, armed, setDragId, setOverId, setArmed,
+    reset: () => { setDragId(null); setOverId(null); setArmed(null); },
+    drop: (targetId) => { if (dragId) reorder(dragId, targetId); setDragId(null); setOverId(null); setArmed(null); },
+  };
+
+  const toggle = (id) =>
+    setExpanded((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  const focusMilestone = (id) => {
+    setExpanded((prev) => new Set(prev).add(id));
+    setTimeout(() => document.getElementById(`ms-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  };
+
+  const cat = CATEGORIES[goal.category];
+  const health = HEALTH[s.health];
+  const timeRatio = s.estimated ? Math.round((s.actual / s.estimated) * 100) : 0;
+
+  return (
+    <div className="space-y-6">
+      <Button size="sm" variant="ghost" onClick={() => navigate('goals')}>
+        <ArrowLeft className="h-3.5 w-3.5" /> Objectifs
+      </Button>
+
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 max-w-3xl">
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            <Badge className={cat?.badge}>{cat?.label}</Badge>
+            <Badge className={PRIORITIES[goal.priority]?.badge}>
+              <Flag className="h-3 w-3" /> Priorité {PRIORITIES[goal.priority]?.label.toLowerCase()}
+            </Badge>
+            <Badge className={health.badge}>{health.label}</Badge>
+          </div>
+          <h1 className="text-2xl font-semibold tracking-tight">{goal.title}</h1>
+          {goal.description && <p className="mt-1.5 text-sm text-zinc-500">{goal.description}</p>}
+        </div>
+        <div className="flex gap-2">
+          <Button onClick={() => openModal('goal', { goal })}>
+            <Pencil className="h-4 w-4" /> Modifier
+          </Button>
+          <Button
+            onClick={() => {
+              if (window.confirm(`Supprimer l'objectif « ${goal.title} » avec ses étapes, tâches et temps enregistrés ?`)) {
+                actions.deleteGoal(goal.id);
+                navigate('goals');
+              }
+            }}
+          >
+            <Trash2 className="h-4 w-4 text-red-500" />
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Progression" sub={<ProgressBar value={s.progress} marker={s.health !== 'done' ? s.expected : undefined} />}>
+          {s.progress}%
+          <span className="ml-2 text-xs font-normal text-zinc-500">attendu {s.expected}%</span>
+        </Stat>
+        <Stat label="Étapes validées" sub={<span className="text-xs text-zinc-500">{s.tasksDone}/{s.tasksTotal} tâches terminées</span>}>
+          {s.milestonesDone}/{s.milestonesTotal}
+        </Stat>
+        <Stat
+          label={`Temps passé / estimé${goal.estimateMode === 'manual' ? ' (manuel)' : ''}`}
+          sub={<ProgressBar value={timeRatio} barClass={timeRatio > 100 ? 'bg-amber-500' : 'bg-sky-500'} />}
+        >
+          {fmtMinutes(s.actual)}
+          <span className="text-sm font-normal text-zinc-500"> / {fmtMinutes(s.estimated)}</span>
+        </Stat>
+        <Stat
+          label="Échéance"
+          sub={<span className="text-xs text-zinc-500">du {fmtDate(goal.startDate)} au {fmtDate(goal.deadline, { day: 'numeric', month: 'short', year: 'numeric' })}</span>}
+        >
+          <span className={cx(s.daysLeft < 0 && s.health !== 'done' && 'text-red-600 dark:text-red-400')}>
+            {s.health === 'done' ? 'Atteint 🎉' : countdownLabel(s.daysLeft)}
+          </span>
+        </Stat>
+      </div>
+
+      {milestones.length > 0 && (
+        <Card className="p-5">
+          <Stepper milestones={milestones} stats={idx.milestoneStats} onSelect={focusMilestone} />
+        </Card>
+      )}
+
+      <section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold">
+            Étapes · <span className="font-normal text-zinc-500">glissez-déposez pour réordonner</span>
+          </h2>
+          <div className="flex gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setExpanded(new Set(expanded.size ? [] : milestones.map((m) => m.id)))}>
+              {expanded.size ? 'Tout replier' : 'Tout déplier'}
+            </Button>
+            <Button size="sm" variant="primary" onClick={() => openModal('milestone', { goalId })}>
+              <Plus className="h-3.5 w-3.5" /> Étape
+            </Button>
+          </div>
+        </div>
+        <div className="space-y-2">
+          {milestones.map((m, i) => (
+            <MilestoneCard
+              key={m.id}
+              m={m}
+              index={i}
+              count={milestones.length}
+              expanded={expanded.has(m.id)}
+              onToggle={() => toggle(m.id)}
+              dnd={dnd}
+              onMove={(dir) => reorder(m.id, milestones[i + dir].id)}
+            />
+          ))}
+          {!milestones.length && (
+            <EmptyState
+              icon={Flag}
+              title="Aucune étape"
+              text="Découpez votre objectif en jalons pour suivre sa progression."
+              action={<Button variant="primary" onClick={() => openModal('milestone', { goalId })}>Ajouter une étape</Button>}
+            />
+          )}
+        </div>
+      </section>
+
+      <section>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-sm font-semibold">
+            Tâches rattachées directement à l'objectif <span className="font-normal text-zinc-500">({directTasks.length})</span>
+          </h2>
+          <Button size="sm" onClick={() => openModal('task', { defaults: { goalId } })}>
+            <Plus className="h-3.5 w-3.5" /> Tâche détaillée
+          </Button>
+        </div>
+        <div className="space-y-2">
+          {directTasks.map((t) => (
+            <TaskRow key={t.id} task={t} />
+          ))}
+          <QuickAddTask goalId={goalId} milestoneId={null} />
+        </div>
+      </section>
+    </div>
+  );
+}

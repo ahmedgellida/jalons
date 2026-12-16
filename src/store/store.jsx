@@ -1,0 +1,390 @@
+// Store global : useReducer + persistance localStorage.
+import { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
+import { COMMITMENTS_VERSION, createSeed, defaultCommitments, SCHEMA_VERSION } from '../lib/seed';
+import { addDays, todayISO } from '../lib/dates';
+import { buildIndex, timerElapsed } from '../lib/calc';
+import { DEFAULT_SETTINGS, RECURRENCE } from '../lib/constants';
+
+const STORAGE_KEY = 'jalons-app-state';
+
+export const uid = () =>
+  globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;
+
+/** Met à niveau des données d'une version antérieure ; renvoie null si non reconnues. */
+export function migrate(data) {
+  if (!data || !Array.isArray(data.goals) || !Array.isArray(data.tasks)) return null;
+  let s = data;
+  if (s.version === 1) s = { ...s, version: 2, commitments: defaultCommitments() };
+  if (s.version !== SCHEMA_VERSION) return null;
+  // Remplace la semaine d'exemple (jamais modifiée) par les activités réelles de l'utilisateur.
+  const untouchedExample = (s.commitments || []).every((c) => String(c.id).startsWith('c_default_'));
+  if (s.commitmentsVersion !== COMMITMENTS_VERSION && untouchedExample) {
+    s = { ...s, commitments: defaultCommitments(), commitmentsVersion: COMMITMENTS_VERSION };
+  }
+  // Prières désormais calculées automatiquement : on retire les créneaux de prière saisis à la main.
+  if (s.commitmentsVersion === 'me-2026-12') {
+    s = {
+      ...s,
+      commitments: s.commitments.filter((c) => !(String(c.id).startsWith('c_me_') && c.title.startsWith('Prière'))),
+      commitmentsVersion: 'me-2026-12-prayers-auto',
+    };
+  }
+  // Passage à l'heure GMT : les activités saisies en GMT+1 sont avancées d'une heure.
+  if (s.commitmentsVersion === 'me-2026-12-prayers-auto') {
+    const shift = (t) => {
+      const [h, m] = t.split(':').map(Number);
+      const v = (((h * 60 + m - 60) % 1440) + 1440) % 1440;
+      return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
+    };
+    s = {
+      ...s,
+      commitments: s.commitments.map((c) => (String(c.id).startsWith('c_me_') ? { ...c, start: shift(c.start), end: shift(c.end) } : c)),
+      commitmentsVersion: COMMITMENTS_VERSION,
+    };
+  }
+  return {
+    ...s,
+    commitments: s.commitments || [],
+    settings: {
+      ...DEFAULT_SETTINGS,
+      ...s.settings,
+      prayers: { ...DEFAULT_SETTINGS.prayers, ...s.settings?.prayers },
+      backup: { ...DEFAULT_SETTINGS.backup, ...s.settings?.backup },
+    },
+  };
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const migrated = migrate(JSON.parse(raw));
+      if (migrated) return migrated;
+    }
+  } catch {
+    // Données illisibles : on repart des données de démonstration.
+  }
+  return createSeed();
+}
+
+// ── Helpers purs ─────────────────────────────────────────────────────
+const updTask = (s, id, patch) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
+
+const addEntry = (s, e) => ({ ...s, timeEntries: [...s.timeEntries, { id: uid(), note: '', ...e }] });
+
+/** Met à jour automatiquement le statut d'une étape selon ses tâches. */
+function syncMilestone(s, milestoneId) {
+  if (!milestoneId) return s;
+  const m = s.milestones.find((x) => x.id === milestoneId);
+  if (!m) return s;
+  const goal = s.goals.find((g) => g.id === m.goalId);
+  if (goal && goal.autoValidate === false) return s;
+  const tasks = s.tasks.filter((t) => t.milestoneId === milestoneId);
+  if (!tasks.length) return s;
+  const done = tasks.filter((t) => t.status === 'done').length;
+  const started = done > 0 || tasks.some((t) => t.status === 'in_progress');
+  let status = m.status;
+  if (done === tasks.length) status = 'done';
+  else if (m.status === 'done' || started) status = 'in_progress';
+  if (status === m.status) return s;
+  return { ...s, milestones: s.milestones.map((x) => (x.id === m.id ? { ...x, status } : x)) };
+}
+
+/** Arrête le chronomètre ; enregistre le temps de concentration si save = true. */
+function stopTimer(s, now, save) {
+  const t = s.activeTimer;
+  if (!t) return s;
+  let next = { ...s, activeTimer: null };
+  if (save && (t.mode === 'stopwatch' || t.phase === 'focus')) {
+    const ms = timerElapsed(t, now);
+    if (ms >= 30000) {
+      next = addEntry(next, { taskId: t.taskId, minutes: Math.max(1, Math.round(ms / 60000)), date: todayISO(), source: t.mode });
+    }
+  }
+  return next;
+}
+
+function spawnNextOccurrence(task) {
+  const stepDays = RECURRENCE[task.recurrence]?.days;
+  const today = todayISO();
+  let date = addDays(task.date || today, stepDays);
+  while (date < today) date = addDays(date, stepDays);
+  return { ...task, id: uid(), date, status: 'planned', spawnedNext: false, createdAt: today };
+}
+
+export function reducer(state, a) {
+  switch (a.type) {
+    // ── Objectifs ──
+    case 'goal/add': {
+      let s = { ...state, goals: [...state.goals, a.goal] };
+      if (a.milestones?.length) s = { ...s, milestones: [...s.milestones, ...a.milestones] };
+      return s;
+    }
+    case 'goal/update':
+      return { ...state, goals: state.goals.map((g) => (g.id === a.id ? { ...g, ...a.patch } : g)) };
+    case 'goal/delete': {
+      const taskIds = new Set(state.tasks.filter((t) => t.goalId === a.id).map((t) => t.id));
+      return {
+        ...state,
+        goals: state.goals.filter((g) => g.id !== a.id),
+        milestones: state.milestones.filter((m) => m.goalId !== a.id),
+        tasks: state.tasks.filter((t) => t.goalId !== a.id),
+        timeEntries: state.timeEntries.filter((e) => !taskIds.has(e.taskId)),
+        activeTimer: state.activeTimer && taskIds.has(state.activeTimer.taskId) ? null : state.activeTimer,
+      };
+    }
+
+    // ── Étapes ──
+    case 'milestone/add': {
+      const order = Math.max(-1, ...state.milestones.filter((m) => m.goalId === a.milestone.goalId).map((m) => m.order)) + 1;
+      return { ...state, milestones: [...state.milestones, { order, ...a.milestone }] };
+    }
+    case 'milestone/update':
+      return { ...state, milestones: state.milestones.map((m) => (m.id === a.id ? { ...m, ...a.patch } : m)) };
+    case 'milestone/delete':
+      // Les tâches de l'étape sont conservées et rattachées directement à l'objectif.
+      return {
+        ...state,
+        milestones: state.milestones.filter((m) => m.id !== a.id),
+        tasks: state.tasks.map((t) => (t.milestoneId === a.id ? { ...t, milestoneId: null } : t)),
+      };
+    case 'milestone/reorder': {
+      const pos = Object.fromEntries(a.orderedIds.map((id, i) => [id, i]));
+      return { ...state, milestones: state.milestones.map((m) => (m.id in pos ? { ...m, order: pos[m.id] } : m)) };
+    }
+
+    // ── Tâches ──
+    case 'task/add': {
+      const s = { ...state, tasks: [...state.tasks, a.task] };
+      return syncMilestone(s, a.task.milestoneId);
+    }
+    case 'task/update': {
+      const before = state.tasks.find((t) => t.id === a.id);
+      if (!before) return state;
+      let s = updTask(state, a.id, a.patch);
+      s = syncMilestone(s, before.milestoneId);
+      const after = s.tasks.find((t) => t.id === a.id);
+      if (after.milestoneId !== before.milestoneId) s = syncMilestone(s, after.milestoneId);
+      return s;
+    }
+    case 'task/delete': {
+      const task = state.tasks.find((t) => t.id === a.id);
+      if (!task) return state;
+      const s = {
+        ...state,
+        tasks: state.tasks.filter((t) => t.id !== a.id),
+        timeEntries: state.timeEntries.filter((e) => e.taskId !== a.id),
+        activeTimer: state.activeTimer?.taskId === a.id ? null : state.activeTimer,
+      };
+      return syncMilestone(s, task.milestoneId);
+    }
+    case 'task/status': {
+      const task = state.tasks.find((t) => t.id === a.id);
+      if (!task) return state;
+      let s = state;
+      if (a.status === 'done' && s.activeTimer?.taskId === a.id) s = stopTimer(s, a.now, true);
+      s = updTask(s, a.id, { status: a.status });
+      if (a.status === 'done' && task.recurrence !== 'none' && !task.spawnedNext) {
+        s = updTask(s, a.id, { spawnedNext: true });
+        s = { ...s, tasks: [...s.tasks, spawnNextOccurrence(task)] };
+      }
+      return syncMilestone(s, task.milestoneId);
+    }
+    case 'task/schedule': {
+      const task = state.tasks.find((t) => t.id === a.id);
+      if (!task) return state;
+      const patch = { date: a.date, startTime: a.startTime === undefined ? task.startTime : a.startTime };
+      if (a.estimatedMinutes) patch.estimatedMinutes = a.estimatedMinutes;
+      if (task.status === 'postponed') patch.status = 'planned';
+      return updTask(state, a.id, patch);
+    }
+    case 'task/postpone': {
+      const task = state.tasks.find((t) => t.id === a.id);
+      if (!task) return state;
+      let s = state.activeTimer?.taskId === a.id ? stopTimer(state, a.now, true) : state;
+      const today = todayISO();
+      const base = task.date && task.date >= today ? task.date : today;
+      s = updTask(s, a.id, { date: addDays(base, 1), status: 'postponed' });
+      return syncMilestone(s, task.milestoneId);
+    }
+
+    case 'plan/apply': {
+      const touched = new Set();
+      const patches = Object.fromEntries(a.updates.map((u) => [u.id, u.patch]));
+      let s = {
+        ...state,
+        tasks: [
+          ...state.tasks.map((t) => (patches[t.id] ? { ...t, ...patches[t.id] } : t)),
+          ...a.adds,
+        ],
+      };
+      for (const t of s.tasks) if ((patches[t.id] || a.adds.includes(t)) && t.milestoneId) touched.add(t.milestoneId);
+      for (const id of touched) s = syncMilestone(s, id);
+      return s;
+    }
+
+    // ── Activités obligatoires ──
+    case 'commitment/add':
+      return { ...state, commitments: [...state.commitments, a.commitment] };
+    case 'commitment/update':
+      return { ...state, commitments: state.commitments.map((c) => (c.id === a.id ? { ...c, ...a.patch } : c)) };
+    case 'commitment/delete':
+      return { ...state, commitments: state.commitments.filter((c) => c.id !== a.id) };
+
+    // ── Temps ──
+    case 'time/add':
+      return addEntry(state, a.entry);
+    case 'time/delete':
+      return { ...state, timeEntries: state.timeEntries.filter((e) => e.id !== a.id) };
+
+    // ── Chronomètre / Pomodoro ──
+    case 'timer/start': {
+      let s = state.activeTimer ? stopTimer(state, a.now, true) : state;
+      const task = s.tasks.find((t) => t.id === a.taskId);
+      if (!task) return s;
+      if (task.status === 'planned' || task.status === 'postponed') {
+        s = syncMilestone(updTask(s, task.id, { status: 'in_progress' }), task.milestoneId);
+      }
+      return {
+        ...s,
+        activeTimer: {
+          taskId: a.taskId, mode: a.mode, runningSince: a.now, elapsedBefore: 0, startedAt: a.now,
+          phase: 'focus', cycles: 0,
+          focusMin: s.settings.focusMin, breakMin: s.settings.breakMin, longBreakMin: s.settings.longBreakMin,
+        },
+      };
+    }
+    case 'timer/pause': {
+      const t = state.activeTimer;
+      if (!t?.runningSince) return state;
+      return { ...state, activeTimer: { ...t, elapsedBefore: t.elapsedBefore + (a.now - t.runningSince), runningSince: null } };
+    }
+    case 'timer/resume': {
+      const t = state.activeTimer;
+      if (!t || t.runningSince) return state;
+      return { ...state, activeTimer: { ...t, runningSince: a.now } };
+    }
+    case 'timer/stop':
+      return stopTimer(state, a.now, a.save);
+    case 'timer/phase': {
+      const t = state.activeTimer;
+      if (!t || t.mode !== 'pomodoro') return state;
+      if (t.phase === 'focus') {
+        const s = addEntry(state, { taskId: t.taskId, minutes: t.focusMin, date: todayISO(), source: 'pomodoro' });
+        return { ...s, activeTimer: { ...t, phase: 'break', cycles: t.cycles + 1, elapsedBefore: 0, runningSince: a.now } };
+      }
+      return { ...state, activeTimer: { ...t, phase: 'focus', elapsedBefore: 0, runningSince: a.now } };
+    }
+
+    // ── Préférences & données ──
+    case 'theme/toggle':
+      return { ...state, theme: state.theme === 'dark' ? 'light' : 'dark' };
+    case 'settings/update':
+      return { ...state, settings: { ...state.settings, ...a.patch } };
+    case 'data/reset':
+      // Les réglages de sauvegarde et l'historique sont conservés.
+      return { ...createSeed(state.theme), backupInfo: state.backupInfo, settings: { ...createSeed(state.theme).settings, backup: state.settings.backup } };
+    case 'backup/record':
+      return { ...state, backupInfo: a.info };
+    case 'data/import':
+      return a.data;
+    default:
+      return state;
+  }
+}
+
+const StoreContext = createContext(null);
+
+export function StoreProvider({ children }) {
+  const [state, dispatch] = useReducer(reducer, undefined, loadState);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }, [state]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', state.theme === 'dark');
+  }, [state.theme]);
+
+  const idx = useMemo(() => buildIndex(state), [state]);
+
+  const actions = useMemo(() => {
+    const now = () => Date.now();
+    return {
+      addGoal: (data, milestoneTitles = []) => {
+        const goal = { id: uid(), estimateMode: 'auto', manualEstimateMinutes: 0, autoValidate: true, createdAt: todayISO(), ...data };
+        const milestones = milestoneTitles.map((title, i) => ({
+          id: uid(), goalId: goal.id, order: i, title, description: '', targetDate: goal.deadline, status: 'todo',
+        }));
+        dispatch({ type: 'goal/add', goal, milestones });
+        return goal.id;
+      },
+      updateGoal: (id, patch) => dispatch({ type: 'goal/update', id, patch }),
+      deleteGoal: (id) => dispatch({ type: 'goal/delete', id }),
+
+      addMilestone: (data) => {
+        const milestone = { id: uid(), description: '', status: 'todo', ...data };
+        dispatch({ type: 'milestone/add', milestone });
+        return milestone.id;
+      },
+      updateMilestone: (id, patch) => dispatch({ type: 'milestone/update', id, patch }),
+      deleteMilestone: (id) => dispatch({ type: 'milestone/delete', id }),
+      reorderMilestones: (orderedIds) => dispatch({ type: 'milestone/reorder', orderedIds }),
+
+      addTask: (data) => {
+        const task = {
+          id: uid(), milestoneId: null, notes: '', date: null, startTime: null, estimatedMinutes: 30,
+          status: 'planned', recurrence: 'none', spawnedNext: false, createdAt: todayISO(), ...data,
+        };
+        dispatch({ type: 'task/add', task });
+        return task.id;
+      },
+      updateTask: (id, patch) => dispatch({ type: 'task/update', id, patch }),
+      deleteTask: (id) => dispatch({ type: 'task/delete', id }),
+      setTaskStatus: (id, status) => dispatch({ type: 'task/status', id, status, now: now() }),
+      scheduleTask: (id, { date, startTime, estimatedMinutes }) =>
+        dispatch({ type: 'task/schedule', id, date, startTime, estimatedMinutes }),
+      postponeTask: (id) => dispatch({ type: 'task/postpone', id, now: now() }),
+
+      applyPlan: ({ updates, adds }) =>
+        dispatch({
+          type: 'plan/apply',
+          updates,
+          adds: adds.map((t) => ({
+            id: uid(), milestoneId: null, notes: '', date: null, startTime: null, estimatedMinutes: 30,
+            status: 'planned', recurrence: 'none', spawnedNext: false, createdAt: todayISO(), ...t,
+          })),
+        }),
+
+      addCommitment: (data) => dispatch({ type: 'commitment/add', commitment: { id: uid(), ...data } }),
+      updateCommitment: (id, patch) => dispatch({ type: 'commitment/update', id, patch }),
+      deleteCommitment: (id) => dispatch({ type: 'commitment/delete', id }),
+
+      addTimeEntry: (entry) => dispatch({ type: 'time/add', entry }),
+      deleteTimeEntry: (id) => dispatch({ type: 'time/delete', id }),
+
+      startTimer: (taskId, mode = 'stopwatch') => dispatch({ type: 'timer/start', taskId, mode, now: now() }),
+      pauseTimer: () => dispatch({ type: 'timer/pause', now: now() }),
+      resumeTimer: () => dispatch({ type: 'timer/resume', now: now() }),
+      stopTimer: (save = true) => dispatch({ type: 'timer/stop', save, now: now() }),
+      completePhase: () => dispatch({ type: 'timer/phase', now: now() }),
+
+      toggleTheme: () => dispatch({ type: 'theme/toggle' }),
+      updateSettings: (patch) => dispatch({ type: 'settings/update', patch }),
+      resetData: () => dispatch({ type: 'data/reset' }),
+      importData: (data) => dispatch({ type: 'data/import', data }),
+      recordBackup: (info) => dispatch({ type: 'backup/record', info }),
+    };
+  }, []);
+
+  const value = useMemo(() => ({ state, idx, actions }), [state, idx, actions]);
+  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
+}
+
+export const useStore = () => useContext(StoreContext);
+
+// Contexte UI : navigation + modales (fourni par App).
+export const UIContext = createContext(null);
+export const useUI = () => useContext(UIContext);
+
+export { SCHEMA_VERSION };

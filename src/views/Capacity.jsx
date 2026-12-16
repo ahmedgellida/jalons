@@ -1,0 +1,354 @@
+import { CalendarRange, Clock, Hourglass, Lock, Moon, Pencil, Plus, Sparkles, Target, Trash2 } from 'lucide-react';
+import { useStore, useUI } from '../store/store';
+import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
+import { commitmentIntervals, commitmentWeeklyMinutes, weeklyCapacity } from '../lib/capacity';
+import { fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
+import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
+import { Badge, Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
+
+const QUICK = [
+  { title: 'Sommeil', type: 'sleep', days: [0, 1, 2, 3, 4, 5, 6], start: '23:00', end: '07:00' },
+  { title: 'Travail', type: 'work', days: [0, 1, 2, 3, 4], start: '08:30', end: '17:30' },
+  { title: 'Trajet', type: 'commute', days: [0, 1, 2, 3, 4], start: '07:45', end: '08:30' },
+  { title: 'Repas', type: 'meals', days: [0, 1, 2, 3, 4, 5, 6], start: '12:30', end: '13:30' },
+  { title: 'Temps en famille', type: 'family', days: [0, 1, 2, 3, 4, 5, 6], start: '19:30', end: '21:00' },
+];
+
+function Kpi({ icon: Icon, label, value, sub }) {
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
+        <Icon className="h-3.5 w-3.5" /> {label}
+      </div>
+      <div className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      {sub && <div className="mt-1 text-xs text-zinc-500">{sub}</div>}
+    </Card>
+  );
+}
+
+/** Frise 24 h : activités obligatoires, hors plage de planification et créneaux libres. */
+function DayTimeline({ day, commitments, settings }) {
+  const pct = (m) => `${(m / 1440) * 100}%`;
+  const from = timeToMin(settings.dayStart);
+  const to = timeToMin(settings.dayEnd);
+  return (
+    <div className="relative h-7 overflow-hidden rounded-md bg-zinc-100 dark:bg-zinc-800/70">
+      <div className="absolute inset-y-0 left-0 bg-zinc-200/80 dark:bg-zinc-800" style={{ width: pct(from) }} title="Hors plage de planification" />
+      <div className="absolute inset-y-0 right-0 bg-zinc-200/80 dark:bg-zinc-800" style={{ width: pct(1440 - to) }} title="Hors plage de planification" />
+      {day.slots.map(([a, b]) => (
+        <div
+          key={`f${a}`}
+          className="absolute inset-y-1 rounded-sm border border-emerald-400/70 bg-emerald-400/25 dark:border-emerald-500/50 dark:bg-emerald-500/20"
+          style={{ left: pct(a), width: pct(b - a) }}
+          title={`Libre : ${minToTime(a)} – ${minToTime(b)} (${fmtMinutes(b - a)})`}
+        />
+      ))}
+      {[...commitmentIntervals(commitments, day.weekday), ...day.prayers].map(([a, b, c]) => (
+        <div
+          key={`${c.id}-${a}`}
+          className={cx('absolute inset-y-0 border-x border-white/60 dark:border-zinc-900/60', COMMITMENT_TYPES[c.type]?.bar)}
+          style={{ left: pct(a), width: `max(3px, ${pct(b - a)})` }}
+          title={`${c.title} : ${c.start} – ${c.end}`}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** Horaires de prière calculés automatiquement pour la ville choisie. */
+function PrayerCard({ settings, days, onChange }) {
+  const p = settings.prayers;
+  const T = todayISO();
+  const today = prayerTimes(T, p.city);
+  return (
+    <Card className="space-y-3 p-4">
+      <SectionTitle
+        icon={Moon}
+        action={
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" className="accent-teal-600" checked={p.enabled} onChange={(e) => onChange({ enabled: e.target.checked })} />
+            Bloquer les prières
+          </label>
+        }
+      >
+        Horaires de prière
+      </SectionTitle>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Ville">
+          <select className={inputCls} value={p.city} onChange={(e) => onChange({ city: e.target.value })}>
+            {Object.entries(CITIES).map(([k, c]) => (
+              <option key={k} value={k}>{c.label}</option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Durée bloquée (min)">
+          <input type="number" min="5" step="5" className={inputCls} value={p.duration} onChange={(e) => onChange({ duration: Math.max(5, Number(e.target.value) || 15) })} />
+        </Field>
+      </div>
+      <div>
+        <div className="mb-1.5 text-xs font-medium text-zinc-500">Aujourd'hui · {fmtDate(T, { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+        <div className="grid grid-cols-3 gap-1.5 text-center sm:grid-cols-6">
+          {[...PRAYERS.slice(0, 1), { key: 'sunrise', label: 'Chourouk' }, ...PRAYERS.slice(1)].map(({ key, label }) => (
+            <div key={key} className={cx('rounded-md px-1 py-1.5', key === 'sunrise' ? 'bg-zinc-50 dark:bg-zinc-800/60' : 'bg-teal-50 dark:bg-teal-500/10')}>
+              <div className="text-[10px] text-zinc-500">{label}</div>
+              <div className="text-sm font-semibold tabular-nums">{today[key]}</div>
+            </div>
+          ))}
+        </div>
+      </div>
+      <table className="w-full text-xs tabular-nums">
+        <thead>
+          <tr className="text-zinc-400">
+            <th className="pb-1 text-left font-medium">Cette semaine</th>
+            {PRAYERS.map((x) => (
+              <th key={x.key} className="pb-1 text-right font-medium">{x.label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {days.map((d) => {
+            const t = prayerTimes(d.date, p.city);
+            return (
+              <tr key={d.date} className={cx(d.date === T && 'font-semibold text-teal-700 dark:text-teal-300')}>
+                <td className="py-0.5 capitalize">{fmtDate(d.date, { weekday: 'short', day: 'numeric' })}</td>
+                {PRAYERS.map((x) => (
+                  <td key={x.key} className="py-0.5 text-right">{t[x.key]}</td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="text-[11px] text-zinc-400">
+        Calcul local, méthode marocaine (Fajr 19°, Isha 17°) · heure légale GMT depuis le 20/09/2026 · écart possible de ± 2 min avec
+        le calendrier officiel des Habous. Les horaires sont recalculés chaque jour dans le plan.
+      </p>
+    </Card>
+  );
+}
+
+export default function Capacity() {
+  const { state, idx, actions } = useStore();
+  const { openModal, navigate } = useUI();
+  const { commitments, settings } = state;
+  const cap = weeklyCapacity(commitments, settings);
+  const setSetting = (k, num) => (e) => actions.updateSettings({ [k]: num ? Math.max(0, Number(e.target.value) || 0) : e.target.value });
+
+  // Charge hebdomadaire nécessaire pour tenir les échéances (travail restant / semaines restantes).
+  const need = state.goals
+    .filter((g) => idx.goalStats[g.id].health !== 'done')
+    .map((g) => {
+      const remaining = idx.tasksByGoal[g.id]
+        .filter((t) => t.status !== 'done')
+        .reduce((s, t) => s + Math.max(0, t.estimatedMinutes - (idx.actualByTask[t.id] || 0)), 0);
+      const weeks = Math.max(1 / 7, (idx.goalStats[g.id].daysLeft + 1) / 7);
+      return { goal: g, remaining, perWeek: Math.round(remaining / weeks) };
+    });
+  const needTotal = need.reduce((s, n) => s + n.perWeek, 0);
+  const load = cap.goalMin ? Math.round((needTotal / cap.goalMin) * 100) : 0;
+  const hasSleep = commitments.some((c) => c.type === 'sleep');
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="max-w-2xl">
+          <h1 className="text-2xl font-semibold tracking-tight">Temps disponible</h1>
+          <p className="mt-1 text-sm text-zinc-500">
+            Recensez vos activités obligatoires (sommeil, travail, trajets, repas, famille…). Le temps restant détermine la capacité réelle
+            à consacrer à vos grands objectifs.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="primary" onClick={() => openModal('commitment')}>
+            <Plus className="h-4 w-4" /> Activité obligatoire
+          </Button>
+          <Button onClick={() => navigate('plan')}>
+            <Sparkles className="h-4 w-4" /> Générer le plan
+          </Button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Kpi icon={Lock} label="Obligatoire / semaine" value={fmtHours(cap.busyMin)} sub={`${Math.round((cap.busyMin / 10080) * 100)} % des 168 h`} />
+        <Kpi icon={Clock} label="Temps libre / semaine" value={fmtHours(cap.freeMin)} sub="24 h × 7 − activités obligatoires" />
+        <Kpi
+          icon={Hourglass}
+          label="Libre exploitable"
+          value={fmtHours(cap.plannableMin)}
+          sub={`Créneaux ≥ ${settings.minSlot} min entre ${settings.dayStart} et ${settings.dayEnd}`}
+        />
+        <Kpi icon={Target} label="Disponible pour les objectifs" value={fmtHours(cap.goalMin)} sub={`${settings.allocationPct} % du libre exploitable`} />
+      </div>
+
+      {!hasSleep && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+          Aucune activité « Sommeil » n'est déclarée : seul le réglage de la plage de planification limite les créneaux nocturnes.
+        </p>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        {/* Liste des activités */}
+        <section className="xl:col-span-2">
+          <SectionTitle icon={Lock}>Activités obligatoires ({commitments.length})</SectionTitle>
+          {commitments.length ? (
+            <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
+              {commitments.map((c) => (
+                <div key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
+                  <span className={cx('h-8 w-1.5 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar)} />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-medium">{c.title}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+                      <Badge className={COMMITMENT_TYPES[c.type]?.badge}>{COMMITMENT_TYPES[c.type]?.label}</Badge>
+                      <span className="tabular-nums">
+                        {c.start} – {c.end}
+                        {timeToMin(c.end) <= timeToMin(c.start) && ' (+1 j)'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex gap-0.5">
+                    {WEEKDAYS.map((d, i) => (
+                      <span
+                        key={d}
+                        className={cx(
+                          'flex h-6 w-7 items-center justify-center rounded text-[10px] font-medium',
+                          c.days.includes(i) ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
+                        )}
+                      >
+                        {d.slice(0, 2)}
+                      </span>
+                    ))}
+                  </div>
+                  <span className="w-16 text-right text-sm font-medium tabular-nums">{fmtHours(commitmentWeeklyMinutes(c))}</span>
+                  <div className="flex">
+                    <IconButton title="Modifier" onClick={() => openModal('commitment', { commitment: c })}>
+                      <Pencil />
+                    </IconButton>
+                    <IconButton
+                      title="Supprimer"
+                      className="hover:!text-red-600"
+                      onClick={() => window.confirm(`Supprimer « ${c.title} » ?`) && actions.deleteCommitment(c.id)}
+                    >
+                      <Trash2 />
+                    </IconButton>
+                  </div>
+                </div>
+              ))}
+            </Card>
+          ) : (
+            <EmptyState icon={Lock} title="Aucune activité obligatoire" text="Commencez par le sommeil et le travail : ce sont les plus grands blocs." />
+          )}
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <span className="text-xs text-zinc-500">Ajout rapide :</span>
+            {QUICK.map((q) => (
+              <Button key={q.title} size="sm" variant="ghost" onClick={() => openModal('commitment', { defaults: q })}>
+                <Plus className="h-3 w-3" /> {q.title}
+              </Button>
+            ))}
+          </div>
+        </section>
+
+        {/* Réglages + besoin */}
+        <section className="space-y-6">
+          <Card className="space-y-4 p-4">
+            <SectionTitle>Réglages de capacité</SectionTitle>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Planifier à partir de">
+                <input type="time" className={inputCls} value={settings.dayStart} onChange={setSetting('dayStart')} />
+              </Field>
+              <Field label="Jusqu'à">
+                <input type="time" className={inputCls} value={settings.dayEnd} onChange={setSetting('dayEnd')} />
+              </Field>
+              <Field label="Créneau minimal (min)">
+                <input type="number" min="10" step="5" className={inputCls} value={settings.minSlot} onChange={setSetting('minSlot', true)} />
+              </Field>
+              <Field label="Session max (min)">
+                <input type="number" min="15" step="5" className={inputCls} value={settings.sessionMax} onChange={setSetting('sessionMax', true)} />
+              </Field>
+            </div>
+            <Field label={`Part du temps libre consacrée aux objectifs : ${settings.allocationPct} %`} hint="Le reste est préservé pour le repos, les imprévus et les loisirs.">
+              <input
+                type="range"
+                min="10"
+                max="100"
+                step="5"
+                className="w-full accent-indigo-600"
+                value={settings.allocationPct}
+                onChange={setSetting('allocationPct', true)}
+              />
+            </Field>
+          </Card>
+
+          <PrayerCard settings={settings} days={cap.days} onChange={(patch) => actions.updateSettings({ prayers: { ...settings.prayers, ...patch } })} />
+
+          <Card className="p-4">
+            <SectionTitle icon={Target}>Besoin pour tenir les échéances</SectionTitle>
+            <ul className="space-y-2 text-sm">
+              {need.map((n) => (
+                <li key={n.goal.id} className="flex items-center justify-between gap-2">
+                  <span className="min-w-0 truncate">{n.goal.title}</span>
+                  <span className="shrink-0 tabular-nums text-zinc-500">{fmtHours(n.perWeek)}/sem</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+              <div className="mb-1.5 flex justify-between text-xs">
+                <span className="text-zinc-500">Charge requise / capacité</span>
+                <span className="font-semibold tabular-nums">
+                  {fmtHours(needTotal)} / {fmtHours(cap.goalMin)} ({load} %)
+                </span>
+              </div>
+              <ProgressBar value={load} barClass={load > 100 ? 'bg-red-500' : load > 85 ? 'bg-amber-500' : 'bg-emerald-500'} />
+              <p className="mt-2 text-xs text-zinc-500">
+                {load > 100
+                  ? 'Surcharge : augmentez la part allouée, allégez des activités, repoussez une échéance ou réduisez le périmètre.'
+                  : load > 85
+                    ? 'Planning tendu : peu de marge pour les imprévus.'
+                    : 'Capacité suffisante pour tenir les échéances actuelles.'}
+              </p>
+            </div>
+          </Card>
+        </section>
+      </div>
+
+      {/* Semaine type */}
+      <section>
+        <SectionTitle icon={CalendarRange}>Semaine type</SectionTitle>
+        <Card className="p-4">
+          <div className="mb-2 ml-24 mr-20 hidden justify-between text-[10px] tabular-nums text-zinc-400 sm:flex">
+            {['00h', '03h', '06h', '09h', '12h', '15h', '18h', '21h', '24h'].map((h) => (
+              <span key={h}>{h}</span>
+            ))}
+          </div>
+          <div className="space-y-2">
+            {cap.days.map((day) => (
+              <div key={day.weekday} className="flex items-center gap-3">
+                <span className="w-20 shrink-0 text-xs font-medium">{WEEKDAYS_LONG[day.weekday]}</span>
+                <div className="min-w-0 flex-1">
+                  <DayTimeline day={day} commitments={commitments} settings={settings} />
+                </div>
+                <span className="w-16 shrink-0 text-right text-xs tabular-nums">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">{fmtHours(day.plannableMin)}</span>
+                </span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-[11px] text-zinc-500">
+            {Object.entries(COMMITMENT_TYPES)
+              .filter(([k]) => cap.byType[k])
+              .map(([k, v]) => (
+                <span key={k} className="inline-flex items-center gap-1.5">
+                  <span className={cx('h-2.5 w-2.5 rounded-sm', v.bar)} /> {v.label} · {fmtHours(cap.byType[k])}
+                </span>
+              ))}
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm border border-emerald-400 bg-emerald-400/25" /> Libre exploitable
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2.5 w-2.5 rounded-sm bg-zinc-200 dark:bg-zinc-700" /> Hors plage de planification
+            </span>
+          </div>
+        </Card>
+      </section>
+    </div>
+  );
+}

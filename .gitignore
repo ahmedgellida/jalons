@@ -1,0 +1,5 @@
+node_modules/
+dist/
+sauvegardes/
+jalons-sauvegarde-*.json
+*.log

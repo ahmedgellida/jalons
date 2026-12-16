@@ -1,0 +1,115 @@
+# Jalons — Objectifs, étapes et suivi du temps
+
+Application web (React + Tailwind) pour gérer des **objectifs personnels et professionnels**, les découper en **étapes (jalons)** et en **tâches programmées**, et suivre précisément **le temps passé** et **la progression**.
+
+## Lancer l'application
+
+| Besoin | Commande |
+|---|---|
+| Ouvrir directement | double-clic sur `dist/index.html` (fichier unique, fonctionne hors ligne) |
+| Développement | `.\lancer.ps1` → http://localhost:5173 |
+| Régénérer `dist/` | `.\lancer.ps1 -Build` |
+
+> **Pourquoi un script ?** `npm install` échoue sur Google Drive (`EBADF`) et Windows (Smart App Control) bloque les binaires natifs de Rollup/esbuild/Lightning CSS. Le script synchronise les sources vers `%LOCALAPPDATA%\jalons`, et le projet utilise des équivalents purs JS/WASM (`@rollup/wasm-node`, `esbuild-wasm`, Tailwind v3) via `overrides` dans `package.json`.
+
+Les données sont enregistrées dans le `localStorage` du navigateur (clé `jalons-app-state`). Au premier lancement, trois objectifs de démonstration (dont un à 6 mois) et une semaine type d'activités obligatoires sont créés (dates relatives au jour courant). **Paramètres** (barre latérale) : export/import JSON, réinitialisation de la démo, durées Pomodoro.
+
+## Structure du projet
+
+```
+app1/
+├── index.html
+├── package.json · vite.config.js · tailwind.config.js · postcss.config.js
+├── lancer.ps1                  # synchro locale + dev/build
+├── dist/index.html             # build autonome
+└── src/
+    ├── main.jsx                # point d'entrée (StoreProvider)
+    ├── App.jsx                 # layout, routage par hash, modales, contexte UI
+    ├── index.css
+    ├── store/store.jsx         # reducer, actions, persistance localStorage
+    ├── lib/
+    │   ├── seed.js             # données de démonstration
+    │   ├── calc.js             # progression, temps cumulés, santé, KPIs
+    │   ├── dates.js            # utilitaires de dates/durées (fr-FR)
+    │   ├── constants.js        # catégories, priorités, statuts, couleurs
+    │   ├── capacity.js         # temps disponible (activités obligatoires → créneaux libres)
+    │   ├── planner.js          # génération du plan court / moyen / long terme
+    │   ├── backup.js           # sauvegarde automatique dans un dossier synchronisé par Drive
+    │   ├── prayer.js           # horaires de prière calculés (méthode marocaine, 6 villes)
+    │   └── chartColors.js      # palette des graphiques (clair/sombre)
+    ├── components/
+    │   ├── ui.jsx              # Button, Badge, ProgressBar, Modal, Field…
+    │   ├── Sidebar.jsx         # navigation, liste des objectifs, thème
+    │   ├── GoalCard.jsx        # carte objectif (compte à rebours, étapes, temps)
+    │   ├── TaskRow.jsx         # ligne de tâche + actions (chrono, Pomodoro, planifier…)
+    │   ├── TimerWidget.jsx     # chronomètre flottant / mode Focus Pomodoro
+    │   ├── GoalFormModal.jsx   # création/édition + découpage initial en étapes
+    │   ├── MilestoneFormModal.jsx
+    │   ├── TaskFormModal.jsx
+    │   ├── ScheduleModal.jsx   # planification rapide (date + créneau)
+    │   ├── TimeEntryModal.jsx  # saisie manuelle + historique du temps
+    │   ├── CommitmentFormModal.jsx # activité obligatoire
+    │   └── SettingsModal.jsx
+    └── views/
+        ├── Dashboard.jsx       # KPIs, cartes, agenda du jour, graphiques
+        ├── GoalsView.jsx       # liste filtrable/triable
+        ├── GoalDetail.jsx      # stepper, étapes glisser-déposer, tâches
+        ├── Planner.jsx         # vues Jour/Semaine + « À programmer »
+        ├── Capacity.jsx        # activités obligatoires, semaine type, capacité
+        └── LongPlan.jsx        # plan proposé (faisabilité, 3 horizons, application)
+```
+
+## Schéma de données
+
+Modèle normalisé (tableaux plats reliés par identifiants) ; tous les agrégats sont **calculés** (`lib/calc.js`), jamais stockés.
+
+```
+Goal 1 ──< Milestone 1 ──< Task 1 ──< TimeEntry
+  └──────────────────────────< Task (sans étape)
+```
+
+**Goal (objectif)**
+| Champ | Type | Description |
+|---|---|---|
+| id, title, description | string | |
+| category | `work` \| `personal` \| `finance` \| `health` \| `learning` | |
+| priority | `low` \| `medium` \| `high` \| `critical` | |
+| startDate, deadline | `YYYY-MM-DD` | début et échéance cible |
+| estimateMode | `auto` \| `manual` | auto = somme des durées estimées des tâches |
+| manualEstimateMinutes | number | utilisé si `manual` |
+| autoValidate | boolean | valide une étape quand toutes ses tâches sont terminées |
+
+**Milestone (étape / jalon)** : `id`, `goalId`, `title`, `description`, `order` (séquence), `targetDate`, `status` (`todo` \| `in_progress` \| `done`).
+
+**Task (tâche programmée)**
+| Champ | Type | Description |
+|---|---|---|
+| id, goalId | string | |
+| milestoneId | string \| null | `null` = rattachée directement à l'objectif |
+| title, notes | string | |
+| date | `YYYY-MM-DD` \| null | `null` = « à programmer » |
+| startTime | `HH:MM` \| null | créneau = startTime → startTime + estimatedMinutes |
+| estimatedMinutes | number | durée estimée |
+| status | `planned` \| `in_progress` \| `done` \| `postponed` | |
+| recurrence | `none` \| `daily` \| `weekly` | l'occurrence suivante est créée à la fin de la tâche |
+
+**Commitment (activité obligatoire)** : `id`, `title`, `type` (`sleep` \| `work` \| `commute` \| `meals` \| `family` \| `routine` \| `other`), `days` (0 = lundi … 6 = dimanche), `start`, `end` (`HH:MM` ; si fin ≤ début, l'activité se termine le lendemain).
+
+**settings** : durées Pomodoro + `dayStart`/`dayEnd` (plage où placer des sessions), `allocationPct` (part du temps libre consacrée aux objectifs), `minSlot` (créneau minimal), `sessionMax` (durée max d'une session élémentaire).
+
+**TimeEntry** : `id`, `taskId`, `date`, `minutes`, `source` (`manual` \| `stopwatch` \| `pomodoro`), `note`. La **durée réelle** d'une tâche = somme de ses entrées ; elle remonte automatiquement à l'étape puis à l'objectif.
+
+**activeTimer** (un seul à la fois, survit au rechargement) : `taskId`, `mode` (`stopwatch` \| `pomodoro`), `runningSince`, `elapsedBefore`, `phase` (`focus` \| `break`), `cycles`, durées.
+
+## Règles de calcul
+
+- **Progression d'une étape** : 100 % si validée, sinon tâches terminées / tâches.
+- **Progression d'un objectif** : moyenne des progressions de ses étapes (à défaut, ratio de tâches).
+- **Validation automatique** : toutes les tâches terminées → `done` ; une tâche rouverte ou ajoutée → `in_progress`. Validation/réouverture manuelle possible.
+- **Santé** : *Atteint* (100 %), *En retard* (échéance dépassée), *À risque* (progression < attendu − 15 pts, ou < 75 % à moins de 7 jours, ou temps passé > 120 % de l'estimé avant 90 %), sinon *Dans les temps*. L'« attendu » est la part du délai écoulée.
+- **Pomodoro** : 25 min de focus (enregistrées automatiquement) / 5 min de pause, pause longue de 15 min tous les 4 cycles. Arrêter pendant un focus enregistre le temps écoulé (≥ 30 s).
+- **Temps disponible** : 168 h − activités obligatoires (union des plages, chevauchements comptés une fois) = temps libre ; libre *exploitable* = créneaux ≥ `minSlot` dans la plage `dayStart`–`dayEnd` ; *pour les objectifs* = exploitable × `allocationPct`.
+- **Prières** (`lib/prayer.js`) : calcul astronomique local, Fajr 19°, Isha 17°, Asr standard, Dhuhr +5 min, Maghrib +2 min ; heure légale du Maroc = GMT depuis le 20/09/2026. Chaque prière bloque `settings.prayers.duration` minutes, recalculées pour chaque jour du plan (`settings.prayers` : `enabled`, `city`, `duration`).
+- **Sauvegarde** (`lib/backup.js`, `components/BackupBanner.jsx`) : à l'ouverture puis toutes les 30 min, si la dernière sauvegarde date de plus de `settings.backup.intervalDays` jours, l'état est écrit dans `jalons-sauvegarde-AAAA-MM-JJ.json` du dossier choisi (API File System Access, Chrome/Edge ; handle conservé dans IndexedDB). Seules les `keep` plus récentes sont gardées. Dossier conseillé : `G:\Mon Drive\app1\sauvegardes`, synchronisé par Google Drive pour ordinateur. Autres navigateurs : rappel avec téléchargement.
+- **Plan** (`lib/planner.js`) : file de travail par objectif (étapes dans l'ordre ; tâches non terminées sans date ou en retard ; une étape sans tâche génère « Décomposer l'étape… »). Chaque objectif suit une courbe par paliers : le travail des étapes 1 à N doit être fini à la date cible de l'étape N, puis tout le travail à l'échéance, chaque délai étant réduit de la marge de sécurité ; une étape ne peut être due après la suivante. Le tableau de faisabilité signale les étapes qui dépasseraient leur date cible ; chaque jour, le budget (créneaux libres × part allouée, moins les tâches déjà programmées) sert d'abord l'objectif le plus en retard sur son rythme, pondéré par la priorité. Les tâches sont découpées en sessions de `sessionMax` au plus, numérotées (1/n). Horizons : court ≤ 4 semaines, moyen ≤ 3 mois, long au-delà. « Appliquer » programme les sessions (annulable tant qu'on reste sur l'écran).
+- **Reporter** : décale la tâche au jour suivant et la marque *Reportée* (repasse *Planifiée* une fois replanifiée).

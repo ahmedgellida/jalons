@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { useStore } from '../store/store';
+import { RECURRENCE, TASK_STATUS } from '../lib/constants';
+import { slotLabel } from '../lib/dates';
+import { Button, DurationInput, Field, Modal, inputCls } from './ui';
+
+export default function TaskFormModal({ task, defaults = {}, onClose }) {
+  const { state, idx, actions } = useStore();
+  const editing = Boolean(task);
+  const [form, setForm] = useState(
+    task || {
+      title: '', notes: '', goalId: defaults.goalId || state.goals[0]?.id || '', milestoneId: defaults.milestoneId || null,
+      date: defaults.date || null, startTime: defaults.startTime || null, estimatedMinutes: 60, status: 'planned', recurrence: 'none',
+    }
+  );
+  const [error, setError] = useState('');
+  const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
+  const milestones = idx.milestonesByGoal[form.goalId] || [];
+
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.title.trim()) return setError('Le titre est obligatoire.');
+    if (!form.goalId) return setError('Créez d’abord un objectif pour y rattacher la tâche.');
+    if (form.recurrence !== 'none' && !form.date) return setError('Une tâche récurrente doit avoir une date de départ.');
+    const data = {
+      title: form.title.trim(), notes: form.notes, goalId: form.goalId, milestoneId: form.milestoneId || null,
+      date: form.date || null, startTime: form.date && form.startTime ? form.startTime : null,
+      estimatedMinutes: Number(form.estimatedMinutes) || 0, recurrence: form.recurrence,
+    };
+    if (editing) {
+      actions.updateTask(task.id, data);
+      if (form.status !== task.status) actions.setTaskStatus(task.id, form.status);
+    } else {
+      const id = actions.addTask({ ...data, status: form.status === 'done' ? 'planned' : form.status });
+      if (form.status === 'done') actions.setTaskStatus(id, 'done');
+    }
+    onClose();
+  };
+
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={editing ? 'Modifier la tâche' : 'Nouvelle tâche'}
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" type="submit" form="task-form">
+            {editing ? 'Enregistrer' : 'Ajouter la tâche'}
+          </Button>
+        </>
+      }
+    >
+      <form id="task-form" onSubmit={submit} className="space-y-4">
+        <Field label="Titre">
+          <input autoFocus className={inputCls} value={form.title} onChange={set('title')} placeholder="Ex. : Lire le chapitre 4" />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Objectif">
+            <select
+              className={inputCls}
+              value={form.goalId}
+              onChange={(e) => setForm((f) => ({ ...f, goalId: e.target.value, milestoneId: null }))}
+            >
+              {state.goals.map((g) => (
+                <option key={g.id} value={g.id}>{g.title}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Étape">
+            <select className={inputCls} value={form.milestoneId || ''} onChange={(e) => set('milestoneId')(e.target.value || null)}>
+              <option value="">— Directement sur l'objectif —</option>
+              {milestones.map((m, i) => (
+                <option key={m.id} value={m.id}>{i + 1}. {m.title}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Date planifiée" hint="Laisser vide pour « à programmer »">
+            <input type="date" className={inputCls} value={form.date || ''} onChange={(e) => set('date')(e.target.value || null)} />
+          </Field>
+          <Field label="Heure de début" hint={form.startTime ? `Créneau : ${slotLabel(form.startTime, form.estimatedMinutes)}` : undefined}>
+            <input
+              type="time"
+              className={inputCls}
+              disabled={!form.date}
+              value={form.startTime || ''}
+              onChange={(e) => set('startTime')(e.target.value || null)}
+            />
+          </Field>
+          <Field label="Durée estimée">
+            <DurationInput value={form.estimatedMinutes} onChange={set('estimatedMinutes')} />
+          </Field>
+          <Field label="Statut">
+            <select className={inputCls} value={form.status} onChange={set('status')}>
+              {Object.entries(TASK_STATUS).map(([k, v]) => (
+                <option key={k} value={k}>{v.label}</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Récurrence" hint={form.recurrence !== 'none' ? 'La prochaine occurrence est créée quand la tâche est terminée.' : undefined}>
+            <select className={inputCls} value={form.recurrence} onChange={set('recurrence')}>
+              {Object.entries(RECURRENCE).map(([k, v]) => (
+                <option key={k} value={k}>{v.label}</option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <Field label="Notes">
+          <textarea rows={2} className={inputCls} value={form.notes} onChange={set('notes')} />
+        </Field>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+      </form>
+    </Modal>
+  );
+}

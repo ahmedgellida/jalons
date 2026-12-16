@@ -1,0 +1,104 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Menu, Target } from 'lucide-react';
+import { UIContext, useStore } from './store/store';
+import Sidebar from './components/Sidebar';
+import TimerWidget from './components/TimerWidget';
+import BackupBanner from './components/BackupBanner';
+import GoalFormModal from './components/GoalFormModal';
+import MilestoneFormModal from './components/MilestoneFormModal';
+import TaskFormModal from './components/TaskFormModal';
+import ScheduleModal from './components/ScheduleModal';
+import TimeEntryModal from './components/TimeEntryModal';
+import SettingsModal from './components/SettingsModal';
+import CommitmentFormModal from './components/CommitmentFormModal';
+import Dashboard from './views/Dashboard';
+import GoalsView from './views/GoalsView';
+import GoalDetail from './views/GoalDetail';
+import Planner from './views/Planner';
+import Capacity from './views/Capacity';
+import LongPlan from './views/LongPlan';
+
+const MODALS = {
+  goal: GoalFormModal,
+  milestone: MilestoneFormModal,
+  task: TaskFormModal,
+  schedule: ScheduleModal,
+  time: TimeEntryModal,
+  settings: SettingsModal,
+  commitment: CommitmentFormModal,
+};
+
+// Navigation par hash : #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan
+const parseHash = () => {
+  const [, view = 'dashboard', goalId = null] = window.location.hash.split('/');
+  return { view: ['dashboard', 'goals', 'goal', 'planner', 'capacity', 'plan'].includes(view) ? view : 'dashboard', goalId };
+};
+
+export default function App() {
+  const { idx } = useStore();
+  const [route, setRoute] = useState(parseHash);
+  const [modal, setModal] = useState(null);
+  const [navOpen, setNavOpen] = useState(false);
+
+  useEffect(() => {
+    const onHash = () => setRoute(parseHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const navigate = useCallback((view, goalId = null) => {
+    window.location.hash = goalId ? `/${view}/${goalId}` : `/${view}`;
+    window.scrollTo({ top: 0 });
+  }, []);
+  const openModal = useCallback((type, props = {}) => setModal({ type, props }), []);
+  const closeModal = useCallback(() => setModal(null), []);
+  const ui = useMemo(() => ({ route, navigate, openModal, closeModal }), [route, navigate, openModal, closeModal]);
+
+  const goalMissing = route.view === 'goal' && !idx.goalById[route.goalId];
+  const ModalComponent = modal ? MODALS[modal.type] : null;
+
+  return (
+    <UIContext.Provider value={ui}>
+      <div className="flex h-full">
+        <div className="hidden lg:block">
+          <div className="sticky top-0 h-screen">
+            <Sidebar />
+          </div>
+        </div>
+
+        {navOpen && (
+          <div className="fixed inset-0 z-40 lg:hidden">
+            <div className="absolute inset-0 bg-zinc-950/40" onClick={() => setNavOpen(false)} />
+            <div className="relative h-full w-64 shadow-xl">
+              <Sidebar onNavigate={() => setNavOpen(false)} />
+            </div>
+          </div>
+        )}
+
+        <main className="min-w-0 flex-1">
+          <header className="safe-top sticky top-0 z-30 flex items-center gap-3 border-b border-zinc-200 bg-white/80 px-4 py-3 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/80">
+            <button type="button" onClick={() => setNavOpen(true)} className="rounded-md p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Menu">
+              <Menu className="h-5 w-5" />
+            </button>
+            <Target className="h-4 w-4 text-indigo-500" />
+            <span className="text-sm font-bold">Jalons</span>
+          </header>
+
+          <div className="mx-auto max-w-7xl px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pt-8">
+            <BackupBanner />
+            {route.view === 'dashboard' && <Dashboard />}
+            {route.view === 'goals' && <GoalsView />}
+            {route.view === 'goal' && !goalMissing && <GoalDetail key={route.goalId} goalId={route.goalId} />}
+            {route.view === 'goal' && goalMissing && <GoalsView />}
+            {route.view === 'planner' && <Planner />}
+            {route.view === 'capacity' && <Capacity />}
+            {route.view === 'plan' && <LongPlan />}
+          </div>
+        </main>
+      </div>
+
+      <TimerWidget />
+      {ModalComponent && <ModalComponent {...modal.props} onClose={closeModal} />}
+    </UIContext.Provider>
+  );
+}
