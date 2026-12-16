@@ -30,7 +30,20 @@ export function defaultCommitments() {
 let counter = 0;
 const id = (p) => `${p}_${Date.now().toString(36)}_${(counter++).toString(36)}`;
 
-export function createSeed(theme) {
+/** Les éléments d'exemple ont des identifiants « g_… », « m_… », « t_… », « e_… » (ceux créés par l'utilisateur sont des UUID). */
+export const isDemoId = (x) => /^[gmte]_/.test(String(x));
+
+/** Objectifs d'exemple (portfolio, semi-marathon, certification) avec étapes, tâches et temps. */
+export function createDemoData() {
+  const s = createSeed(undefined, { demo: true });
+  return { goals: s.goals, milestones: s.milestones, tasks: s.tasks, timeEntries: s.timeEntries };
+}
+
+/**
+ * État initial. Par défaut, aucun objectif : l'utilisateur crée les siens.
+ * { demo: true } ajoute les objectifs d'exemple.
+ */
+export function createSeed(theme, { demo = false } = {}) {
   const T = todayISO();
   const d = (n) => addDays(T, n);
 
@@ -147,10 +160,10 @@ export function createSeed(theme) {
     version: SCHEMA_VERSION,
     theme: theme || (prefersDark ? 'dark' : 'light'),
     settings: { ...DEFAULT_SETTINGS },
-    goals,
-    milestones,
-    tasks,
-    timeEntries,
+    goals: demo ? goals : [],
+    milestones: demo ? milestones : [],
+    tasks: demo ? tasks : [],
+    timeEntries: demo ? timeEntries : [],
     commitments: defaultCommitments(),
     reviews: [],
     commitmentsVersion: COMMITMENTS_VERSION,

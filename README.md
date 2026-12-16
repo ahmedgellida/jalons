@@ -22,7 +22,7 @@ Application web (React + Tailwind) pour gérer des **objectifs personnels et pro
 
 > **Pourquoi un script ?** `npm install` échoue sur Google Drive (`EBADF`) et Windows (Smart App Control) bloque les binaires natifs de Rollup/esbuild/Lightning CSS. Le script synchronise les sources vers `%LOCALAPPDATA%\jalons`, et le projet utilise des équivalents purs JS/WASM (`@rollup/wasm-node`, `esbuild-wasm`, Tailwind v3) via `overrides` dans `package.json`.
 
-Les données sont enregistrées dans le `localStorage` du navigateur (clé `jalons-app-state`). Au premier lancement, trois objectifs de démonstration (dont un à 6 mois) et une semaine type d'activités obligatoires sont créés (dates relatives au jour courant). **Paramètres** (barre latérale) : export/import JSON, réinitialisation de la démo, durées Pomodoro.
+Les données sont enregistrées dans le `localStorage` du navigateur (clé `jalons-app-state`). Au premier lancement, **aucun objectif** n'est créé : le tableau de bord affiche un guide en 3 étapes (activités obligatoires → premier objectif → plan). Seule une semaine type d'activités obligatoires neutres est proposée, à adapter. Un **exemple** de 3 objectifs (identifiants `g_`, `m_`, `t_`, `e_`) peut être chargé puis retiré (Paramètres ou bandeau du tableau de bord) sans toucher aux objectifs de l'utilisateur ; le retrait se synchronise. **Paramètres** (barre latérale) : export/import JSON, charger/retirer l'exemple, tout effacer, durées Pomodoro.
 
 ## Structure du projet
 
@@ -40,7 +40,7 @@ app1/
     ├── index.css
     ├── store/store.jsx         # reducer, actions, persistance localStorage
     ├── lib/
-    │   ├── seed.js             # données de démonstration
+    │   ├── seed.js             # état initial vide + exemple optionnel
     │   ├── calc.js             # progression, temps cumulés, santé, KPIs
     │   ├── dates.js            # utilitaires de dates/durées (fr-FR)
     │   ├── constants.js        # catégories, priorités, statuts, couleurs

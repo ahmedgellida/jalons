@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CalendarCheck, ClipboardCheck, Clock, Plus, Target, TrendingDown, TrendingUp, Table2, BarChart3 } from 'lucide-react';
+import { AlertTriangle, CalendarCheck, ClipboardCheck, FlaskConical, Hourglass, Route, Sparkles, Clock, Plus, Target, TrendingDown, TrendingUp, Table2, BarChart3 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore, useUI } from '../store/store';
 import { byTime, minutesBetween, previousWeekRange, weekRange, weeklyBreakdown } from '../lib/calc';
 import { addDays, fmtDate, fmtHours, fmtMinutes, startOfWeek, todayISO } from '../lib/dates';
 import { weekdayOf } from '../lib/capacity';
+import { isDemoId } from '../lib/seed';
 import { chartTheme, goalColor } from '../lib/chartColors';
 import { Button, Card, EmptyState, IconButton, ProgressBar, SectionTitle, cx } from '../components/ui';
 import GoalCard from '../components/GoalCard';
@@ -48,7 +49,7 @@ function ChartTooltip({ active, payload, label, ct, formatLabel }) {
 }
 
 export default function Dashboard() {
-  const { state, idx } = useStore();
+  const { state, idx, actions } = useStore();
   const { openModal, navigate } = useUI();
   const [showTable, setShowTable] = useState(false);
   const T = todayISO();
@@ -121,6 +122,61 @@ export default function Dashboard() {
           </div>
         );
       })()}
+
+      {/* Premier lancement : guide de démarrage */}
+      {state.goals.length === 0 && (
+        <Card className="overflow-hidden">
+          <div className="bg-gradient-to-br from-indigo-500 to-violet-600 px-5 py-4 text-white">
+            <div className="flex items-center gap-2 text-sm font-semibold">
+              <Sparkles className="h-4 w-4" /> Bienvenue dans Jalons
+            </div>
+            <p className="mt-1 text-sm text-indigo-100">Trois étapes pour transformer vos grands objectifs en un planning réaliste.</p>
+          </div>
+          <ol className="grid gap-px bg-zinc-100 md:grid-cols-3 dark:bg-zinc-800">
+            {[
+              { n: 1, icon: Hourglass, title: 'Vos activités obligatoires', text: 'Sommeil, travail, trajets, famille… pour connaître votre temps réellement disponible.', label: 'Temps disponible', go: () => navigate('capacity') },
+              { n: 2, icon: Target, title: 'Votre premier objectif', text: 'Une échéance, des étapes avec leurs dates cibles et des tâches avec une durée estimée.', label: 'Créer un objectif', go: () => openModal('goal'), primary: true },
+              { n: 3, icon: Route, title: 'Le plan', text: 'Les tâches sont découpées en sessions et réparties dans vos créneaux libres.', label: 'Plan long terme', go: () => navigate('plan') },
+            ].map((s) => (
+              <li key={s.n} className="flex flex-col gap-2 bg-white p-4 dark:bg-zinc-900">
+                <div className="flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-100 text-xs font-bold text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300">{s.n}</span>
+                  <s.icon className="h-4 w-4 text-zinc-400" />
+                  <span className="text-sm font-semibold">{s.title}</span>
+                </div>
+                <p className="flex-1 text-xs text-zinc-500">{s.text}</p>
+                <Button size="sm" variant={s.primary ? 'primary' : 'secondary'} className="self-start" onClick={s.go}>
+                  {s.label}
+                </Button>
+              </li>
+            ))}
+          </ol>
+          <div className="flex flex-wrap items-center gap-2 border-t border-zinc-100 px-5 py-3 text-xs text-zinc-500 dark:border-zinc-800">
+            <FlaskConical className="h-3.5 w-3.5" />
+            Envie de voir l'application remplie avant de commencer ?
+            <Button size="sm" variant="ghost" onClick={actions.loadDemo}>Charger un exemple</Button>
+            <span>(à retirer ensuite dans les Paramètres)</span>
+          </div>
+        </Card>
+      )}
+
+      {/* Données d'exemple encore présentes */}
+      {state.goals.some((g) => isDemoId(g.id)) && state.goals.length > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+          <FlaskConical className="h-4 w-4 shrink-0 text-violet-500" />
+          <span className="flex-1">
+            {state.goals.filter((g) => isDemoId(g.id)).length} objectif(s) d'exemple sont affichés. Retirez-les pour ne garder que les vôtres.
+          </span>
+          <Button
+            size="sm"
+            onClick={() =>
+              window.confirm("Retirer les objectifs d'exemple (avec leurs étapes, tâches et temps) ? Vos propres objectifs sont conservés.") && actions.clearDemo()
+            }
+          >
+            Retirer l'exemple
+          </Button>
+        </div>
+      )}
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">

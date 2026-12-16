@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { CloudUpload, Download, FolderOpen, RotateCcw, Upload } from 'lucide-react';
+import { CloudUpload, Download, FlaskConical, FolderOpen, RotateCcw, Upload } from 'lucide-react';
+import { isDemoId } from '../lib/seed';
 import { useStore, migrate } from '../store/store';
 import { downloadBackup, folderPermission, forgetFolder, fsSupported, getFolder, pickFolder, writeBackup } from '../lib/backup';
 import { Button, Field, Modal, inputCls } from './ui';
@@ -193,17 +194,44 @@ export default function SettingsModal({ onClose }) {
               <Upload className="h-3.5 w-3.5" /> Importer / restaurer
             </Button>
             <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={importJson} />
+            {state.goals.some((g) => isDemoId(g.id)) ? (
+              <Button
+                size="sm"
+                onClick={() => {
+                  if (window.confirm("Retirer les objectifs d'exemple (avec leurs étapes, tâches et temps) ? Vos propres objectifs sont conservés.")) {
+                    actions.clearDemo();
+                    setMsg("Objectifs d'exemple retirés.");
+                  }
+                }}
+              >
+                <FlaskConical className="h-3.5 w-3.5" /> Retirer l'exemple
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => {
+                  actions.loadDemo();
+                  setMsg("3 objectifs d'exemple ajoutés : retirez-les ici quand vous voulez.");
+                }}
+              >
+                <FlaskConical className="h-3.5 w-3.5" /> Charger un exemple
+              </Button>
+            )}
             <Button
               size="sm"
               variant="danger"
               onClick={() => {
-                if (window.confirm('Remplacer toutes vos données par les données de démonstration ? Si la synchronisation est active, vos autres appareils seront aussi réinitialisés.')) {
+                if (
+                  window.confirm(
+                    'Tout effacer (objectifs, tâches, temps, revues, activités et réglages) ? Exportez une sauvegarde avant. Si la synchronisation est active, vos autres appareils seront aussi effacés.'
+                  )
+                ) {
                   actions.resetData();
-                  setMsg('Données de démonstration restaurées.');
+                  setMsg('Toutes les données ont été effacées.');
                 }
               }}
             >
-              <RotateCcw className="h-3.5 w-3.5" /> Réinitialiser la démo
+              <RotateCcw className="h-3.5 w-3.5" /> Tout effacer
             </Button>
           </div>
           {msg && <p className="mt-2 text-xs text-zinc-500">{msg}</p>}

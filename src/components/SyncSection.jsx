@@ -90,7 +90,7 @@ export default function SyncSection() {
           >
             Fusionner avec les données de cet appareil
           </Button>
-          <p className="text-zinc-500">Conseil : sur un nouveau téléphone, choisissez « Récupérer » pour ne pas mélanger les données de démonstration.</p>
+          <p className="text-zinc-500">Conseil : sur un nouveau téléphone, choisissez « Récupérer » pour reprendre exactement les données du PC.</p>
         </div>
       ) : sync?.gistId ? (
         <div className="space-y-2 rounded-lg bg-zinc-50 p-3 text-xs dark:bg-zinc-800/60">

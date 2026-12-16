@@ -1,6 +1,6 @@
 // Store global : useReducer + persistance localStorage.
 import { createContext, useContext, useEffect, useMemo, useReducer } from 'react';
-import { COMMITMENTS_VERSION, createSeed, defaultCommitments, SCHEMA_VERSION } from '../lib/seed';
+import { COMMITMENTS_VERSION, createDemoData, createSeed, defaultCommitments, isDemoId, SCHEMA_VERSION } from '../lib/seed';
 import { addDays, todayISO } from '../lib/dates';
 import { buildIndex, timerElapsed } from '../lib/calc';
 import { SYNCED_COLLECTIONS, applySnapshot, mergeSnapshots, snapshot } from '../lib/sync';
@@ -64,7 +64,7 @@ function loadState() {
       if (migrated) return migrated;
     }
   } catch {
-    // Données illisibles : on repart des données de démonstration.
+    // Données illisibles : on repart d'un état vide.
   }
   return createSeed();
 }
@@ -284,8 +284,36 @@ export function reducer(state, a) {
     case 'settings/update':
       return { ...state, settings: { ...state.settings, ...a.patch } };
     case 'data/reset':
-      // Les réglages de sauvegarde et l'historique sont conservés.
-      return { ...createSeed(state.theme), backupInfo: state.backupInfo, settings: { ...createSeed(state.theme).settings, backup: state.settings.backup } };
+      // Repart de zéro (sans objectif) ; les réglages de sauvegarde et l'historique sont conservés.
+      return {
+        ...createSeed(state.theme),
+        tombstones: state.tombstones,
+        backupInfo: state.backupInfo,
+        settings: { ...createSeed(state.theme).settings, backup: state.settings.backup },
+      };
+    case 'demo/load': {
+      const demo = createDemoData();
+      return {
+        ...state,
+        goals: [...state.goals, ...demo.goals],
+        milestones: [...state.milestones, ...demo.milestones],
+        tasks: [...state.tasks, ...demo.tasks],
+        timeEntries: [...state.timeEntries, ...demo.timeEntries],
+      };
+    }
+    case 'demo/clear': {
+      // Retire les objectifs d'exemple et tout ce qui en dépend ; les données de l'utilisateur restent.
+      const goalIds = new Set(state.goals.filter((g) => isDemoId(g.id)).map((g) => g.id));
+      const taskIds = new Set(state.tasks.filter((t) => goalIds.has(t.goalId)).map((t) => t.id));
+      return {
+        ...state,
+        goals: state.goals.filter((g) => !goalIds.has(g.id)),
+        milestones: state.milestones.filter((m) => !goalIds.has(m.goalId)),
+        tasks: state.tasks.filter((t) => !taskIds.has(t.id)),
+        timeEntries: state.timeEntries.filter((e) => !taskIds.has(e.taskId)),
+        activeTimer: state.activeTimer && taskIds.has(state.activeTimer.taskId) ? null : state.activeTimer,
+      };
+    }
     case 'backup/record':
       return { ...state, backupInfo: a.info };
     // ── Revue hebdomadaire ──
@@ -443,6 +471,8 @@ export function StoreProvider({ children }) {
       toggleTheme: () => dispatch({ type: 'theme/toggle' }),
       updateSettings: (patch) => dispatch({ type: 'settings/update', patch }),
       resetData: () => dispatch({ type: 'data/reset' }),
+      loadDemo: () => dispatch({ type: 'demo/load' }),
+      clearDemo: () => dispatch({ type: 'demo/clear' }),
       importData: (data) => dispatch({ type: 'data/import', data }),
       saveReview: (review) => dispatch({ type: 'review/save', review }),
       bulkUpdateTasks: (patches) => dispatch({ type: 'task/bulk', patches }),
