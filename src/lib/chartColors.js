@@ -3,6 +3,9 @@
 const LIGHT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
 const DARK = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
 
+/** Couleurs de séries dans l'ordre fixe de la palette (pour des séries qui ne sont pas des objectifs). */
+export const seriesColor = (i, theme) => (theme === 'dark' ? DARK : LIGHT)[i];
+
 export const OTHER_COLOR = { light: '#a1a1aa', dark: '#71717a' };
 
 export function goalColor(goals, goalId, theme) {

@@ -200,7 +200,8 @@ export function reducer(state, a) {
       if (!task) return state;
       let s = state;
       if (a.status === 'done' && s.activeTimer?.taskId === a.id) s = stopTimer(s, a.now, true);
-      s = updTask(s, a.id, { status: a.status });
+      // Date de fin (statistiques mensuelles) : posée à la complétion, retirée si la tâche est rouverte.
+      s = updTask(s, a.id, { status: a.status, doneAt: a.status === 'done' ? task.doneAt && task.status === 'done' ? task.doneAt : todayISO() : null });
       if (a.status === 'done' && task.recurrence !== 'none' && !task.spawnedNext) {
         s = updTask(s, a.id, { spawnedNext: true });
         s = { ...s, tasks: [...s.tasks, spawnNextOccurrence(task)] };

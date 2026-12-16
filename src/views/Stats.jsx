@@ -1,0 +1,352 @@
+import { useMemo, useState } from 'react';
+import {
+  BarChart3, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flame, Gauge, Info, Lightbulb, Repeat, Table2, Target, TrendingDown, TrendingUp,
+} from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { useStore } from '../store/store';
+import { WEEKDAYS } from '../lib/constants';
+import { addDays, fmtDate, fmtMinutes, parseISO, todayISO } from '../lib/dates';
+import { OTHER_COLOR, chartTheme, goalColor, seriesColor } from '../lib/chartColors';
+import { addMonths, monthInsights, monthLabel, monthOf, monthStats, monthTrend } from '../lib/stats';
+import { Card, IconButton, ProgressBar, SectionTitle, cx } from '../components/ui';
+
+function Kpi({ icon: Icon, label, value, sub, trend }) {
+  return (
+    <Card className="p-4">
+      <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
+        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        {label}
+      </div>
+      <div className="mt-3 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      {sub && (
+        <div className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
+          {trend === 'up' && <TrendingUp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />}
+          {trend === 'down' && <TrendingDown className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />}
+          {sub}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function TipIcon({ tone }) {
+  if (tone === 'good') return <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />;
+  if (tone === 'warning') return <Lightbulb className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />;
+  return <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-500" />;
+}
+
+function ChartTooltip({ active, payload, label, ct, format }) {
+  if (!active || !payload?.length) return null;
+  return (
+    <div className="rounded-lg border px-3 py-2 text-xs shadow-lg" style={{ background: ct.tooltipBg, borderColor: ct.tooltipBorder, color: ct.text }}>
+      <div className="mb-1 font-semibold">{label}</div>
+      {payload
+        .filter((p) => p.value != null)
+        .map((p) => (
+          <div key={p.dataKey} className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-sm" style={{ background: p.color }} />
+            <span className="flex-1">{p.name}</span>
+            <span className="font-medium tabular-nums">{format(p.value)}</span>
+          </div>
+        ))}
+    </div>
+  );
+}
+
+const pctAccuracy = (a) => (a == null ? '—' : `${a >= 1 ? '+' : '−'}${Math.round(Math.abs(a - 1) * 100)} %`);
+
+/** Calendrier du mois : intensité du temps investi par jour (une seule teinte, clair → foncé). */
+function MonthHeatmap({ m }) {
+  const T = todayISO();
+  const offset = (parseISO(m.first).getDay() + 6) % 7;
+  const max = Math.max(0, ...Object.values(m.byDay));
+  const level = (min) => (!min ? 0 : min >= max * 0.75 ? 4 : min >= max * 0.5 ? 3 : min >= max * 0.25 ? 2 : 1);
+  const cls = ['bg-zinc-100 dark:bg-zinc-800', 'bg-indigo-100 dark:bg-indigo-950', 'bg-indigo-300 dark:bg-indigo-800', 'bg-indigo-500 dark:bg-indigo-600', 'bg-indigo-700 dark:bg-indigo-400'];
+  const cells = [...Array(offset).fill(null), ...Array.from({ length: m.days }, (_, i) => addDays(m.first, i))];
+  return (
+    <div>
+      <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-zinc-400">
+        {WEEKDAYS.map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+      </div>
+      <div className="mt-1 grid grid-cols-7 gap-1">
+        {cells.map((d, i) =>
+          d ? (
+            <div
+              key={d}
+              title={`${fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' })} : ${m.byDay[d] ? fmtMinutes(m.byDay[d]) : d > T ? 'à venir' : 'aucun temps'}`}
+              className={cx(
+                'flex aspect-square items-center justify-center rounded-md text-[10px] tabular-nums',
+                d > T ? 'bg-transparent text-zinc-300 ring-1 ring-inset ring-zinc-100 dark:text-zinc-700 dark:ring-zinc-800' : cls[level(m.byDay[d])],
+                level(m.byDay[d]) >= 3 ? 'text-white dark:text-zinc-950' : 'text-zinc-500',
+                d === T && 'ring-2 ring-indigo-400'
+              )}
+            >
+              {Number(d.slice(8))}
+            </div>
+          ) : (
+            <span key={`e${i}`} />
+          )
+        )}
+      </div>
+      <div className="mt-2 flex items-center justify-end gap-1 text-[10px] text-zinc-400">
+        Moins
+        {cls.map((c) => (
+          <span key={c} className={cx('h-2.5 w-2.5 rounded-sm', c)} />
+        ))}
+        Plus
+      </div>
+    </div>
+  );
+}
+
+export default function Stats() {
+  const { state, idx } = useStore();
+  const T = todayISO();
+  const current = monthOf(T);
+  const [ym, setYm] = useState(current);
+  const [tableA, setTableA] = useState(false);
+  const [tableB, setTableB] = useState(false);
+  const ct = chartTheme(state.theme);
+
+  const m = useMemo(() => monthStats(state, idx, ym, T), [state, idx, ym, T]);
+  const prev = useMemo(() => monthStats(state, idx, addMonths(ym, -1), T), [state, idx, ym, T]);
+  const trend = useMemo(() => monthTrend(state, idx, ym, 6, T), [state, idx, ym, T]);
+  const tips = monthInsights(m, prev, state, idx);
+
+  // Séries du graphique : objectifs ayant du temps sur la période, dans l'ordre des objectifs (couleur stable).
+  const trendGoals = state.goals.filter((g) => trend.some((r) => r[g.id]));
+  const hasOther = trend.some((r) => r._other);
+  const delta = prev.total ? Math.round(((m.total - prev.total) / prev.total) * 100) : null;
+  const goalRows = [
+    ...state.goals.filter((g) => m.byGoal[g.id] || m.doneByGoal[g.id]).map((g) => ({ id: g.id, title: g.title, color: goalColor(state.goals, g.id, state.theme), min: m.byGoal[g.id] || 0, done: m.doneByGoal[g.id] || 0 })),
+    ...(m.byGoal._other ? [{ id: '_other', title: 'Sans objectif', color: OTHER_COLOR[state.theme === 'dark' ? 'dark' : 'light'], min: m.byGoal._other, done: 0 }] : []),
+  ].sort((a, b) => b.min - a.min);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Statistiques</h1>
+          <p className="mt-1 text-sm text-zinc-500">Bilan du mois et tendance sur 6 mois.</p>
+        </div>
+        <div className="flex items-center gap-1">
+          <IconButton title="Mois précédent" onClick={() => setYm((x) => addMonths(x, -1))}>
+            <ChevronLeft />
+          </IconButton>
+          <span className="w-36 text-center text-sm font-semibold capitalize">{monthLabel(ym)}</span>
+          <IconButton title="Mois suivant" disabled={ym >= current} onClick={() => setYm((x) => addMonths(x, 1))}>
+            <ChevronRight />
+          </IconButton>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+        <Kpi
+          icon={Clock}
+          label="Temps investi"
+          value={fmtMinutes(m.total) || '0 min'}
+          sub={delta == null ? 'pas de mois précédent' : `${delta > 0 ? '+' : ''}${delta} % vs ${monthLabel(addMonths(ym, -1), true)}`}
+          trend={delta == null || delta === 0 ? null : delta > 0 ? 'up' : 'down'}
+        />
+        <Kpi icon={CheckCircle2} label="Tâches terminées" value={m.tasksDone} sub={m.completion == null ? 'aucune tâche prévue' : `${m.completion} % des tâches prévues`} />
+        <Kpi icon={Gauge} label="Écart aux estimations" value={pctAccuracy(m.accuracy)} sub={m.accuracy == null ? 'pas encore de données' : m.accuracy >= 1 ? 'plus long que prévu' : 'plus court que prévu'} />
+        <Kpi icon={CalendarDays} label="Jours actifs" value={`${m.activeDays} / ${m.elapsedDays}`} sub={m.elapsedDays ? `${Math.round((m.activeDays / m.elapsedDays) * 100)} % des jours` : null} />
+        <Kpi icon={Repeat} label="Habitudes" value={m.habitRate == null ? '—' : `${m.habitRate} %`} sub={m.habits.length ? `${m.habits.length} habitude${m.habits.length > 1 ? 's' : ''} suivie${m.habits.length > 1 ? 's' : ''}` : 'aucune habitude'} />
+      </div>
+
+      {tips.length > 0 && (
+        <Card className="p-4">
+          <SectionTitle icon={Lightbulb}>Constats du mois</SectionTitle>
+          <ul className="space-y-2 text-sm">
+            {tips.map((t, i) => (
+              <li key={i} className="flex gap-2">
+                <TipIcon tone={t.tone} />
+                <span>{t.text}</span>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Card className="p-4 xl:col-span-2">
+          <SectionTitle
+            icon={BarChart3}
+            action={
+              <IconButton title={tableA ? 'Afficher le graphique' : 'Afficher le tableau'} onClick={() => setTableA((v) => !v)}>
+                {tableA ? <BarChart3 /> : <Table2 />}
+              </IconButton>
+            }
+          >
+            Temps investi par objectif · 6 mois
+          </SectionTitle>
+          {tableA ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="text-left text-zinc-500">
+                    <th className="py-1 pr-2 font-medium">Objectif</th>
+                    {trend.map((r) => (
+                      <th key={r.ym} className="px-1 py-1 text-right font-medium">
+                        {r.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="tabular-nums">
+                  {[...trendGoals.map((g) => [g.id, g.title]), ...(hasOther ? [['_other', 'Sans objectif']] : [])].map(([id, title]) => (
+                    <tr key={id} className="border-t border-zinc-100 dark:border-zinc-800">
+                      <td className="max-w-40 truncate py-1 pr-2">{title}</td>
+                      {trend.map((r) => (
+                        <td key={r.ym} className="px-1 py-1 text-right">
+                          {r[id] ? `${r[id].toLocaleString('fr-FR')} h` : '—'}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                  <tr className="border-t border-zinc-200 font-semibold dark:border-zinc-700">
+                    <td className="py-1 pr-2">Total</td>
+                    {trend.map((r) => (
+                      <td key={r.ym} className="px-1 py-1 text-right">
+                        {fmtMinutes(r.total) || '—'}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          ) : trend.some((r) => r.total) ? (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={trend} margin={{ left: -18, right: 4, top: 4, bottom: 0 }} barCategoryGap="30%">
+                  <CartesianGrid vertical={false} stroke={ct.grid} />
+                  <XAxis dataKey="label" tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} unit="h" allowDecimals={false} />
+                  <Tooltip cursor={{ fill: ct.cursor }} content={<ChartTooltip ct={ct} format={(v) => fmtMinutes(Math.round(v * 60))} />} />
+                  <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
+                  {[...trendGoals.map((g) => ({ id: g.id, name: g.title, fill: goalColor(state.goals, g.id, state.theme) })), ...(hasOther ? [{ id: '_other', name: 'Sans objectif', fill: OTHER_COLOR[state.theme === 'dark' ? 'dark' : 'light'] }] : [])].map((sr, i, arr) => (
+                    <Bar key={sr.id} dataKey={sr.id} name={sr.name} stackId="m" fill={sr.fill} stroke={ct.tooltipBg} strokeWidth={2} radius={i === arr.length - 1 ? [4, 4, 0, 0] : 0} maxBarSize={36} isAnimationActive={false} />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ) : (
+            <p className="py-12 text-center text-sm text-zinc-400">Aucun temps enregistré sur ces 6 mois : lancez le chronomètre ou saisissez du temps sur vos tâches.</p>
+          )}
+        </Card>
+
+        <Card className="p-4">
+          <SectionTitle icon={CalendarDays}>Calendrier du mois</SectionTitle>
+          <MonthHeatmap m={m} />
+        </Card>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Card className="p-4 xl:col-span-2">
+          <SectionTitle
+            icon={TrendingUp}
+            action={
+              <IconButton title={tableB ? 'Afficher le graphique' : 'Afficher le tableau'} onClick={() => setTableB((v) => !v)}>
+                {tableB ? <BarChart3 /> : <Table2 />}
+              </IconButton>
+            }
+          >
+            Réalisation et habitudes · 6 mois
+          </SectionTitle>
+          {tableB ? (
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-left text-zinc-500">
+                  <th className="py-1 font-medium">Mois</th>
+                  <th className="py-1 text-right font-medium">Tâches prévues terminées</th>
+                  <th className="py-1 text-right font-medium">Réussite des habitudes</th>
+                  <th className="py-1 text-right font-medium">Écart aux estimations</th>
+                </tr>
+              </thead>
+              <tbody className="tabular-nums">
+                {trend.map((r) => (
+                  <tr key={r.ym} className="border-t border-zinc-100 dark:border-zinc-800">
+                    <td className="py-1 capitalize">{monthLabel(r.ym)}</td>
+                    <td className="py-1 text-right">{r.completion == null ? '—' : `${r.completion} %`}</td>
+                    <td className="py-1 text-right">{r.habitRate == null ? '—' : `${r.habitRate} %`}</td>
+                    <td className="py-1 text-right">{pctAccuracy(r.accuracy)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <div className="h-56">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={trend} margin={{ left: -18, right: 12, top: 8, bottom: 0 }}>
+                  <CartesianGrid vertical={false} stroke={ct.grid} />
+                  <XAxis dataKey="label" tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} unit="%" />
+                  <ReferenceLine y={100} stroke={ct.axis} strokeDasharray="3 3" />
+                  <Tooltip content={<ChartTooltip ct={ct} format={(v) => `${v} %`} />} />
+                  <Legend iconType="plainline" iconSize={12} wrapperStyle={{ fontSize: 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
+                  <Line type="monotone" dataKey="completion" name="Tâches prévues terminées" stroke={seriesColor(0, state.theme)} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: ct.tooltipBg }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
+                  <Line type="monotone" dataKey="habitRate" name="Réussite des habitudes" stroke={seriesColor(1, state.theme)} strokeWidth={2} strokeDasharray="5 3" dot={{ r: 4, strokeWidth: 2, fill: ct.tooltipBg }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+          <p className="mt-2 text-[11px] text-zinc-400">Mois en cours : seules les tâches déjà échues sont comptées.</p>
+        </Card>
+
+        <Card className="p-4">
+          <SectionTitle icon={Target}>Par objectif · {monthLabel(ym)}</SectionTitle>
+          {goalRows.length ? (
+            <ul className="space-y-3 text-sm">
+              {goalRows.map((g) => (
+                <li key={g.id}>
+                  <div className="flex items-center gap-2">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: g.color }} />
+                    <span className="min-w-0 flex-1 truncate">{g.title}</span>
+                    <span className="shrink-0 text-xs tabular-nums text-zinc-500">
+                      {fmtMinutes(g.min) || '0 min'} · {g.done} terminée{g.done > 1 ? 's' : ''}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/70 dark:bg-zinc-800" title={`${m.total ? Math.round((g.min / m.total) * 100) : 0} % du temps du mois`}>
+                    <div className="h-full rounded-full" style={{ width: `${m.total ? (g.min / m.total) * 100 : 0}%`, background: g.color }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-zinc-500">Aucune activité ce mois-ci.</p>
+          )}
+        </Card>
+      </div>
+
+      {m.habits.length > 0 && (
+        <section>
+          <SectionTitle icon={Repeat}>Habitudes · {monthLabel(ym)}</SectionTitle>
+          <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {m.habits.map((x) => (
+              <div key={x.habit.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
+                <span className="min-w-0 flex-1 truncate font-medium">{x.habit.title}</span>
+                <span className="text-xs tabular-nums text-zinc-500">
+                  {x.hit} / {x.target || '—'} · {fmtMinutes(x.minutes) || '0 min'}
+                </span>
+                {x.best > 1 && (
+                  <span className="flex items-center gap-0.5 text-xs font-semibold tabular-nums text-amber-600 dark:text-amber-400" title="Meilleure série du mois">
+                    <Flame className="h-3.5 w-3.5" />
+                    {x.best}
+                  </span>
+                )}
+                <div className="w-28">
+                  <ProgressBar value={x.rate ?? 0} size="sm" barClass={x.rate == null ? 'bg-zinc-300' : x.rate >= 80 ? 'bg-emerald-500' : x.rate >= 50 ? 'bg-amber-500' : 'bg-red-500'} />
+                </div>
+                <span className="w-10 text-right text-xs font-semibold tabular-nums">{x.rate == null ? '—' : `${x.rate} %`}</span>
+              </div>
+            ))}
+          </Card>
+        </section>
+      )}
+    </div>
+  );
+}
