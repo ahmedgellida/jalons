@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { migrate, useStore } from '../store/store';
 import {
-  decryptSnapshot, encryptSnapshot, fingerprint, getConfig, mergeSnapshots, pullGist, pushGist, setStatus, snapshot, subscribeStatus,
+  decryptSnapshot, encryptSnapshot, fingerprint, getConfig, isConfigured, mergeSnapshots, providerOf, pullRemote, pushRemote, setStatus, snapshot, subscribeStatus,
 } from '../lib/sync';
+import { watchSupabase } from '../lib/supabaseSync';
 
-/** Lit et déchiffre l'instantané distant (null si le gist est vide). */
+/** Lit et déchiffre l'instantané distant (null s'il n'existe pas encore). */
 export async function fetchRemote(cfg) {
-  const text = await pullGist(cfg.token, cfg.gistId);
+  const text = await pullRemote(cfg);
   if (!text) return null;
   const { snap, salt } = await decryptSnapshot(text, cfg.passphrase);
   const migrated = migrate({ ...snap, version: snap.version }) || snap;
@@ -33,7 +34,7 @@ export default function SyncManager() {
 
   const run = useCallback(async () => {
     const cfg = getConfig();
-    if (!cfg?.gistId || running.current || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+    if (!isConfigured(cfg) || running.current || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
     running.current = true;
     setStatus({ state: 'syncing', error: null });
     try {
@@ -42,7 +43,7 @@ export default function SyncManager() {
       const merged = remote ? mergeSnapshots(local, remote.snap) : local;
       if (remote) actions.applySync(remote.snap);
       if (!remote || fingerprint(merged) !== fingerprint(remote.snap)) {
-        await pushGist(cfg.token, cfg.gistId, await encryptSnapshot(merged, cfg.passphrase, remote?.salt));
+        await pushRemote(cfg, await encryptSnapshot(merged, cfg.passphrase, remote?.salt));
       }
       lastSynced.current = fingerprint(merged);
       setStatus({ state: 'idle', lastSyncAt: new Date().toISOString(), error: null });
@@ -62,9 +63,9 @@ export default function SyncManager() {
     window.addEventListener('online', run);
     document.addEventListener('visibilitychange', onVisible);
     const i = setInterval(run, 5 * 60000);
-    let wasConfigured = Boolean(getConfig()?.gistId);
+    let wasConfigured = isConfigured(getConfig());
     const unsub = subscribeStatus((st) => {
-      const configured = Boolean(getConfig()?.gistId);
+      const configured = isConfigured(getConfig());
       if (configured && !wasConfigured && st.state === 'idle') run();
       wasConfigured = configured;
     });
@@ -78,12 +79,42 @@ export default function SyncManager() {
     };
   }, [run]);
 
-  // Modification locale → synchronisation différée de 15 s.
+  // Supabase Realtime : échange immédiat quand l'autre appareil envoie des données.
   useEffect(() => {
-    if (!getConfig()?.gistId) return;
+    let stop = null;
+    let cancelled = false;
+    let key = '';
+    const attach = async () => {
+      const cfg = getConfig();
+      const next = isConfigured(cfg) && providerOf(cfg) === 'supabase' ? cfg.userId : '';
+      if (next === key) return;
+      key = next;
+      stop?.();
+      stop = null;
+      if (!next) return;
+      try {
+        const s = await watchSupabase(cfg, () => run());
+        if (cancelled || key !== next) s();
+        else stop = s;
+      } catch {
+        /* sans Realtime, les échanges périodiques suffisent */
+      }
+    };
+    attach();
+    const unsub = subscribeStatus(() => attach());
+    return () => {
+      cancelled = true;
+      unsub();
+      stop?.();
+    };
+  }, [run]);
+
+  // Modification locale → synchronisation différée (15 s ; 5 s avec Supabase, plus léger).
+  useEffect(() => {
+    if (!isConfigured(getConfig())) return;
     if (fingerprint(snapshot(state)) === lastSynced.current) return;
     clearTimeout(timer.current);
-    timer.current = setTimeout(run, 15000);
+    timer.current = setTimeout(run, providerOf(getConfig()) === 'supabase' ? 5000 : 15000);
   }, [state, run]);
 
   return null;

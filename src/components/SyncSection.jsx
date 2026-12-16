@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ExternalLink, Laptop, RefreshCw, Smartphone } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Database, ExternalLink, Github, Laptop, Mail, RefreshCw, Smartphone } from 'lucide-react';
 import { useStore } from '../store/store';
-import { createGist, encryptSnapshot, findGist, getConfig, getStatus, setConfig, snapshot, subscribeStatus } from '../lib/sync';
+import { createGist, encryptSnapshot, findGist, getConfig, getStatus, isConfigured, providerOf, pullRemote, pushRemote, setConfig, snapshot, subscribeStatus } from '../lib/sync';
+import { builtInProject, projectOf, sendCode, signOutSupabase, verifyCode } from '../lib/supabaseSync';
 import { fetchRemote } from './SyncManager';
 import { Button, Field, inputCls } from './ui';
 
@@ -23,6 +24,54 @@ export default function SyncSection() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [pending, setPending] = useState(null); // { cfg, remote } : choix lors de la première connexion
+  const [provider, setProvider] = useState('supabase');
+  const [sbUrl, setSbUrl] = useState('');
+  const [sbKey, setSbKey] = useState('');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+
+  const sbProject = { url: sbUrl, key: sbKey };
+
+  const askCode = async () => {
+    if (!builtInProject() && (!sbUrl.trim() || !sbKey.trim())) return setMsg('Renseignez l’URL du projet et la clé publique (Supabase → Project Settings → API Keys).');
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return setMsg('Adresse e-mail invalide.');
+    setBusy(true);
+    setMsg('');
+    try {
+      await sendCode(sbProject, email);
+      setCodeSent(true);
+      setMsg('Code envoyé : consultez votre boîte mail (et les indésirables).');
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const connectSupabase = async () => {
+    if (!/^\d{6,10}$/.test(code.replace(/\s/g, ''))) return setMsg('Saisissez le code à chiffres reçu par e-mail.');
+    if (pass.length < 8) return setMsg('Choisissez une phrase secrète de 8 caractères minimum (la même sur chaque appareil).');
+    setBusy(true);
+    setMsg('');
+    try {
+      const user = await verifyCode(sbProject, email, code);
+      const { url, key } = projectOf(sbProject);
+      const c = { provider: 'supabase', url: builtInProject() ? undefined : url, key: builtInProject() ? undefined : key, email: user.email || email.trim(), userId: user.id, passphrase: pass };
+      const text = await pullRemote(c);
+      if (!text) {
+        await pushRemote(c, await encryptSnapshot(snapshot(state), pass));
+        finish(c, 'Synchronisation Supabase activée : vos données de cet appareil sont envoyées (chiffrées).');
+      } else {
+        const remote = await fetchRemote(c);
+        setPending({ cfg: c, remote });
+      }
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const connect = async () => {
     if (!token.trim() || pass.length < 8) return setMsg('Renseignez le jeton GitHub et une phrase secrète de 8 caractères minimum.');
@@ -52,6 +101,8 @@ export default function SyncSection() {
     setPending(null);
     setToken('');
     setPass('');
+    setCode('');
+    setCodeSent(false);
     setMsg(text);
   };
 
@@ -92,7 +143,7 @@ export default function SyncSection() {
           </Button>
           <p className="text-zinc-500">Conseil : sur un nouveau téléphone, choisissez « Récupérer » pour reprendre exactement les données du PC.</p>
         </div>
-      ) : sync?.gistId ? (
+      ) : isConfigured(sync) ? (
         <div className="space-y-2 rounded-lg bg-zinc-50 p-3 text-xs dark:bg-zinc-800/60">
           <div className="flex items-center gap-2">
             {st.state === 'error' ? (
@@ -108,6 +159,7 @@ export default function SyncSection() {
           </div>
           {st.error && <p className="text-red-600 dark:text-red-400">{st.error}</p>}
           <p className="text-zinc-500">
+            {providerOf(sync) === 'supabase' ? <>Via Supabase ({sync.email}). </> : <>Via GitHub (gist privé). </>}
             {lastSync ? `Dernier échange : ${lastSync}` : 'En attente du premier échange.'} Automatique à l'ouverture, au retour sur l'app et après
             chaque modification. Données chiffrées avec votre phrase secrète.
           </p>
@@ -120,6 +172,7 @@ export default function SyncSection() {
               variant="ghost"
               onClick={() => {
                 if (window.confirm('Arrêter la synchronisation sur cet appareil ? Les données locales sont conservées.')) {
+                  if (providerOf(sync) === 'supabase') signOutSupabase(sync);
                   setConfig(null);
                   setCfg(null);
                 }
@@ -131,6 +184,66 @@ export default function SyncSection() {
         </div>
       ) : (
         <div className="space-y-3 rounded-lg bg-zinc-50 p-3 text-xs dark:bg-zinc-800/60">
+          <div className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-200/70 p-1 dark:bg-zinc-900">
+            {[
+              ['supabase', Database, 'Supabase'],
+              ['github', Github, 'GitHub'],
+            ].map(([id, Icon, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => {
+                  setProvider(id);
+                  setMsg('');
+                }}
+                className={`flex items-center justify-center gap-1.5 rounded-md px-2 py-1.5 font-medium ${
+                  provider === id ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-zinc-100' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" /> {label}
+              </button>
+            ))}
+          </div>
+          {provider === 'supabase' ? (
+            <>
+              <p className="text-zinc-600 dark:text-zinc-400">
+                Connexion par code reçu par e-mail, échanges instantanés entre appareils. Les données restent chiffrées avec votre phrase secrète : Supabase ne voit
+                qu'un texte illisible.
+              </p>
+              {!builtInProject() && (
+                <>
+                  <Field label="URL du projet Supabase">
+                    <input className={inputCls} value={sbUrl} onChange={(e) => setSbUrl(e.target.value)} placeholder="https://xxxx.supabase.co" autoComplete="off" />
+                  </Field>
+                  <Field label="Clé publique (publishable / anon)">
+                    <input className={inputCls} value={sbKey} onChange={(e) => setSbKey(e.target.value)} placeholder="sb_publishable_…" autoComplete="off" />
+                  </Field>
+                </>
+              )}
+              <Field label="Adresse e-mail">
+                <div className="flex gap-2">
+                  <input type="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="vous@exemple.com" autoComplete="email" />
+                  <Button size="sm" disabled={busy} onClick={askCode} className="shrink-0">
+                    <Mail className="h-3.5 w-3.5" /> {codeSent ? 'Renvoyer' : 'Recevoir le code'}
+                  </Button>
+                </div>
+              </Field>
+              {codeSent && (
+                <>
+                  <Field label="Code reçu par e-mail">
+                    <input inputMode="numeric" autoComplete="one-time-code" className={inputCls} value={code} onChange={(e) => setCode(e.target.value)} placeholder="123456" />
+                  </Field>
+                  <Field label="Phrase secrète (8 caractères minimum, la même sur chaque appareil)">
+                    <input type="password" autoComplete="new-password" className={inputCls} value={pass} onChange={(e) => setPass(e.target.value)} />
+                  </Field>
+                  <Button size="sm" variant="primary" disabled={busy} onClick={connectSupabase}>
+                    <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> Activer la synchronisation
+                  </Button>
+                </>
+              )}
+            </>
+          ) : (
+          <>
           <ol className="list-decimal space-y-1 pl-4 text-zinc-600 dark:text-zinc-400">
             <li>
               Créez un jeton GitHub{' '}
@@ -151,6 +264,8 @@ export default function SyncSection() {
           <Button size="sm" variant="primary" disabled={busy} onClick={connect}>
             {busy ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />} Activer la synchronisation
           </Button>
+          </>
+          )}
         </div>
       )}
       {msg && <p className="mt-2 text-xs text-zinc-500">{msg}</p>}

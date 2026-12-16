@@ -1,4 +1,5 @@
-// Synchronisation PC ↔ téléphone via un gist GitHub privé, chiffré de bout en bout.
+// Synchronisation PC ↔ téléphone, chiffrée de bout en bout, via deux fournisseurs au choix :
+// Supabase (lib/supabaseSync.js) ou un gist GitHub privé (ci-dessous).
 //
 // • Chaque entité (objectif, étape, tâche, temps, activité) porte un horodatage `updatedAt`
 //   et chaque suppression laisse une « pierre tombale » (tombstones[id] = date). La fusion garde,
@@ -8,6 +9,8 @@
 //   PBKDF2-SHA256, 250 000 itérations). GitHub ne voit qu'un texte illisible.
 // • Le jeton GitHub et la phrase secrète restent sur l'appareil (localStorage, hors sauvegardes).
 
+import { pullSupabase, pushSupabase } from './supabaseSync';
+
 export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments', 'reviews', 'protections', 'habits', 'habitLogs', 'priorities', 'dateChanges'];
 const GIST_FILE = 'jalons-sync.json';
 // Nom historique conservé (ancien nom de l'appli) : le gist existant est retrouvé par cette description.
@@ -15,6 +18,19 @@ const GIST_DESCRIPTION = 'Jalons — synchronisation (données chiffrées)';
 const CONFIG_KEY = 'jalons-sync-config';
 const TOMBSTONE_TTL = 120 * 86400000; // 120 jours
 const API = 'https://api.github.com';
+
+/** Fournisseur de la configuration : 'supabase' ou 'github' (anciennes configurations = GitHub). */
+export const providerOf = (cfg) => (cfg?.provider === 'supabase' ? 'supabase' : 'github');
+/** Synchronisation active sur cet appareil ? */
+export const isConfigured = (cfg) => Boolean(cfg && (providerOf(cfg) === 'supabase' ? cfg.userId : cfg.gistId));
+
+/** Contenu chiffré distant (null s'il n'existe pas encore). */
+export function pullRemote(cfg) {
+  return providerOf(cfg) === 'supabase' ? pullSupabase(cfg) : pullGist(cfg.token, cfg.gistId);
+}
+export function pushRemote(cfg, content) {
+  return providerOf(cfg) === 'supabase' ? pushSupabase(cfg, content) : pushGist(cfg.token, cfg.gistId, content);
+}
 
 // ── Configuration locale & statut ────────────────────────────────────
 const listeners = new Set();
@@ -30,7 +46,7 @@ export function getConfig() {
 export function setConfig(cfg) {
   if (cfg) localStorage.setItem(CONFIG_KEY, JSON.stringify(cfg));
   else localStorage.removeItem(CONFIG_KEY);
-  setStatus({ state: cfg?.gistId ? 'idle' : 'off', error: null });
+  setStatus({ state: isConfigured(cfg) ? 'idle' : 'off', error: null });
 }
 export const getStatus = () => status;
 export function setStatus(patch) {
@@ -41,7 +57,7 @@ export function subscribeStatus(f) {
   listeners.add(f);
   return () => listeners.delete(f);
 }
-status.state = getConfigSafe()?.gistId ? 'idle' : 'off';
+status.state = isConfigured(getConfigSafe()) ? 'idle' : 'off';
 function getConfigSafe() {
   return typeof localStorage === 'undefined' ? null : getConfig();
 }
