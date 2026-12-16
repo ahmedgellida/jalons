@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { AlertTriangle, ArrowRight, CalendarClock, ShieldCheck } from 'lucide-react';
-import { useStore } from '../store/store';
+import { AlertTriangle, ArrowRight, CalendarClock, Scissors, ShieldCheck } from 'lucide-react';
+import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
 import { fmtDate, fmtMinutes, todayISO } from '../lib/dates';
 import { movesToPatches, onProtected, protectedConflicts, reschedule, SEARCH_DAYS } from '../lib/reschedule';
@@ -22,6 +22,7 @@ const dayLabel = (iso) => {
 /** Aperçu et application de la replanification des tâches en retard. */
 export default function RescheduleModal({ kind = 'late', onClose }) {
   const { state, idx, actions } = useStore();
+  const { openModal } = useUI();
   const prot = kind === 'protected';
   const conflicts = useMemo(() => (prot ? protectedConflicts(state) : null), [prot, state]);
   const plan = useMemo(() => (prot ? reschedule(state, idx, new Date(), { tasks: conflicts }) : reschedule(state, idx)), [prot, conflicts, state, idx]);
@@ -110,8 +111,11 @@ export default function RescheduleModal({ kind = 'late', onClose }) {
               <AlertTriangle className="h-3.5 w-3.5" /> {plan.unplaced.length} tâche{plan.unplaced.length > 1 ? 's' : ''} sans créneau assez long dans les {SEARCH_DAYS} prochains jours
             </p>
             <p className="text-amber-800/80 dark:text-amber-300/80">
-              {plan.unplaced.map((t) => `${t.title} (${fmtMinutes(t.estimatedMinutes)})`).join(' · ')}. Découpez-les en tâches plus courtes ou utilisez « Plan long terme ».
+              {plan.unplaced.map((t) => `${t.title} (${fmtMinutes(t.estimatedMinutes)})`).join(' · ')}.
             </p>
+            <Button size="sm" className="mt-2" onClick={() => openModal('split', { taskIds: plan.unplaced.map((t) => t.id) })}>
+              <Scissors className="h-3.5 w-3.5" /> Découper ces tâches en sessions
+            </Button>
           </div>
         )}
 

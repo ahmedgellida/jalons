@@ -1,5 +1,5 @@
 import {
-  CalendarDays, CalendarPlus, CalendarSync, CheckCircle2, Circle, Clock, Hourglass, Pencil, Play, Repeat, SkipForward, Square, Timer, Trash2,
+  CalendarDays, CalendarPlus, CalendarSync, CheckCircle2, Scissors, Circle, Clock, Hourglass, Pencil, Play, Repeat, SkipForward, Square, Timer, Trash2,
 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, RECURRENCE, TASK_STATUS } from '../lib/constants';
@@ -116,6 +116,11 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
           {!done && task.date && (
             <IconButton title="Reporter au jour suivant" onClick={() => actions.postponeTask(task.id)}>
               <SkipForward />
+            </IconButton>
+          )}
+          {!done && (task.estimatedMinutes || 0) - (idx.actualByTask[task.id] || 0) >= 30 && (!task.recurrence || task.recurrence === 'none') && (
+            <IconButton title="Découper en sessions" onClick={() => openModal('split', { taskIds: [task.id] })}>
+              <Scissors />
             </IconButton>
           )}
           <IconButton title="Modifier" onClick={() => openModal('task', { task })}>

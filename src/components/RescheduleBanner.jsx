@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarClock, ShieldCheck, Undo2, X } from 'lucide-react';
+import { CalendarClock, Scissors, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { movesToPatches, overdueTasks, protectedConflicts, reschedule } from '../lib/reschedule';
 import { announceReschedule, onReschedule } from '../lib/rescheduleEvents';
+import { buildSplit, splitCandidates } from '../lib/split';
 import { Button, IconButton } from './ui';
 
 const signature = (protections = []) =>
@@ -33,6 +34,19 @@ export default function RescheduleBanner() {
 
   const overdue = useMemo(() => overdueTasks(state, idx), [state, idx, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   const conflicts = useMemo(() => protectedConflicts(state), [state, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  const longOnes = useMemo(() => splitCandidates(state, idx), [state, idx]);
+  const longSig = longOnes.map((c) => c.task.id).join();
+
+  // Découpage automatique (réglage autoSplit), sur l'appareil affiché uniquement.
+  useEffect(() => {
+    if (!state.settings.autoSplit || paused || !longOnes.length || document.visibilityState !== 'visible') return;
+    const { state: s, idx: i } = ref.current;
+    const items = splitCandidates(s, i);
+    if (!items.length) return;
+    const res = buildSplit(s, i, items);
+    actions.applySplit(res);
+    announceReschedule({ kind: 'split', count: items.length, undo: res.undo, auto: true });
+  }, [state.settings.autoSplit, paused, longSig]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const runAuto = (kind) => {
     const { state: s, idx: i } = ref.current;
@@ -58,6 +72,31 @@ export default function RescheduleBanner() {
     setDismissed((d) => ({ ...d, protected: false }));
     if (mode === 'auto' && !paused && document.visibilityState === 'visible' && protectedConflicts(ref.current.state).length) runAuto('protected');
   }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (done?.kind === 'split') {
+    return (
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+        <Scissors className="h-4 w-4 shrink-0" />
+        <span className="flex-1">
+          {done.count} tâche{done.count > 1 ? 's' : ''} découpée{done.count > 1 ? 's' : ''} en sessions{done.auto ? ' automatiquement' : ''} ; les parties sont placées
+          sur vos prochains créneaux libres.
+        </span>
+        <Button
+          size="sm"
+          onClick={() => {
+            actions.undoSplit(done.undo);
+            setPaused(true);
+            setDone(null);
+          }}
+        >
+          <Undo2 className="h-3.5 w-3.5" /> Annuler
+        </Button>
+        <IconButton title="Fermer" onClick={() => setDone(null)}>
+          <X className="h-4 w-4" />
+        </IconButton>
+      </div>
+    );
+  }
 
   if (done) {
     const prot = done.kind === 'protected';
@@ -87,11 +126,26 @@ export default function RescheduleBanner() {
     );
   }
 
-  if (mode === 'off') return null;
-  const autoActive = mode === 'auto' && !paused;
   const s = (n) => (n > 1 ? 's' : '');
+  const splitBanner = longOnes.length > 0 && !dismissed.split && (!state.settings.autoSplit || paused) && (
+    <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+      <Scissors className="h-4 w-4 shrink-0" />
+      <span className="flex-1">
+        {longOnes.length} tâche{s(longOnes.length)} trop longue{s(longOnes.length)} ou souvent reportée{s(longOnes.length)} : découpez-la{longOnes.length > 1 ? 's' : ''} en sessions.
+      </span>
+      <Button size="sm" variant="primary" onClick={() => openModal('split')}>
+        Découper…
+      </Button>
+      <IconButton title="Plus tard" onClick={() => setDismissed((d) => ({ ...d, split: true }))}>
+        <X className="h-4 w-4" />
+      </IconButton>
+    </div>
+  );
+  if (mode === 'off') return splitBanner || null;
+  const autoActive = mode === 'auto' && !paused;
   return (
     <>
+      {splitBanner}
       {conflicts.length > 0 && !dismissed.protected && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
           <ShieldCheck className="h-4 w-4 shrink-0" />

@@ -236,6 +236,19 @@ export function reducer(state, a) {
       return s;
     }
 
+    case 'task/unsplit': {
+      // Annule un découpage : retire les parties créées et restaure la tâche d'origine.
+      const remove = new Set(a.removeIds);
+      let s = {
+        ...state,
+        tasks: state.tasks.filter((t) => !remove.has(t.id)).map((t) => (a.patches[t.id] ? { ...t, ...a.patches[t.id] } : t)),
+        timeEntries: state.timeEntries.filter((e) => !remove.has(e.taskId)),
+        activeTimer: remove.has(state.activeTimer?.taskId) ? null : state.activeTimer,
+      };
+      for (const t of state.tasks) if (remove.has(t.id) && t.milestoneId) s = syncMilestone(s, t.milestoneId);
+      return s;
+    }
+
     // ── Activités obligatoires ──
     case 'commitment/add':
       return { ...state, commitments: [...state.commitments, a.commitment] };
@@ -497,6 +510,9 @@ export function StoreProvider({ children }) {
       importData: (data) => dispatch({ type: 'data/import', data }),
       saveReview: (review) => dispatch({ type: 'review/save', review }),
       bulkUpdateTasks: (patches) => dispatch({ type: 'task/bulk', patches }),
+      applySplit: ({ updates, adds }) =>
+        dispatch({ type: 'plan/apply', updates, adds: adds.map((t) => ({ spawnedNext: false, createdAt: todayISO(), ...t })) }),
+      undoSplit: ({ patches, removeIds }) => dispatch({ type: 'task/unsplit', patches, removeIds }),
       applySync: (snap) => dispatch({ type: 'sync/apply', snapshot: snap }),
       replaceWithSync: (snap) => dispatch({ type: 'sync/replace', snapshot: snap }),
       recordBackup: (info) => dispatch({ type: 'backup/record', info }),
