@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle, BarChart3, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock, Flame, Gauge, Inbox,
   Info, Lightbulb, Save, Table2, Target, Timer,
-  Repeat,
+  Repeat, Flag, CornerDownRight,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore, useUI } from '../store/store';
@@ -14,6 +14,9 @@ import { chartTheme } from '../lib/chartColors';
 import { weekdayOf } from '../lib/capacity';
 import { Badge, Button, Card, EmptyState, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 import TaskRow from '../components/TaskRow';
+import { GoalChip, PriorityCheck } from '../components/Priorities';
+import { MAX_PRIORITIES, prioritiesOf } from '../lib/priorities';
+import { monthLabel, monthOf } from '../lib/stats';
 
 function Kpi({ icon: Icon, label, value, sub, children }) {
   return (
@@ -86,6 +89,14 @@ export default function WeeklyReview() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [week, saved?.updatedAt]);
 
+  // Priorités des mois couverts par la semaine (deux mois quand elle est à cheval).
+  const weekMonths = [...new Set([monthOf(week), monthOf(addDays(week, 6))])];
+  const prioMonths = weekMonths.map((ym) => ({ ym, list: prioritiesOf(state, ym) }));
+  const allPrios = prioMonths.flatMap((m) => m.list);
+  const weekGoalMin = (gid) => r.byGoal.find((g) => g.goal.id === gid)?.actualMin || 0;
+  const toFocus = (text) =>
+    setForm((f) => ({ ...f, nextFocus: f.nextFocus.includes(text) ? f.nextFocus : f.nextFocus.trim() ? `${f.nextFocus.trim()}\n${text}` : text }));
+
   const save = () => {
     actions.saveReview({
       id,
@@ -94,7 +105,7 @@ export default function WeeklyReview() {
       savedAt: new Date().toISOString(),
       // Photo de la progression, pour mesurer l'avancée lors de la revue suivante.
       progress: Object.fromEntries(state.goals.map((g) => [g.id, idx.goalStats[g.id].progress])),
-      stats: { completion: r.completion, actualMin: r.actualMin, plannedMin: r.plannedMin, done: r.done.length, planned: r.tasks.length },
+      stats: { completion: r.completion, actualMin: r.actualMin, plannedMin: r.plannedMin, done: r.done.length, planned: r.tasks.length, priorities: { done: allPrios.filter((p) => p.done).length, total: allPrios.length } },
     });
     setSavedMsg('Revue enregistrée.');
   };
@@ -363,6 +374,73 @@ export default function WeeklyReview() {
           </Card>
         </section>
       )}
+
+      {/* Priorités du mois */}
+      <section>
+        <SectionTitle
+          icon={Flag}
+          action={
+            allPrios.length > 0 && (
+              <Button size="sm" variant="ghost" onClick={() => openModal('priorities', { ym: weekMonths[weekMonths.length - 1] })}>
+                Modifier
+              </Button>
+            )
+          }
+        >
+          Priorités du mois
+          {allPrios.length > 0 && (
+            <span className="font-normal text-zinc-500">
+              · {allPrios.filter((p) => p.done).length}/{allPrios.length} tenue{allPrios.filter((p) => p.done).length > 1 ? 's' : ''}
+            </span>
+          )}
+        </SectionTitle>
+        <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          {prioMonths
+            .filter((m) => m.list.length || weekMonths.length === 1 || m.ym === weekMonths[weekMonths.length - 1])
+            .map(({ ym, list }) => (
+              <div key={ym} className="p-4">
+                {weekMonths.length > 1 && <p className="mb-2 text-xs font-semibold capitalize text-zinc-500">{monthLabel(ym)}</p>}
+                {list.length ? (
+                  <ul className="space-y-3">
+                    {list.map((p) => {
+                      const min = p.goalId ? weekGoalMin(p.goalId) : null;
+                      return (
+                        <li key={p.id} className="flex items-start gap-3">
+                          <PriorityCheck p={p} />
+                          <div className="min-w-0 flex-1">
+                            <p className={cx('text-sm', p.done && 'text-zinc-400 line-through')}>{p.text}</p>
+                            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
+                              {p.goalId && <GoalChip goalId={p.goalId} />}
+                              {p.goalId && !p.done && (
+                                <span className={min ? 'text-zinc-500' : 'text-amber-600 dark:text-amber-400'}>
+                                  {min ? `${fmtMinutes(min)} cette semaine` : 'aucun temps cette semaine'}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {!p.done && (
+                            <Button size="sm" variant="ghost" onClick={() => toFocus(p.text)} title="Reprendre dans « Priorité de la semaine prochaine »">
+                              <CornerDownRight className="h-3.5 w-3.5" /> Focus
+                            </Button>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-3 text-sm text-zinc-500">
+                    <span className="flex-1">
+                      Aucune priorité pour {monthLabel(ym)}. Fixez-en 1 à {MAX_PRIORITIES} pour savoir sur quoi concentrer vos semaines.
+                    </span>
+                    <Button size="sm" variant="primary" onClick={() => openModal('priorities', { ym })}>
+                      <Flag className="h-3.5 w-3.5" /> Définir
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))}
+        </Card>
+      </section>
 
       {/* Bilan personnel */}
       <section>

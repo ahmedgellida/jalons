@@ -10,7 +10,7 @@ import { Button, Card, IconButton, Modal, SectionTitle, cx, inputCls } from './u
 const monthName = (ym) => monthLabel(ym).split(' ')[0];
 
 /** Case « tenue » d'une priorité. */
-function PriorityCheck({ p }) {
+export function PriorityCheck({ p }) {
   const { actions } = useStore();
   return (
     <button
@@ -28,7 +28,7 @@ function PriorityCheck({ p }) {
   );
 }
 
-function GoalChip({ goalId }) {
+export function GoalChip({ goalId }) {
   const { state, idx } = useStore();
   const g = idx.goalById[goalId];
   if (!g) return null;
