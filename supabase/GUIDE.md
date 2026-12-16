@@ -50,3 +50,47 @@ Une fois vos deux appareils connectés, ouvrez **Authentication → Sign In / Pr
 - **Phrase secrète oubliée** : les données en ligne sont perdues, car illisibles. Les données de chaque appareil restent intactes. Supprimez la ligne dans **Table Editor → sync_state**, puis reconnectez-vous avec une nouvelle phrase.
 - **Intégrer le projet à l'application** : si l'URL et la clé sont renseignées dans `src/lib/supabaseConfig.js`, les deux premiers champs disparaissent. Il ne reste que l'e-mail, le mot de passe et la phrase secrète. La clé publique peut être publiée sans risque, car la sécurité repose sur la Row Level Security du script SQL.
 - **Retour à GitHub** : choisissez « Déconnecter cet appareil », puis l'onglet GitHub.
+
+---
+
+# Rappels même application fermée (notifications push)
+
+Durée : environ 10 minutes, une seule fois. Il faut que la synchronisation Supabase soit déjà active.
+
+Trois fichiers servent ici :
+- `supabase/push.sql` : les tables, la planification et la sécurité (dans le dépôt, sans secret) ;
+- `supabase/functions/send-reminders/index.ts` : la fonction qui envoie les notifications ;
+- dans `%LOCALAPPDATA%\jalons-secrets\` (sur le PC seulement, **jamais publiés**) :
+  - `push-activation.sql` : le secret partagé entre la base et la fonction ;
+  - `secrets-fonction.txt` : les 3 secrets à saisir dans Supabase.
+
+## A. La base de données
+1. Ouvrez **SQL Editor → New query**, collez le contenu de `supabase/push.sql`, puis cliquez sur **Run**.
+2. Ouvrez une nouvelle requête, collez le contenu de `push-activation.sql`, puis cliquez sur **Run**.
+
+## B. La fonction d'envoi
+1. Ouvrez **Edge Functions → Deploy a new function → Via Editor**.
+2. Nommez la fonction exactement **`send-reminders`**.
+3. Remplacez le code d'exemple par le contenu de `supabase/functions/send-reminders/index.ts`, puis cliquez sur **Deploy function**.
+4. Dans les réglages de la fonction (**Details** ou **Settings**), désactivez **Enforce JWT verification** (ou « Verify JWT »), puis enregistrez. L'accès reste protégé par le secret `CRON_SECRET`.
+5. Ouvrez **Edge Functions → Secrets** et ajoutez les 3 secrets de `secrets-fonction.txt` (nom puis valeur) :
+   - `VAPID_PUBLIC_KEY` ;
+   - `VAPID_PRIVATE_KEY` ;
+   - `CRON_SECRET`.
+
+## C. Sur chaque appareil
+Ouvrez **⚙ Paramètres → Rappels des tâches du jour** :
+1. si les rappels ne sont pas encore activés, activez-les ;
+2. dans **Rappels même application fermée**, cliquez sur **Activer sur cet appareil** et autorisez les notifications ;
+3. cliquez sur **Tester (application fermée)**, puis fermez StepsTime. La notification doit arriver dans la minute.
+
+## Bon à savoir
+- **Fonctionnement** : chaque minute, la base repère les rappels arrivés à l'heure et les confie à la fonction, qui les envoie aux appareils abonnés. Un rappel qui ne peut pas partir dans les 15 minutes est abandonné.
+- **Programme** : il couvre les 3 prochains jours et chaque appareil le met à jour après une modification. Une tâche ajoutée sur le PC programme donc aussi le rappel du téléphone.
+- **Pas de doublon** : si StepsTime est affiché à l'écran, le rappel apparaît seulement dans l'application.
+- **Confidentialité** : les titres et horaires des rappels des 3 prochains jours sont stockés en clair dans votre projet, puis effacés après 3 jours. Pour l'éviter, cochez **Notifications discrètes** : le serveur ne reçoit alors qu'un texte générique.
+- **Rien n'arrive au test** :
+  - **Edge Functions → send-reminders → Logs** montre les envois en échec ;
+  - **Database → Cron Jobs** doit montrer `stepstime-push` actif ;
+  - vérifiez que la notification n'est pas bloquée dans les réglages Android de Chrome ou de StepsTime.
+- **Gratuit** : pg_cron, pg_net et les Edge Functions (500 000 appels par mois) sont inclus dans l'offre gratuite. La fonction n'est appelée que lorsqu'un rappel est dû.

@@ -1,7 +1,7 @@
 // Service worker : l'application fonctionne hors connexion.
 // Stratégie « réseau d'abord » pour la page (les mises à jour arrivent dès qu'on est en ligne),
 // avec repli sur le cache hors connexion ; « cache d'abord » pour les icônes et le manifeste.
-const CACHE = 'jalons-v2';
+const CACHE = 'jalons-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -30,6 +30,30 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
+});
+
+// Rappel envoyé par le serveur (application fermée). Si StepsTime est affiché à l'écran, le rappel
+// apparaît déjà dans l'application : pas de notification en double (sauf rappel de test).
+self.addEventListener('push', (e) => {
+  let d = {};
+  try {
+    d = e.data ? e.data.json() : {};
+  } catch {
+    d = { title: 'StepsTime', body: e.data ? e.data.text() : '' };
+  }
+  e.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      const visible = list.some((c) => c.visibilityState === 'visible');
+      if (visible && !String(d.tag || '').startsWith('test:')) return undefined;
+      return self.registration.showNotification(d.title || 'StepsTime', {
+        body: d.body || '',
+        tag: d.tag || undefined,
+        icon: './icon-192.png',
+        badge: './icon-192.png',
+        data: { url: d.url || './#/planner' },
+      });
+    })
+  );
 });
 
 // Clic sur un rappel : ramène l'application au premier plan, sur le planning.

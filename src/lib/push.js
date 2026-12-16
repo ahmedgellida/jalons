@@ -1,0 +1,142 @@
+// Rappels même application fermée : abonnement push de l'appareil et envoi du programme des rappels
+// à Supabase (tables push_devices / push_reminders, voir supabase/push.sql). Le serveur envoie
+// chaque rappel à son heure, que StepsTime soit ouvert ou non.
+//
+// Chaque appareil abonné enregistre ses réglages de rappel (avance, résumé du matin…). N'importe quel
+// appareil connecté recalcule ensuite le programme de TOUS les appareils du compte à chaque
+// modification : une tâche ajoutée sur le PC programme aussi le rappel du téléphone.
+import { getConfig, isConfigured, providerOf } from './sync';
+import { getClient } from './supabaseSync';
+import { VAPID_PUBLIC_KEY } from './supabaseConfig';
+import { getReminderConfig } from './reminders';
+import { upcomingPushes } from './pushSchedule';
+
+const DEVICE_KEY = 'jalons-device-id';
+
+export function deviceId() {
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id) {
+    id = crypto.randomUUID();
+    localStorage.setItem(DEVICE_KEY, id);
+  }
+  return id;
+}
+
+export const pushSupported = () =>
+  typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && Boolean(VAPID_PUBLIC_KEY);
+
+/** La synchronisation Supabase est active sur cet appareil (prérequis des rappels serveur). */
+export const supabaseReady = () => {
+  const c = getConfig();
+  return isConfigured(c) && providerOf(c) === 'supabase';
+};
+
+const keyBytes = (b64url) => {
+  const b64 = (b64url + '='.repeat((4 - (b64url.length % 4)) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+};
+
+function deviceLabel() {
+  const ua = navigator.userAgent;
+  const os = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone' : /Windows/i.test(ua) ? 'Windows' : /Mac/i.test(ua) ? 'Mac' : 'Appareil';
+  return `${os} · ${new Date().toLocaleDateString('fr-FR')}`;
+}
+
+/** Réglages de rappel transmis au serveur (pas d'historique ni de données personnelles). */
+const deviceConfig = (c = getReminderConfig()) => ({
+  lead: c.lead,
+  morning: c.morning,
+  morningTime: c.morningTime,
+  pushDiscreet: Boolean(c.pushDiscreet),
+  deadlineNotified: (c.deadlineNotified || []).slice(-200),
+  reportNotified: c.reportNotified || null,
+  yearNotified: c.yearNotified || null,
+});
+
+async function client() {
+  const cfg = getConfig();
+  const sb = await getClient(cfg);
+  const { data } = await sb.auth.getSession();
+  const user = data.session?.user;
+  if (!user) throw new Error('Session Supabase expirée : reconnectez la synchronisation.');
+  return { sb, user };
+}
+
+/** Abonnement push actuel de cet appareil (null s'il n'y en a pas). */
+export async function currentSubscription() {
+  if (!pushSupported()) return null;
+  const reg = await navigator.serviceWorker.getRegistration();
+  return (await reg?.pushManager.getSubscription()) || null;
+}
+
+/** Active les rappels serveur sur cet appareil. */
+export async function enablePush() {
+  if (!pushSupported()) throw new Error("Ce navigateur ne gère pas les notifications push.");
+  if (!supabaseReady()) throw new Error('Activez d’abord la synchronisation Supabase (section ci-dessus).');
+  let perm = Notification.permission;
+  if (perm === 'default') perm = await Notification.requestPermission();
+  if (perm !== 'granted') throw new Error('Notifications refusées : autorisez-les dans les réglages du site, puis réessayez.');
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(VAPID_PUBLIC_KEY) });
+  await saveDevice(sub);
+}
+
+async function saveDevice(sub) {
+  const { sb, user } = await client();
+  const { error } = await sb
+    .from('push_devices')
+    .upsert({ id: deviceId(), user_id: user.id, label: deviceLabel(), subscription: sub.toJSON(), config: deviceConfig(), updated_at: new Date().toISOString() });
+  if (error) throw new Error(/push_devices/.test(error.message) ? 'Tables absentes : exécutez supabase/push.sql dans Supabase.' : `Supabase : ${error.message}`);
+}
+
+/** Désactive les rappels serveur sur cet appareil. */
+export async function disablePush() {
+  const sub = await currentSubscription();
+  try {
+    const { sb } = await client();
+    await sb.from('push_devices').delete().eq('id', deviceId());
+  } finally {
+    await sub?.unsubscribe();
+  }
+}
+
+/** À l'ouverture : renouvelle l'abonnement s'il a changé et met à jour les réglages de l'appareil. */
+export async function refreshDevice() {
+  const sub = await currentSubscription();
+  if (!sub || !supabaseReady()) return false;
+  await saveDevice(sub);
+  return true;
+}
+
+/** Recalcule et envoie le programme des rappels de chaque appareil abonné du compte. */
+export async function syncPushSchedule(state, idx, now = new Date()) {
+  if (!supabaseReady()) return 0;
+  const { sb } = await client();
+  const { data: devices, error } = await sb.from('push_devices').select('id, config');
+  if (error) return 0; // tables pas encore créées : rien à faire
+  let n = 0;
+  for (const d of devices || []) {
+    const items = upcomingPushes(state, idx, d.config || {}, now);
+    const { error: e } = await sb.rpc('push_replace', { p_device: d.id, p_items: items });
+    if (e) throw new Error(`Supabase : ${e.message}`);
+    n += items.length;
+  }
+  return n;
+}
+
+/** Rappel de test : envoyé par le serveur dans la minute, même application fermée. */
+export async function sendTestPush() {
+  const { sb, user } = await client();
+  const fire = new Date(Date.now() + 5000).toISOString();
+  const { error } = await sb.from('push_reminders').insert({
+    device_id: deviceId(),
+    user_id: user.id,
+    key: `test:${Date.now()}`,
+    fire_at: fire,
+    title: 'StepsTime : rappel de test',
+    body: 'Les rappels application fermée fonctionnent sur cet appareil.',
+    url: './#/dashboard',
+  });
+  if (error) throw new Error(`Supabase : ${error.message}`);
+}

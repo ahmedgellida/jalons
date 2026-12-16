@@ -1,7 +1,7 @@
 // Rappel de revue hebdomadaire : au jour et à l'heure choisis (dimanche 19:00 par défaut), si la revue
 // de la semaine n'est pas enregistrée ; le lundi matin, rattrapage pour la semaine écoulée.
 // Le réglage est synchronisé (settings.reviewReminder) ; la notification passe par les rappels de l'appareil.
-import { addDays, startOfWeek, timeToMin, todayISO } from './dates';
+import { addDays, startOfWeek, timeToMin, toISO } from './dates';
 import { weekdayOf } from './capacity';
 import { reviewId, weekReview } from './review';
 import { prioritiesOf } from './priorities';
@@ -19,7 +19,7 @@ export const reviewReminderOf = (settings) => ({ ...DEFAULT_REVIEW_REMINDER, ...
 export function pendingReview(state, idx, now = new Date(), catchUpTime = '08:00') {
   const rr = reviewReminderOf(state.settings);
   if (!rr.enabled || !state.goals.length) return null;
-  const today = todayISO();
+  const today = toISO(now);
   const wd = weekdayOf(today);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const done = (week) => (state.reviews || []).some((r) => r.id === reviewId(week) || r.weekStart === week);

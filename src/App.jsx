@@ -5,6 +5,7 @@ import Sidebar from './components/Sidebar';
 import TimerWidget from './components/TimerWidget';
 import BackupBanner from './components/BackupBanner';
 import SyncManager from './components/SyncManager';
+import PushScheduler from './components/PushScheduler';
 import ReminderManager from './components/ReminderManager';
 import GoalFormModal from './components/GoalFormModal';
 import MilestoneFormModal from './components/MilestoneFormModal';
@@ -133,6 +134,7 @@ export default function App() {
       </div>
 
       <SyncManager />
+      <PushScheduler />
       <ReminderManager />
       <TimerWidget />
       {ModalComponent && <ModalComponent {...modal.props} onClose={closeModal} />}

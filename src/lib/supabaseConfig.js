@@ -7,3 +7,7 @@
 // ou « service_role ».
 export const SUPABASE_URL = 'https://tnurudebdhfxnaeiwdfx.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_PEOI4Hr3kTUlW8YqeLNdbg__6mMYg_P';
+
+// Clé publique VAPID des notifications push (publique par nature ; la clé privée correspondante
+// n'existe que dans les secrets de la fonction Supabase « send-reminders »).
+export const VAPID_PUBLIC_KEY = 'BN7JrH4Oz-Clvl6JVBCep67uNOlgfqZMXGcFPkatgxcf4jDzAI8Lj4DbqlTcPPcyUS0AOAa83OXZRKLb2l7LAIw';

@@ -1,0 +1,113 @@
+// Programme des rappels envoyés par le serveur (notifications push, application fermée).
+// Calculé sur l'appareil à partir des données synchronisées, pour les PUSH_DAYS prochains jours,
+// avec les réglages de rappel de l'appareil destinataire. Les clés reprennent celles des rappels
+// locaux (lib/reminders.js) : une notification locale et une notification push d'un même rappel
+// portent la même étiquette, la seconde remplace la première au lieu de s'y ajouter.
+import { addDays, fmtMinutes, toISO } from './dates';
+import { doneDates, habitsForDay } from './habits';
+import { pendingReview } from './reviewReminder';
+import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
+import { pendingReport, pendingTitle } from './monthlyReport';
+import { DEFAULT_REMINDERS, GRACE } from './reminders';
+
+export const PUSH_DAYS = 3;
+const open = (t) => t.status !== 'done' && t.status !== 'postponed';
+/** Instant local « date + HH:MM » (moins `minus` minutes). */
+const at = (date, time, minus = 0) => {
+  const d = new Date(`${date}T${time}:00`);
+  d.setMinutes(d.getMinutes() - minus);
+  return d;
+};
+
+/**
+ * Rappels à programmer : [{ key, fireAt (ISO UTC), title, body, url }], triés par heure.
+ * cfg : réglages de rappel de l'appareil (avance, résumé du matin, notifications discrètes).
+ */
+export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PUSH_DAYS) {
+  const c = { ...DEFAULT_REMINDERS, ...cfg };
+  const morning = c.morningTime || '08:00';
+  const today = toISO(now);
+  const minMs = now.getTime() - GRACE * 60000;
+  const out = [];
+  const push = (key, when, title, body, url) => {
+    if (when.getTime() >= minMs) out.push({ key, fireAt: when.toISOString(), title, body: body || '', url: url || './#/planner' });
+  };
+  const hDone = doneDates(state.habitLogs);
+  const announced = new Set(c.deadlineNotified || []);
+
+  for (let i = 0; i < days; i++) {
+    const date = addDays(today, i);
+    const tasks = state.tasks.filter((t) => t.date === date && open(t));
+
+    for (const t of tasks) {
+      if (!t.startTime) continue;
+      const goal = idx.goalById[t.goalId];
+      push(
+        `t:${t.id}:${t.startTime}`,
+        at(date, t.startTime, c.lead),
+        t.title,
+        [c.lead ? `À ${t.startTime} (dans ${c.lead} min)` : `Maintenant (${t.startTime})`, fmtMinutes(t.estimatedMinutes), goal?.title].filter(Boolean).join(' · ')
+      );
+    }
+
+    for (const h of habitsForDay(state, date)) {
+      if (!h.time || hDone[h.id]?.has(date)) continue;
+      push(`h:${h.id}:${date}`, at(date, h.time, c.lead), h.title, ['Habitude', `à ${h.time}`, h.minutes ? fmtMinutes(h.minutes) : null].filter(Boolean).join(' · '), './#/habits');
+    }
+
+    if (c.morning && tasks.length) {
+      const total = tasks.reduce((s, t) => s + (t.estimatedMinutes || 0), 0);
+      const first = tasks.filter((t) => t.startTime).sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+      push(
+        `m:${date}`,
+        at(date, morning),
+        `${tasks.length} tâche${tasks.length > 1 ? 's' : ''} aujourd'hui · ${fmtMinutes(total)}`,
+        first ? `Première : ${first.title} à ${first.startTime}` : tasks.slice(0, 3).map((t) => t.title).join(', ')
+      );
+    }
+
+    // Échéances : à l'heure du résumé du matin, les étapes et objectifs qui entrent dans un nouveau stade.
+    const dr = deadlineReminderOf(state.settings);
+    if (dr.enabled) {
+      const fresh = upcomingDeadlines(state, idx, date, dr.days).filter((d) => !announced.has(d.key));
+      const n = deadlineNotification(fresh);
+      if (n) {
+        fresh.forEach((d) => announced.add(d.key));
+        push(`dl:${date}`, at(date, morning), n.title, n.body, fresh.length === 1 ? `./#/goal/${fresh[0].goalId}` : './#/dashboard');
+      }
+    }
+
+    // Bilan du mois (et de l'année en janvier) : une fois, le premier matin où il est proposé.
+    const rep = pendingReport(state, idx, date);
+    const freshRep = rep && ((rep.month && c.reportNotified !== rep.month.ym) || (rep.year && c.yearNotified !== rep.year.year));
+    if (freshRep && !out.some((x) => x.key.startsWith('r:'))) {
+      push(`r:${rep.month?.ym || ''}:${rep.year?.year || ''}`, at(date, morning), pendingTitle(rep), (rep.year || rep.month).summary, rep.year ? './#/stats/report-year' : './#/stats/report');
+    }
+
+    // Revue hebdomadaire : au jour et à l'heure choisis, puis rattrapage le lundi matin.
+    const rt = state.settings?.reviewReminder?.time || '19:00';
+    for (const when of [at(date, rt), at(date, morning)]) {
+      const rv = pendingReview(state, idx, when, morning);
+      if (rv && !out.some((x) => x.key === `v:${rv.week}`)) push(`v:${rv.week}`, when, rv.title, rv.body, './#/review');
+    }
+  }
+
+  const sorted = out.sort((a, b) => a.fireAt.localeCompare(b.fireAt));
+  // Notifications discrètes : rien de vos données ne quitte l'appareil en clair.
+  if (c.pushDiscreet) {
+    return sorted.map((x) => ({ ...x, title: 'StepsTime', body: discreetBody(x.key, x.fireAt) }));
+  }
+  return sorted;
+}
+
+function discreetBody(key, fireAt) {
+  const hm = new Date(fireAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  if (key.startsWith('t:')) return `Une tâche commence bientôt (rappel de ${hm}).`;
+  if (key.startsWith('h:')) return `Une habitude est prévue (rappel de ${hm}).`;
+  if (key.startsWith('m:')) return 'Votre programme du jour est prêt.';
+  if (key.startsWith('dl:')) return 'Des échéances approchent.';
+  if (key.startsWith('r:')) return 'Votre bilan est disponible.';
+  if (key.startsWith('v:')) return "C'est l'heure de votre revue hebdomadaire.";
+  return 'Vous avez un rappel.';
+}
+

@@ -7,6 +7,8 @@ import { AlertTriangle, Bell, BellOff } from 'lucide-react';
 import { getReminderConfig, notifPermission, notifSupported, setReminderConfig, systemNotify } from '../lib/reminders';
 import { isIOS, isStandalone } from '../lib/install';
 import { Button, Field, inputCls } from './ui';
+import PushSection from './PushSection';
+import { disablePush } from '../lib/push';
 
 /** Section « Rappels » des paramètres (réglages propres à cet appareil). */
 export default function ReminderSection() {
@@ -73,12 +75,14 @@ export default function ReminderSection() {
                 size="sm"
                 onClick={() => {
                   save({ enabled: false });
+                  disablePush().catch(() => {});
                   setMsg('Rappels désactivés sur cet appareil.');
                 }}
               >
                 <BellOff className="h-3.5 w-3.5" /> Désactiver
               </Button>
             </div>
+            <PushSection cfg={cfg} save={save} />
           </>
         ) : (
           <Button size="sm" variant="primary" onClick={enable} disabled={iosNeedsInstall}>
@@ -181,8 +185,8 @@ export default function ReminderSection() {
           </span>
         </label>
         <p className="text-zinc-500">
-          Un rappel par tâche planifiée et par habitude avec une heure, et un résumé le matin. Ils fonctionnent tant que StepsTime est ouvert (onglet ou application, même en
-          arrière-plan) : le téléphone peut suspendre une application fermée depuis longtemps. Réglage propre à chaque appareil.
+          Un rappel par tâche planifiée et par habitude avec une heure, et un résumé le matin. Sans les rappels application fermée, ils fonctionnent tant que StepsTime est ouvert (onglet ou application, même
+          en arrière-plan). Réglage propre à chaque appareil.
         </p>
       </div>
     </section>
