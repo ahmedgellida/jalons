@@ -1,0 +1,23 @@
+{
+  "name": "Jalons — Objectifs & temps",
+  "short_name": "Jalons",
+  "description": "Objectifs, étapes, tâches programmées, suivi du temps et plan à long terme.",
+  "lang": "fr",
+  "id": "./",
+  "start_url": "./#/dashboard",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#fafafa",
+  "theme_color": "#6366f1",
+  "categories": ["productivity"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Planificateur", "url": "./#/planner" },
+    { "name": "Plan long terme", "url": "./#/plan" }
+  ]
+}
