@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, CalendarPlus, CalendarSync, ChevronLeft, ChevronRight, Inbox, Play, Plus, Repeat } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CalendarPlus, CalendarSync, ChevronLeft, ChevronRight, Inbox, Play, Plus, Repeat } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, TASK_STATUS } from '../lib/constants';
@@ -239,6 +239,9 @@ function Backlog({ anchor }) {
             <AlertTriangle className="h-4 w-4" /> En retard
             <span className="ml-auto text-xs tabular-nums">{overdue.length}</span>
           </h3>
+          <Button size="sm" variant="primary" className="mb-3 w-full justify-center" onClick={() => openModal('reschedule')}>
+            <CalendarClock className="h-3.5 w-3.5" /> Replanifier automatiquement
+          </Button>
           <div className="space-y-2">
             {overdue.map((t) => (
               <Item key={t.id} t={t} />

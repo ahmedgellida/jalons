@@ -49,6 +49,7 @@ export const DEFAULT_SETTINGS = {
   allocationPct: 60, // part du temps libre consacrée aux objectifs
   minSlot: 30, // créneau libre minimal pris en compte (min)
   sessionMax: 60, // durée maximale d'une session élémentaire (min)
+  reschedule: 'ask', // tâches en retard : 'ask' (proposer), 'auto' (à l'ouverture), 'off'
   // Horaires de prière calculés automatiquement (bloqués dans le temps disponible et le plan)
   prayers: { enabled: false, city: 'casablanca', duration: 15 },
   // Sauvegarde automatique dans un dossier synchronisé par Google Drive

@@ -14,6 +14,8 @@ import TimeEntryModal from './components/TimeEntryModal';
 import SettingsModal from './components/SettingsModal';
 import CommitmentFormModal from './components/CommitmentFormModal';
 import CalendarExportModal from './components/CalendarExportModal';
+import RescheduleModal from './components/RescheduleModal';
+import RescheduleBanner from './components/RescheduleBanner';
 import Dashboard from './views/Dashboard';
 import GoalsView from './views/GoalsView';
 import GoalDetail from './views/GoalDetail';
@@ -31,6 +33,7 @@ const MODALS = {
   settings: SettingsModal,
   commitment: CommitmentFormModal,
   calendar: CalendarExportModal,
+  reschedule: RescheduleModal,
 };
 
 // Navigation par hash : #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan
@@ -91,6 +94,7 @@ export default function App() {
 
           <div className="mx-auto max-w-7xl px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pt-8">
             <BackupBanner />
+            <RescheduleBanner />
             {route.view === 'dashboard' && <Dashboard />}
             {route.view === 'goals' && <GoalsView />}
             {route.view === 'goal' && !goalMissing && <GoalDetail key={route.goalId} goalId={route.goalId} />}
