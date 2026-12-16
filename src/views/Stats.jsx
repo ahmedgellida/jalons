@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  BarChart3, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock, Flame, Gauge, Info, Lightbulb, Repeat, Table2, Target, TrendingDown, TrendingUp,
+  BarChart3, CalendarDays, CheckCircle2, FileDown, ChevronLeft, ChevronRight, Clock, Flame, Gauge, Info, Lightbulb, Repeat, Table2, Target, TrendingDown, TrendingUp,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore, useUI } from '../store/store';
@@ -135,6 +135,9 @@ export default function Stats() {
           <p className="mt-1 text-sm text-zinc-500">Bilan du mois et tendance sur 6 mois.</p>
         </div>
         <div className="flex flex-wrap items-center gap-1">
+          <Button size="sm" onClick={() => openModal('report', { ym })} title="Aperçu et export PDF du bilan du mois">
+            <FileDown className="h-3.5 w-3.5" /> Bilan PDF
+          </Button>
           <Button size="sm" className="mr-2" onClick={() => openModal('estimate')} title="Ajuster les estimations selon le temps réellement passé">
             <Gauge className="h-3.5 w-3.5" /> Ajuster les estimations
           </Button>
