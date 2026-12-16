@@ -1,0 +1,119 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Bell, CalendarDays, Clock, Play, X } from 'lucide-react';
+import { useStore, useUI } from '../store/store';
+import { dueReminders, getLog, getReminderConfig, saveLog, systemNotify } from '../lib/reminders';
+import { Button, IconButton } from './ui';
+
+const TICK = 20000;
+const SNOOZE_MIN = 5;
+
+/**
+ * Vérifie les rappels toutes les 20 s (et au retour sur l'appli).
+ * Appli au premier plan : rappel dans la page ; sinon : notification système.
+ */
+export default function ReminderManager() {
+  const { state, idx, actions } = useStore();
+  const { navigate } = useUI();
+  const ref = useRef({ state, idx });
+  ref.current = { state, idx };
+  const [toasts, setToasts] = useState([]);
+
+  const check = useCallback(() => {
+    const cfg = getReminderConfig();
+    if (!cfg.enabled) return;
+    const log = getLog();
+    const due = dueReminders(ref.current.state, ref.current.idx, cfg, log);
+    if (!due.length) return;
+    for (const r of due) log[r.key] = 'sent';
+    saveLog(log);
+    const foreground = document.visibilityState === 'visible' && document.hasFocus();
+    for (const r of due) {
+      if (!foreground) systemNotify(r);
+    }
+    setToasts((ts) => [...ts.filter((t) => !due.some((r) => r.key === t.key)), ...due]);
+  }, []);
+
+  useEffect(() => {
+    check();
+    const id = setInterval(check, TICK);
+    const onVis = () => document.visibilityState === 'visible' && check();
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('focus', check);
+    window.addEventListener('jalons-reminders-changed', check);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('focus', check);
+      window.removeEventListener('jalons-reminders-changed', check);
+    };
+  }, [check]);
+
+  // Retire les rappels de tâches terminées ou supprimées entre-temps.
+  useEffect(() => {
+    setToasts((ts) => ts.filter((t) => t.kind !== 'task' || (idx.taskById[t.taskId] && idx.taskById[t.taskId].status !== 'done')));
+  }, [idx]);
+
+  const dismiss = (key) => setToasts((ts) => ts.filter((t) => t.key !== key));
+  const snooze = (key) => {
+    const log = getLog();
+    log[key] = Date.now() + SNOOZE_MIN * 60000;
+    saveLog(log);
+    dismiss(key);
+  };
+
+  if (!toasts.length) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4 sm:items-end" style={{ top: 'calc(0.75rem + env(safe-area-inset-top))' }}>
+      {toasts.slice(-3).map((t) => (
+        <div
+          key={t.key}
+          role="alert"
+          className="pointer-events-auto w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-3 shadow-lg dark:border-zinc-700 dark:bg-zinc-900"
+        >
+          <div className="flex items-start gap-3">
+            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+              {t.kind === 'task' ? <Bell className="h-4 w-4" /> : <CalendarDays className="h-4 w-4" />}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold">{t.title}</p>
+              <p className="text-xs text-zinc-500">{t.body}</p>
+            </div>
+            <IconButton title="Fermer" onClick={() => dismiss(t.key)}>
+              <X className="h-4 w-4" />
+            </IconButton>
+          </div>
+          <div className="mt-2 flex justify-end gap-2">
+            {t.kind === 'task' ? (
+              <>
+                <Button size="sm" onClick={() => snooze(t.key)}>
+                  <Clock className="h-3.5 w-3.5" /> +{SNOOZE_MIN} min
+                </Button>
+                <Button
+                  size="sm"
+                  variant="primary"
+                  onClick={() => {
+                    actions.startTimer(t.taskId);
+                    dismiss(t.key);
+                  }}
+                >
+                  <Play className="h-3.5 w-3.5" /> Démarrer
+                </Button>
+              </>
+            ) : (
+              <Button
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  navigate('planner');
+                  dismiss(t.key);
+                }}
+              >
+                Voir le planning
+              </Button>
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}

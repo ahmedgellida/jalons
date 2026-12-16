@@ -1,0 +1,111 @@
+// Rappels des tâches du jour.
+// Aucun serveur : les rappels sont calculés sur l'appareil tant que Jalons est ouvert
+// (onglet, fenêtre ou application installée encore active en arrière-plan).
+// Les réglages et l'historique restent propres à chaque appareil (non synchronisés).
+import { fmtMinutes, timeToMin, todayISO } from './dates';
+
+const CFG_KEY = 'jalons-reminders';
+const LOG_KEY = 'jalons-reminders-log';
+
+export const DEFAULT_REMINDERS = { enabled: false, lead: 5, morning: true, morningTime: '08:00' };
+/** Un rappel manqué de plus de GRACE minutes (appli fermée) n'est plus envoyé. */
+export const GRACE = 15;
+
+const read = (k, d) => {
+  try {
+    return JSON.parse(localStorage.getItem(k)) ?? d;
+  } catch {
+    return d;
+  }
+};
+
+export const getReminderConfig = () => ({ ...DEFAULT_REMINDERS, ...read(CFG_KEY, {}) });
+export const setReminderConfig = (cfg) => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+
+/** Historique : { clé: 'sent' | horodatage de report (ms) }, uniquement pour aujourd'hui. */
+export function getLog(today = todayISO()) {
+  const log = read(LOG_KEY, {});
+  return log.day === today ? log : { day: today };
+}
+export const saveLog = (log) => localStorage.setItem(LOG_KEY, JSON.stringify(log));
+
+export const notifSupported = () => typeof window !== 'undefined' && 'Notification' in window;
+export const notifPermission = () => (notifSupported() ? Notification.permission : 'unsupported');
+
+const open = (t) => t.status !== 'done' && t.status !== 'postponed';
+
+/**
+ * Rappels à envoyer maintenant.
+ * - une tâche datée du jour avec heure de début : entre (début − avance) et (début + GRACE) ;
+ * - le résumé du matin : entre l'heure choisie et 3 h après, s'il reste des tâches.
+ * Une entrée reportée revient à son heure de report, sans délai de grâce.
+ */
+export function dueReminders(state, idx, cfg, log, now = new Date()) {
+  if (!cfg.enabled) return [];
+  const today = todayISO();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const ms = now.getTime();
+  const out = [];
+  const ready = (key, inWindow) => {
+    const v = log[key];
+    if (v === 'sent') return false;
+    if (typeof v === 'number') return ms >= v;
+    return inWindow;
+  };
+
+  const todays = state.tasks.filter((t) => t.date === today && open(t));
+  for (const t of todays) {
+    if (!t.startTime || state.activeTimer?.taskId === t.id) continue;
+    const start = timeToMin(t.startTime);
+    const key = `t:${t.id}:${t.startTime}`;
+    if (!ready(key, nowMin >= start - cfg.lead && nowMin <= start + GRACE)) continue;
+    const goal = idx.goalById[t.goalId];
+    const delta = start - nowMin;
+    out.push({
+      key,
+      kind: 'task',
+      taskId: t.id,
+      title: t.title,
+      body: [
+        delta > 0 ? `Dans ${delta} min (${t.startTime})` : delta === 0 ? `Maintenant (${t.startTime})` : `Prévue à ${t.startTime}`,
+        fmtMinutes(t.estimatedMinutes),
+        goal?.title,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    });
+  }
+
+  if (cfg.morning && todays.length) {
+    const m = timeToMin(cfg.morningTime);
+    const key = `m:${today}`;
+    if (ready(key, nowMin >= m && nowMin <= m + 180)) {
+      const total = todays.reduce((s, t) => s + (t.estimatedMinutes || 0), 0);
+      const first = todays.filter((t) => t.startTime).sort((a, b) => a.startTime.localeCompare(b.startTime))[0];
+      out.push({
+        key,
+        kind: 'morning',
+        title: `${todays.length} tâche${todays.length > 1 ? 's' : ''} aujourd'hui · ${fmtMinutes(total)}`,
+        body: first ? `Première : ${first.title} à ${first.startTime}` : todays.slice(0, 3).map((t) => t.title).join(', '),
+      });
+    }
+  }
+  return out;
+}
+
+/** Notification système (via le service worker si possible : obligatoire sur Android). */
+export async function systemNotify({ key, title, body }) {
+  if (notifPermission() !== 'granted') return false;
+  const opts = { body, tag: key, icon: './icon-192.png', badge: './icon-192.png', data: { url: './#/planner' } };
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg) {
+      await reg.showNotification(title, opts);
+      return true;
+    }
+    new Notification(title, opts);
+    return true;
+  } catch {
+    return false;
+  }
+}

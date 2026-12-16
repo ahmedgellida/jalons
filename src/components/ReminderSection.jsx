@@ -1,0 +1,98 @@
+import { useState } from 'react';
+import { AlertTriangle, Bell, BellOff } from 'lucide-react';
+import { getReminderConfig, notifPermission, notifSupported, setReminderConfig, systemNotify } from '../lib/reminders';
+import { isIOS, isStandalone } from '../lib/install';
+import { Button, Field, inputCls } from './ui';
+
+/** Section « Rappels » des paramètres (réglages propres à cet appareil). */
+export default function ReminderSection() {
+  const [cfg, setCfg] = useState(getReminderConfig);
+  const [perm, setPerm] = useState(notifPermission);
+  const [msg, setMsg] = useState('');
+
+  const save = (patch) => {
+    const next = { ...cfg, ...patch };
+    setCfg(next);
+    setReminderConfig(next);
+    window.dispatchEvent(new Event('jalons-reminders-changed'));
+  };
+
+  const enable = async () => {
+    let p = notifPermission();
+    if (p === 'default') p = await Notification.requestPermission();
+    setPerm(p);
+    save({ enabled: true });
+    setMsg(p === 'granted' ? 'Rappels activés sur cet appareil.' : "Rappels activés dans l'application seulement (notifications système refusées).");
+  };
+
+  const iosNeedsInstall = isIOS() && !isStandalone();
+
+  return (
+    <section>
+      <h4 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+        <Bell className="h-3.5 w-3.5" /> Rappels des tâches du jour
+      </h4>
+      <div className="space-y-3 rounded-lg bg-zinc-50 p-3 text-xs dark:bg-zinc-800/60">
+        {cfg.enabled ? (
+          <>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Prévenir avant la tâche">
+                <select className={inputCls} value={cfg.lead} onChange={(e) => save({ lead: Number(e.target.value) })}>
+                  {[0, 5, 10, 15, 30].map((m) => (
+                    <option key={m} value={m}>
+                      {m ? `${m} min avant` : "À l'heure"}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Résumé du matin">
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" checked={cfg.morning} onChange={(e) => save({ morning: e.target.checked })} aria-label="Résumé du matin" />
+                  <input type="time" className={inputCls} value={cfg.morningTime} disabled={!cfg.morning} onChange={(e) => e.target.value && save({ morningTime: e.target.value })} />
+                </div>
+              </Field>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                onClick={async () => {
+                  const ok = await systemNotify({ key: 'test', title: 'Jalons : rappel de test', body: 'Les notifications fonctionnent sur cet appareil.' });
+                  setMsg(ok ? 'Notification de test envoyée.' : "Notification impossible : autorisez-les dans le navigateur (icône à gauche de l'adresse).");
+                }}
+              >
+                <Bell className="h-3.5 w-3.5" /> Tester
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  save({ enabled: false });
+                  setMsg('Rappels désactivés sur cet appareil.');
+                }}
+              >
+                <BellOff className="h-3.5 w-3.5" /> Désactiver
+              </Button>
+            </div>
+          </>
+        ) : (
+          <Button size="sm" variant="primary" onClick={enable} disabled={iosNeedsInstall}>
+            <Bell className="h-3.5 w-3.5" /> Activer les rappels sur cet appareil
+          </Button>
+        )}
+
+        {perm === 'denied' && (
+          <p className="flex gap-1.5 text-amber-700 dark:text-amber-400">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+            Notifications bloquées : les rappels s'affichent seulement dans l'application. Autorisez-les dans les réglages du site pour les recevoir en arrière-plan.
+          </p>
+        )}
+        {!notifSupported() && !iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Ce navigateur ne gère pas les notifications : rappels dans l'application seulement.</p>}
+        {iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Sur iPhone, installez d'abord Jalons sur l'écran d'accueil (Partager → Sur l'écran d'accueil), puis activez les rappels depuis l'application installée.</p>}
+        {msg && <p className="text-indigo-600 dark:text-indigo-400">{msg}</p>}
+        <p className="text-zinc-500">
+          Un rappel par tâche planifiée avec une heure, et un résumé le matin. Ils fonctionnent tant que Jalons est ouvert (onglet ou application, même en
+          arrière-plan) : le téléphone peut suspendre une application fermée depuis longtemps. Réglage propre à chaque appareil.
+        </p>
+      </div>
+    </section>
+  );
+}

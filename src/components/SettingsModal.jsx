@@ -5,6 +5,7 @@ import { useStore, migrate } from '../store/store';
 import { downloadBackup, folderPermission, forgetFolder, fsSupported, getFolder, pickFolder, writeBackup } from '../lib/backup';
 import { Button, Field, Modal, inputCls } from './ui';
 import SyncSection from './SyncSection';
+import ReminderSection from './ReminderSection';
 
 function BackupSection() {
   const { state, actions } = useStore();
@@ -179,6 +180,8 @@ export default function SettingsModal({ onClose }) {
           </div>
           <p className="mt-1.5 text-[11px] text-zinc-400">Une pause longue est proposée tous les 4 cycles de focus.</p>
         </section>
+
+        <ReminderSection />
 
         <SyncSection />
 
