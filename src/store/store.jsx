@@ -157,7 +157,8 @@ function spawnNextOccurrence(task) {
   const today = todayISO();
   let date = addDays(task.date || today, stepDays);
   while (date < today) date = addDays(date, stepDays);
-  return { ...task, id: uid(), date, status: 'planned', spawnedNext: false, createdAt: today };
+  if (task.until && date > task.until) return null; // fin de la récurrence (ex. échéance de l'objectif)
+  return { ...task, id: uid(), date, status: 'planned', spawnedNext: false, createdAt: today, doneAt: null };
 }
 
 export function reducer(state, a) {
@@ -249,7 +250,8 @@ export function reducer(state, a) {
       s = updTask(s, a.id, { status: a.status, doneAt: a.status === 'done' ? task.doneAt && task.status === 'done' ? task.doneAt : todayISO() : null });
       if (a.status === 'done' && task.recurrence !== 'none' && !task.spawnedNext) {
         s = updTask(s, a.id, { spawnedNext: true });
-        s = { ...s, tasks: [...s.tasks, spawnNextOccurrence(task)] };
+        const nextTask = spawnNextOccurrence(task);
+        if (nextTask) s = { ...s, tasks: [...s.tasks, nextTask] };
       }
       return syncMilestone(s, task.milestoneId);
     }

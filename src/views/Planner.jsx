@@ -159,7 +159,7 @@ function DayView({ date }) {
           title="Journée libre"
           text="Glissez ici une tâche « à programmer » ou créez-en une."
           action={
-            <Button variant="primary" size="sm" onClick={() => openModal('task', { defaults: { date, startTime: '09:00' } })} disabled={!state.goals.length}>
+            <Button variant="primary" size="sm" onClick={() => openModal('task', { defaults: { date, startTime: '09:00' } })}>
               <Plus className="h-3.5 w-3.5" /> Nouvelle tâche
             </Button>
           }
@@ -204,7 +204,6 @@ function WeekView({ days, onPickDay }) {
                 <IconButton
                   title="Ajouter une tâche ce jour"
                   className="!h-6 !w-6"
-                  disabled={!state.goals.length}
                   onClick={() => openModal('task', { defaults: { date: d, startTime: '09:00' } })}
                 >
                   <Plus />
@@ -343,7 +342,6 @@ export default function Planner() {
           </div>
           <Button
             variant="primary"
-            disabled={!state.goals.length}
             onClick={() => openModal('task', { defaults: { date: anchor, startTime: '09:00' } })}
           >
             <Plus className="h-4 w-4" /> Tâche

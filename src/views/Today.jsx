@@ -86,7 +86,7 @@ export default function Today() {
   const showNow = now >= dayStart && now <= dayEnd;
 
   const g = greeting(now);
-  const addTask = () => (state.goals.length ? openModal('task', { defaults: { date: T } }) : openModal('goal'));
+  const addTask = () => openModal('task', { defaults: { date: T } });
   const toggleTask = (t) => actions.setTaskStatus(t.id, t.status === 'done' ? 'planned' : 'done');
 
   return (

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store/store';
 import { RECURRENCE, TASK_STATUS } from '../lib/constants';
-import { slotLabel } from '../lib/dates';
+import { fmtDate, slotLabel } from '../lib/dates';
 import { Button, DurationInput, Field, Modal, inputCls } from './ui';
 
 export default function TaskFormModal({ task, defaults = {}, onClose }) {
@@ -9,21 +9,24 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
   const editing = Boolean(task);
   const [form, setForm] = useState(
     task || {
-      title: '', notes: '', goalId: defaults.goalId || state.goals[0]?.id || '', milestoneId: defaults.milestoneId || null,
-      date: defaults.date || null, startTime: defaults.startTime || null, estimatedMinutes: 60, status: 'planned', recurrence: 'none',
+      title: '', notes: '', goalId: defaults.goalId || '', milestoneId: defaults.milestoneId || null,
+      date: defaults.date || null, startTime: defaults.startTime || null, estimatedMinutes: 60, status: 'planned', recurrence: 'none', until: null,
     }
   );
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
   const milestones = idx.milestonesByGoal[form.goalId] || [];
+  const goal = form.goalId ? idx.goalById[form.goalId] : null;
+  const goals = state.goals.filter((g) => idx.goalStats[g.id]?.health !== 'done' || g.id === form.goalId);
 
   const submit = (e) => {
     e.preventDefault();
     if (!form.title.trim()) return setError('Le titre est obligatoire.');
-    if (!form.goalId) return setError('Créez d’abord un objectif pour y rattacher la tâche.');
     if (form.recurrence !== 'none' && !form.date) return setError('Une tâche récurrente doit avoir une date de départ.');
+    if (form.recurrence !== 'none' && form.until && form.until < form.date) return setError('La fin de la récurrence précède la date de départ.');
     const data = {
-      title: form.title.trim(), notes: form.notes, goalId: form.goalId, milestoneId: form.milestoneId || null,
+      title: form.title.trim(), notes: form.notes, goalId: form.goalId || null, milestoneId: (form.goalId && form.milestoneId) || null,
+      until: form.recurrence !== 'none' ? form.until || null : null,
       date: form.date || null, startTime: form.date && form.startTime ? form.startTime : null,
       estimatedMinutes: Number(form.estimatedMinutes) || 0, recurrence: form.recurrence,
     };
@@ -56,20 +59,21 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
           <input autoFocus className={inputCls} value={form.title} onChange={set('title')} placeholder="Ex. : Lire le chapitre 4" />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Objectif">
+          <Field label="Objectif (facultatif)">
             <select
               className={inputCls}
-              value={form.goalId}
+              value={form.goalId || ''}
               onChange={(e) => setForm((f) => ({ ...f, goalId: e.target.value, milestoneId: null }))}
             >
-              {state.goals.map((g) => (
+              <option value="">Aucun (tâche libre)</option>
+              {goals.map((g) => (
                 <option key={g.id} value={g.id}>{g.title}</option>
               ))}
             </select>
           </Field>
           <Field label="Étape">
-            <select className={inputCls} value={form.milestoneId || ''} onChange={(e) => set('milestoneId')(e.target.value || null)}>
-              <option value="">— Directement sur l'objectif —</option>
+            <select className={inputCls} value={form.milestoneId || ''} onChange={(e) => set('milestoneId')(e.target.value || null)} disabled={!form.goalId}>
+              <option value="">{form.goalId ? "— Directement sur l'objectif —" : '— Choisir un objectif —'}</option>
               {milestones.map((m, i) => (
                 <option key={m.id} value={m.id}>{i + 1}. {m.title}</option>
               ))}
@@ -98,12 +102,27 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
             </select>
           </Field>
           <Field label="Récurrence" hint={form.recurrence !== 'none' ? 'La prochaine occurrence est créée quand la tâche est terminée.' : undefined}>
-            <select className={inputCls} value={form.recurrence} onChange={set('recurrence')}>
+            <select
+              className={inputCls}
+              value={form.recurrence}
+              onChange={(e) => {
+                const v = e.target.value;
+                setForm((f) => ({ ...f, recurrence: v, until: v !== 'none' && !f.until && goal?.deadline ? goal.deadline : f.until }));
+              }}
+            >
               {Object.entries(RECURRENCE).map(([k, v]) => (
                 <option key={k} value={k}>{v.label}</option>
               ))}
             </select>
           </Field>
+          {form.recurrence !== 'none' && (
+            <Field
+              label="Jusqu'au (facultatif)"
+              hint={goal?.deadline ? (form.until === goal.deadline ? "Échéance de l'objectif." : `Échéance de l'objectif : ${fmtDate(goal.deadline)}.`) : 'Vide : sans fin.'}
+            >
+              <input type="date" className={inputCls} value={form.until || ''} min={form.date || undefined} onChange={(e) => set('until')(e.target.value || null)} />
+            </Field>
+          )}
         </div>
         <Field label="Notes">
           <textarea rows={2} className={inputCls} value={form.notes} onChange={set('notes')} />

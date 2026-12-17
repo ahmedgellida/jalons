@@ -52,14 +52,18 @@ export function Fab() {
   const { state } = useStore();
   const { route, openModal } = useUI();
   if (state.activeTimer) return null; // le chronomètre occupe déjà ce coin
-  const add = () =>
-    state.goals.length ? openModal('task', { defaults: route.view === 'today' ? { date: todayISO() } : route.view === 'goal' ? { goalId: route.goalId } : {} }) : openModal('goal');
+  const add = () => {
+    if (route.view === 'goals') return openModal('goal');
+    if (route.view === 'habits') return openModal('habit');
+    openModal('task', { defaults: route.view === 'today' ? { date: todayISO() } : route.view === 'goal' ? { goalId: route.goalId } : {} });
+  };
+  const label = route.view === 'goals' ? 'Nouvel objectif' : route.view === 'habits' ? 'Nouvelle habitude' : 'Nouvelle tâche';
   return (
     <button
       type="button"
       onClick={add}
-      aria-label={state.goals.length ? 'Nouvelle tâche' : 'Nouvel objectif'}
-      title={state.goals.length ? 'Nouvelle tâche' : 'Nouvel objectif'}
+      aria-label={label}
+      title={label}
       className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition-transform hover:bg-indigo-500 active:scale-95 lg:bottom-6 lg:right-6 bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
     >
       <Plus className="h-6 w-6" />

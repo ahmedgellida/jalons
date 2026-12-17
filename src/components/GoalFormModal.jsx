@@ -2,11 +2,76 @@ import { useState } from 'react';
 import { GripVertical, Plus, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, PRIORITIES } from '../lib/constants';
-import { addDays, todayISO } from '../lib/dates';
+import { addDays, fmtDate, todayISO } from '../lib/dates';
 import { Button, DurationInput, Field, IconButton, Modal, cx, inputCls } from './ui';
 
+const KINDS = [
+  ['once', 'Ponctuelle'],
+  ['daily', 'Chaque jour'],
+  ['weekly', 'Chaque semaine'],
+];
+
+/** Tâches à créer avec l'objectif : ponctuelles (datées ou à programmer) ou récurrentes jusqu'à l'échéance. */
+function GoalTasksEditor({ rows, setRows, startDate, deadline }) {
+  const set = (i, patch) => setRows((r) => r.map((x, j) => (j === i ? { ...x, ...patch } : x)));
+  const first = startDate > todayISO() ? startDate : todayISO();
+  return (
+    <div className="space-y-2">
+      {rows.map((r, i) => (
+        <div key={i} className="space-y-2 rounded-md border border-zinc-200 p-2 dark:border-zinc-800">
+          <div className="flex items-center gap-2">
+            <input className={cx(inputCls, 'flex-1')} value={r.title} placeholder={`Tâche ${i + 1}`} onChange={(e) => set(i, { title: e.target.value })} />
+            <IconButton title="Retirer" onClick={() => setRows((a) => a.filter((_, j) => j !== i))}>
+              <X />
+            </IconButton>
+          </div>
+          <div className="inline-flex w-full rounded-md border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+            {KINDS.map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => set(i, { kind: v, date: v === 'once' ? r.date : r.date || first })}
+                className={cx(
+                  'flex-1 rounded px-2 py-1 text-xs font-medium transition',
+                  r.kind === v ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                )}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <label className="text-xs text-zinc-500">
+              {r.kind === 'once' ? 'Date (facultatif)' : 'À partir du'}
+              <input type="date" className={inputCls} value={r.date || ''} min={startDate} max={deadline} onChange={(e) => set(i, { date: e.target.value })} />
+            </label>
+            <label className="text-xs text-zinc-500">
+              Heure (facultatif)
+              <input type="time" className={inputCls} value={r.startTime || ''} disabled={!r.date} onChange={(e) => set(i, { startTime: e.target.value })} />
+            </label>
+            <div className="col-span-2 text-xs text-zinc-500 sm:col-span-1">
+              Durée
+              <DurationInput value={r.minutes} onChange={(v) => set(i, { minutes: v })} />
+            </div>
+          </div>
+          <p className="text-[11px] text-zinc-400">
+            {r.kind === 'once'
+              ? r.date
+                ? `Le ${fmtDate(r.date, { weekday: 'long', day: 'numeric', month: 'long' })}.`
+                : 'Sans date : à programmer (le plan la placera).'
+              : `${r.kind === 'daily' ? 'Tous les jours' : 'Chaque semaine'} du ${fmtDate(r.date || first)} au ${fmtDate(deadline)} (échéance de l'objectif).`}
+          </p>
+        </div>
+      ))}
+      <Button size="sm" variant="ghost" onClick={() => setRows((a) => [...a, { title: '', kind: 'once', date: '', startTime: '', minutes: 60 }])}>
+        <Plus className="h-3.5 w-3.5" /> Ajouter une tâche
+      </Button>
+    </div>
+  );
+}
+
 export default function GoalFormModal({ goal, onClose }) {
-  const { actions } = useStore();
+  const { state, actions } = useStore();
   const { navigate } = useUI();
   const editing = Boolean(goal);
   const [form, setForm] = useState(
@@ -17,6 +82,7 @@ export default function GoalFormModal({ goal, onClose }) {
     }
   );
   const [steps, setSteps] = useState(['', '']);
+  const [taskRows, setTaskRows] = useState([]);
   const [error, setError] = useState('');
   const [reason, setReason] = useState('');
   const dateChanged = editing && goal.deadline && form.deadline && form.deadline !== goal.deadline;
@@ -26,15 +92,34 @@ export default function GoalFormModal({ goal, onClose }) {
     e.preventDefault();
     if (!form.title.trim()) return setError('Le titre est obligatoire.');
     if (form.deadline < form.startDate) return setError("L'échéance doit être postérieure à la date de début.");
+    const rows = taskRows.filter((r) => r.title.trim());
+    for (const r of rows) {
+      if (r.kind !== 'once' && !r.date) return setError(`« ${r.title.trim()} » : indiquez la date de départ de la récurrence.`);
+      if (r.date && (r.date < form.startDate || r.date > form.deadline)) return setError(`« ${r.title.trim()} » : la date doit être comprise dans la période de l'objectif.`);
+    }
     const data = { ...form, title: form.title.trim(), manualEstimateMinutes: Number(form.manualEstimateMinutes) || 0 };
+    let id = goal?.id;
     if (editing) {
       actions.updateGoal(goal.id, data, { source: 'manual', reason });
-      onClose();
+      // Récurrences calées sur l'ancienne échéance : suivent la nouvelle.
+      if (form.deadline !== goal.deadline)
+        for (const t of state.tasks)
+          if (t.goalId === goal.id && t.status !== 'done' && t.recurrence !== 'none' && t.until === goal.deadline) actions.updateTask(t.id, { until: form.deadline });
     } else {
-      const id = actions.addGoal(data, steps.map((s) => s.trim()).filter(Boolean));
-      onClose();
-      navigate('goal', id);
+      id = actions.addGoal(data, steps.map((s) => s.trim()).filter(Boolean));
     }
+    for (const r of rows)
+      actions.addTask({
+        goalId: id,
+        title: r.title.trim(),
+        date: r.date || null,
+        startTime: r.date && r.startTime ? r.startTime : null,
+        estimatedMinutes: Number(r.minutes) || 0,
+        recurrence: r.kind === 'once' ? 'none' : r.kind,
+        until: r.kind === 'once' ? null : form.deadline,
+      });
+    onClose();
+    if (!editing) navigate('goal', id);
   };
 
   return (
@@ -140,6 +225,13 @@ export default function GoalFormModal({ goal, onClose }) {
             </Button>
           </div>
         )}
+        <div>
+          <div className="mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-400">{editing ? 'Ajouter des tâches' : 'Tâches (facultatif)'}</div>
+          <p className="mb-2 text-[11px] text-zinc-400">
+            Ponctuelles, ou récurrentes chaque jour / chaque semaine pendant la période de l'objectif (jusqu'à son échéance).
+          </p>
+          <GoalTasksEditor rows={taskRows} setRows={setTaskRows} startDate={form.startDate} deadline={form.deadline} />
+        </div>
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
     </Modal>

@@ -69,6 +69,7 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
             <span className="inline-flex items-center gap-1">
               <Repeat className="h-3.5 w-3.5" />
               {RECURRENCE[task.recurrence].label}
+              {task.until && ` jusqu'au ${fmtDate(task.until)}`}
             </span>
           )}
           {showGoal && goal && (

@@ -105,7 +105,7 @@ export default function Dashboard() {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">Tableau de bord</h1>
         </div>
         <div className="flex gap-2">
-          <Button onClick={() => openModal('task')} disabled={!state.goals.length}>
+          <Button onClick={() => openModal('task')}>
             <Plus className="h-4 w-4" /> Tâche
           </Button>
           <Button variant="primary" onClick={() => openModal('goal')}>
