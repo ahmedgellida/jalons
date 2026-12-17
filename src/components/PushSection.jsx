@@ -56,7 +56,7 @@ export default function PushSection({ cfg, save }) {
                   disabled={busy}
                   onClick={() =>
                     act(async () => {
-                      window.dispatchEvent(new Event('jalons-push'));
+                      window.dispatchEvent(new Event('stepstime-push'));
                       await sendTestPush();
                     }, 'Test programmé : fermez StepsTime, la notification arrive dans la minute.')
                   }
@@ -76,7 +76,7 @@ export default function PushSection({ cfg, save }) {
                   act(async () => {
                     await enablePush();
                     setOn(true);
-                    window.dispatchEvent(new Event('jalons-push'));
+                    window.dispatchEvent(new Event('stepstime-push'));
                   }, 'Rappels serveur activés sur cet appareil.')
                 }
               >

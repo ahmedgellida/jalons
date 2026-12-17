@@ -179,7 +179,7 @@ export default function SyncSection() {
             chaque modification. Données chiffrées avec votre phrase secrète.
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="primary" onClick={() => window.dispatchEvent(new Event('jalons-sync'))}>
+            <Button size="sm" variant="primary" onClick={() => window.dispatchEvent(new Event('stepstime-sync'))}>
               <RefreshCw className="h-3.5 w-3.5" /> Synchroniser maintenant
             </Button>
             <Button

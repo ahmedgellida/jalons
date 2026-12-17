@@ -7,7 +7,7 @@ import { SYNCED_COLLECTIONS, applySnapshot, mergeSnapshots, snapshot } from '../
 import { DEFAULT_SETTINGS, RECURRENCE } from '../lib/constants';
 import { onProtected } from '../lib/reschedule';
 
-const STORAGE_KEY = 'jalons-app-state';
+const STORAGE_KEY = 'stepstime-app-state';
 
 export const uid = () =>
   globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`;

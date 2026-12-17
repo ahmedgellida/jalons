@@ -54,12 +54,12 @@ export default function ReminderManager() {
     const onVis = () => document.visibilityState === 'visible' && check();
     document.addEventListener('visibilitychange', onVis);
     window.addEventListener('focus', check);
-    window.addEventListener('jalons-reminders-changed', check);
+    window.addEventListener('stepstime-reminders-changed', check);
     return () => {
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('focus', check);
-      window.removeEventListener('jalons-reminders-changed', check);
+      window.removeEventListener('stepstime-reminders-changed', check);
     };
   }, [check]);
 

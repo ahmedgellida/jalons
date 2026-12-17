@@ -117,7 +117,7 @@ export default function GoalFormModal({ goal, onClose }) {
 
         {!editing && (
           <div>
-            <div className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Découper en étapes (jalons)</div>
+            <div className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Découper en étapes</div>
             <div className="space-y-2">
               {steps.map((s, i) => (
                 <div key={i} className="flex items-center gap-2">

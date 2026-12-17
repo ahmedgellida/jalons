@@ -59,7 +59,7 @@ export default function SyncManager() {
     run();
     const onVisible = () => document.visibilityState === 'visible' && run();
     window.addEventListener('focus', run);
-    window.addEventListener('jalons-sync', run);
+    window.addEventListener('stepstime-sync', run);
     window.addEventListener('online', run);
     document.addEventListener('visibilitychange', onVisible);
     const i = setInterval(run, 5 * 60000);
@@ -71,7 +71,7 @@ export default function SyncManager() {
     });
     return () => {
       window.removeEventListener('focus', run);
-      window.removeEventListener('jalons-sync', run);
+      window.removeEventListener('stepstime-sync', run);
       window.removeEventListener('online', run);
       document.removeEventListener('visibilitychange', onVisible);
       clearInterval(i);

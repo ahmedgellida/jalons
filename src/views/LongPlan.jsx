@@ -104,7 +104,7 @@ function MediumTerm({ items, idx }) {
   );
 }
 
-/** Long terme : mois par mois, heures par objectif et jalons attendus. */
+/** Long terme : mois par mois, heures par objectif et étapes attendues. */
 function LongTerm({ items, idx, plan, goals }) {
   const byMonth = groupBy(items, (p) => p.date.slice(0, 7));
   const msByMonth = {};
@@ -364,7 +364,7 @@ export default function LongPlan() {
         )}
         {tab !== 'long' && Object.keys(plan.milestoneEnd).length > 0 && (
           <Card className="mt-6 p-4">
-            <SectionTitle icon={Flag}>Jalons : dates d'atteinte prévues</SectionTitle>
+            <SectionTitle icon={Flag}>Étapes : dates d'atteinte prévues</SectionTitle>
             <ul className="grid gap-x-6 gap-y-1.5 text-sm md:grid-cols-2">
               {Object.entries(plan.milestoneEnd)
                 .sort((a, b) => a[1].localeCompare(b[1]))

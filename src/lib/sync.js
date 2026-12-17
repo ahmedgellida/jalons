@@ -12,10 +12,13 @@
 import { pullSupabase, pushSupabase } from './supabaseSync';
 
 export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments', 'reviews', 'protections', 'habits', 'habitLogs', 'priorities', 'dateChanges'];
-const GIST_FILE = 'jalons-sync.json';
-// Nom historique conservé (ancien nom de l'appli) : le gist existant est retrouvé par cette description.
-const GIST_DESCRIPTION = 'Jalons — synchronisation (données chiffrées)';
-const CONFIG_KEY = 'jalons-sync-config';
+const GIST_FILE = 'stepstime-sync.json';
+const GIST_DESCRIPTION = 'StepsTime — synchronisation (données chiffrées)';
+// Anciens noms (l'application s'appelait « Jalons ») : encore reconnus en lecture.
+const LEGACY_GIST_FILE = 'jalons-sync.json';
+const LEGACY_GIST_DESCRIPTION = 'Jalons — synchronisation (données chiffrées)';
+const APP_IDS = ['stepstime', 'jalons'];
+const CONFIG_KEY = 'stepstime-sync-config';
 const TOMBSTONE_TTL = 120 * 86400000; // 120 jours
 const API = 'https://api.github.com';
 
@@ -160,12 +163,12 @@ export async function encryptSnapshot(snap, passphrase, saltB64) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(passphrase, salt);
   const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(JSON.stringify({ ...snap, savedAt: Date.now() })));
-  return JSON.stringify({ app: 'jalons', format: 1, salt, iv: toB64(iv), data: toB64(data) });
+  return JSON.stringify({ app: 'stepstime', format: 1, salt, iv: toB64(iv), data: toB64(data) });
 }
 
 export async function decryptSnapshot(text, passphrase) {
   const box = JSON.parse(text);
-  if (box.app !== 'jalons') throw new Error('Fichier de synchronisation non reconnu.');
+  if (!APP_IDS.includes(box.app)) throw new Error('Fichier de synchronisation non reconnu.');
   const key = await deriveKey(passphrase, box.salt);
   try {
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(box.iv) }, key, fromB64(box.data));
@@ -193,7 +196,7 @@ async function gh(token, path, options = {}) {
 }
 
 async function readGistContent(token, gist) {
-  const file = gist.files?.[GIST_FILE];
+  const file = gist.files?.[GIST_FILE] || gist.files?.[LEGACY_GIST_FILE];
   if (!file) return null;
   if (!file.truncated) return file.content;
   const res = await fetch(file.raw_url, { headers: { Authorization: `Bearer ${token}` } });
@@ -204,7 +207,9 @@ async function readGistContent(token, gist) {
 export async function findGist(token) {
   for (let page = 1; page <= 10; page++) {
     const list = await gh(token, `/gists?per_page=100&page=${page}`);
-    const hit = list.find((g) => g.description === GIST_DESCRIPTION && g.files?.[GIST_FILE]);
+    const hit =
+      list.find((g) => g.description === GIST_DESCRIPTION && g.files?.[GIST_FILE]) ||
+      list.find((g) => g.description === LEGACY_GIST_DESCRIPTION && g.files?.[LEGACY_GIST_FILE]);
     if (hit) return hit.id;
     if (list.length < 100) return null;
   }

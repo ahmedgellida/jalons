@@ -1,3 +1,5 @@
+// En premier : reprend les données enregistrées sous l'ancien nom (« jalons-… »).
+import './lib/migrateKeys';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';

@@ -1,6 +1,6 @@
-# Lance l'application Jalons.
+# Lance l'application StepsTime.
 # Google Drive ne supporte pas node_modules (erreur EBADF) : le projet est synchronisé
-# vers un dossier local (%LOCALAPPDATA%\jalons) d'où il est installé et exécuté.
+# vers un dossier local (%LOCALAPPDATA%\stepstime) d'où il est installé et exécuté.
 #
 #   .\lancer.ps1          -> serveur de développement (http://localhost:5173)
 #   .\lancer.ps1 -Build   -> régénère dist\index.html (fichier unique, ouvrable par double-clic)
@@ -8,7 +8,7 @@ param([switch]$Build)
 
 $ErrorActionPreference = 'Stop'
 $src = $PSScriptRoot
-$dst = Join-Path $env:LOCALAPPDATA 'jalons'
+$dst = Join-Path $env:LOCALAPPDATA 'stepstime'
 New-Item -ItemType Directory -Force $dst | Out-Null
 
 foreach ($f in 'package.json', 'vite.config.js', 'tailwind.config.js', 'postcss.config.js', 'index.html') {

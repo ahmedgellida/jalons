@@ -23,7 +23,7 @@ export default function ReminderSection() {
     const next = { ...cfg, ...patch };
     setCfg(next);
     setReminderConfig(next);
-    window.dispatchEvent(new Event('jalons-reminders-changed'));
+    window.dispatchEvent(new Event('stepstime-reminders-changed'));
   };
 
   const enable = async () => {

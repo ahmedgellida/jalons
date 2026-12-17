@@ -6,8 +6,8 @@ param([string]$Message = "Mise à jour de l'application")
 
 $ErrorActionPreference = 'Stop'
 $src = $PSScriptRoot
-$repo = Join-Path $env:LOCALAPPDATA 'jalons-repo'
-$pages = Join-Path $env:LOCALAPPDATA 'jalons-pages'
+$repo = Join-Path $env:LOCALAPPDATA 'stepstime-repo'
+$pages = Join-Path $env:LOCALAPPDATA 'stepstime-pages'
 $trailer = "`n`nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 & (Join-Path $src 'lancer.ps1') -Build

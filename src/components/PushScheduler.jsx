@@ -31,8 +31,8 @@ export default function PushScheduler() {
       .catch(() => {})
       .finally(run);
     const onCfg = () => refreshDevice().catch(() => {}).finally(run);
-    window.addEventListener('jalons-reminders-changed', onCfg);
-    window.addEventListener('jalons-push', run);
+    window.addEventListener('stepstime-reminders-changed', onCfg);
+    window.addEventListener('stepstime-push', run);
     const i = setInterval(run, 30 * 60000);
     let was = supabaseReady();
     const unsub = subscribeStatus(() => {
@@ -41,8 +41,8 @@ export default function PushScheduler() {
       was = now;
     });
     return () => {
-      window.removeEventListener('jalons-reminders-changed', onCfg);
-      window.removeEventListener('jalons-push', run);
+      window.removeEventListener('stepstime-reminders-changed', onCfg);
+      window.removeEventListener('stepstime-push', run);
       clearInterval(i);
       unsub();
     };

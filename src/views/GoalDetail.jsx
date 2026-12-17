@@ -393,7 +393,7 @@ export default function GoalDetail({ goalId }) {
             <EmptyState
               icon={Flag}
               title="Aucune étape"
-              text="Découpez votre objectif en jalons pour suivre sa progression."
+              text="Découpez votre objectif en étapes pour suivre sa progression."
               action={<Button variant="primary" onClick={() => openModal('milestone', { goalId })}>Ajouter une étape</Button>}
             />
           )}

@@ -78,7 +78,7 @@ export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, now 
     const goal = idx.goalById[t.goalId];
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${t.id}@jalons`,
+      `UID:${t.id}@stepstime`,
       `DTSTAMP:${utcStamp(now)}`,
       `SEQUENCE:${Math.max(0, Math.floor((t.updatedAt || 0) / 1000) - 1700000000)}`,
       ...(span ? [`DTSTART:${utcStamp(span.start)}`, `DTEND:${utcStamp(span.end)}`] : [`DTSTART;VALUE=DATE:${dayStamp(t.date)}`, `DTEND;VALUE=DATE:${dayStamp(addDays(t.date, 1))}`]),
@@ -96,7 +96,7 @@ export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, now 
   return { text: lines.map(fold).join('\r\n') + '\r\n', count: tasks.length };
 }
 
-export function downloadICS(text, name = `jalons-${todayISO()}.ics`) {
+export function downloadICS(text, name = `stepstime-${todayISO()}.ics`) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;

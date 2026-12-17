@@ -2,10 +2,12 @@
 // (ex. G:\Mon Drive\app1\sauvegardes). Utilise l'API File System Access (Chrome / Edge) :
 // le dossier est choisi une fois, son « handle » est conservé dans IndexedDB.
 import { todayISO } from './dates';
+import { folderMigrated } from './migrateKeys';
 
-const DB_NAME = 'jalons-backup';
+const DB_NAME = 'stepstime-backup';
 const STORE = 'kv';
-const FILE_RE = /^jalons-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/;
+// Les anciennes sauvegardes « jalons-sauvegarde-… » comptent aussi dans la rotation.
+const FILE_RE = /^(stepstime|jalons)-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/;
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -28,11 +30,12 @@ async function idb(mode, fn) {
 
 export const fsSupported = () => typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 
-export const getFolder = () => idb('readonly', (s) => s.get('folder')).catch(() => null);
+export const getFolder = () =>
+  folderMigrated.then(() => idb('readonly', (s) => s.get('folder'))).catch(() => null);
 
 /** Ouvre le sélecteur de dossier (doit être appelé suite à un clic). */
 export async function pickFolder() {
-  const handle = await window.showDirectoryPicker({ id: 'jalons-backup', mode: 'readwrite' });
+  const handle = await window.showDirectoryPicker({ id: 'stepstime-backup', mode: 'readwrite' });
   await idb('readwrite', (s) => s.put(handle, 'folder'));
   return handle;
 }
@@ -49,23 +52,23 @@ export async function folderPermission(handle, request = false) {
 
 const serialize = (state) => JSON.stringify({ ...state, activeTimer: null, exportedAt: new Date().toISOString() }, null, 2);
 
-/** Écrit jalons-sauvegarde-AAAA-MM-JJ.json puis ne garde que les `keep` plus récentes. */
+/** Écrit stepstime-sauvegarde-AAAA-MM-JJ.json puis ne garde que les `keep` plus récentes. */
 export async function writeBackup(handle, state, keep = 8) {
-  const name = `jalons-sauvegarde-${todayISO()}.json`;
+  const name = `stepstime-sauvegarde-${todayISO()}.json`;
   const file = await handle.getFileHandle(name, { create: true });
   const w = await file.createWritable();
   await w.write(serialize(state));
   await w.close();
   const names = [];
   for await (const [n, entry] of handle.entries()) if (entry.kind === 'file' && FILE_RE.test(n)) names.push(n);
-  names.sort();
+  names.sort((a, b) => a.slice(-15).localeCompare(b.slice(-15))); // par date
   for (const old of names.slice(0, Math.max(0, names.length - keep))) await handle.removeEntry(old);
   return name;
 }
 
 /** Repli pour les navigateurs sans accès aux dossiers : téléchargement du fichier. */
 export function downloadBackup(state) {
-  const name = `jalons-sauvegarde-${todayISO()}.json`;
+  const name = `stepstime-sauvegarde-${todayISO()}.json`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([serialize(state)], { type: 'application/json' }));
   a.download = name;

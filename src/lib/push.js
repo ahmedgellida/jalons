@@ -11,7 +11,7 @@ import { VAPID_PUBLIC_KEY } from './supabaseConfig';
 import { getReminderConfig } from './reminders';
 import { upcomingPushes } from './pushSchedule';
 
-const DEVICE_KEY = 'jalons-device-id';
+const DEVICE_KEY = 'stepstime-device-id';
 
 export function deviceId() {
   let id = localStorage.getItem(DEVICE_KEY);

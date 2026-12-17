@@ -60,7 +60,7 @@ Durée : environ 10 minutes, une seule fois. Il faut que la synchronisation Supa
 Trois fichiers servent ici :
 - `supabase/push.sql` : les tables, la planification et la sécurité (dans le dépôt, sans secret) ;
 - `supabase/functions/send-reminders/index.ts` : la fonction qui envoie les notifications ;
-- dans `%LOCALAPPDATA%\jalons-secrets\` (sur le PC seulement, **jamais publiés**) :
+- dans `%LOCALAPPDATA%\stepstime-secrets\` (sur le PC seulement, **jamais publiés**) :
   - `push-activation.sql` : le secret partagé entre la base et la fonction ;
   - `secrets-fonction.txt` : les 3 secrets à saisir dans Supabase.
 

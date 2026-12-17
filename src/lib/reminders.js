@@ -8,8 +8,8 @@ import { pendingReport, pendingTitle } from './monthlyReport';
 import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
 
-const CFG_KEY = 'jalons-reminders';
-const LOG_KEY = 'jalons-reminders-log';
+const CFG_KEY = 'stepstime-reminders';
+const LOG_KEY = 'stepstime-reminders-log';
 
 export const DEFAULT_REMINDERS = { enabled: false, lead: 5, morning: true, morningTime: '08:00' };
 /** Un rappel manqué de plus de GRACE minutes (appli fermée) n'est plus envoyé. */

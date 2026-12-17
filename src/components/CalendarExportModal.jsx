@@ -5,7 +5,7 @@ import { PERIODS, buildICS, downloadICS, exportableTasks } from '../lib/ics';
 import { fmtDate, fmtMinutes } from '../lib/dates';
 import { Button, Field, Modal, inputCls } from './ui';
 
-const PREF_KEY = 'jalons-ics-prefs';
+const PREF_KEY = 'stepstime-ics-prefs';
 const loadPrefs = () => {
   try {
     return { days: 30, lead: 5, allDay: false, ...JSON.parse(localStorage.getItem(PREF_KEY)) };

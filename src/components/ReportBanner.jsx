@@ -5,7 +5,7 @@ import { pendingReport, pendingTitle, previousMonth } from '../lib/monthlyReport
 import { todayISO } from '../lib/dates';
 import { Button, IconButton } from './ui';
 
-const LATER_KEY = 'jalons-report-later';
+const LATER_KEY = 'stepstime-report-later';
 
 /**
  * Rappel des bilans : du 1er au 7, propose le bilan du mois écoulé (et en janvier celui de l'année)

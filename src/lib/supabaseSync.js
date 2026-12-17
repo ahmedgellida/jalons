@@ -29,7 +29,7 @@ export async function getClient(cfg) {
   if (!client || clientId !== `${url}|${key}`) {
     const { createClient } = await import('@supabase/supabase-js');
     client = createClient(url, key, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'jalons-supabase-auth' },
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false, storageKey: 'stepstime-supabase-auth' },
     });
     clientId = `${url}|${key}`;
   }
