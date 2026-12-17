@@ -3,6 +3,7 @@ import { Bell, CalendarDays, Check, ClipboardCheck, Clock, Flag, Play, Repeat, X
 import { useStore, useUI } from '../store/store';
 import { alarmInApp, dueReminders, getLog, getReminderConfig, parseReminderKey, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
 import { todayISO } from '../lib/dates';
+import { noteDelivered, noteTick } from '../lib/missedAlerts';
 import { Button, IconButton } from './ui';
 
 const TICK = 20000;
@@ -22,9 +23,12 @@ export default function ReminderManager() {
   const check = useCallback(() => {
     const cfg = getReminderConfig();
     if (!cfg.enabled) return;
+    noteTick(ref.current.state);
     const log = getLog();
     const due = dueReminders(ref.current.state, ref.current.idx, cfg, log);
     if (!due.length) return;
+    noteDelivered(due.map((r) => r.key));
+    window.dispatchEvent(new Event('stepstime-alert-delivered'));
     for (const r of due) log[r.key] = 'sent';
     saveLog(log);
     // Bilan mensuel : une seule notification par mois sur cet appareil.

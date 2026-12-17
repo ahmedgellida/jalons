@@ -31,6 +31,7 @@ import DateCheckBanner from './components/DateCheckBanner';
 import AccountModal from './components/Account';
 import NotSyncedBanner from './components/NotSyncedBanner';
 import AlertsBanner from './components/AlertsBanner';
+import MissedAlertsBanner from './components/MissedAlertsBanner';
 import Dashboard from './views/Dashboard';
 import Today from './views/Today';
 import AlertStack from './components/AlertStack';
@@ -156,6 +157,7 @@ export default function App() {
           <div className="mx-auto max-w-7xl px-4 pb-40 pt-5 sm:px-6 lg:px-8 lg:pt-8">
             <AlertStack>
               <AlertsBanner />
+              <MissedAlertsBanner />
               <RescheduleBanner />
               <DepartureBanner />
               <DateCheckBanner />

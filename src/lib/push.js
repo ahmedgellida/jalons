@@ -155,6 +155,15 @@ export async function syncPushSchedule(state, idx, now = new Date()) {
   return n;
 }
 
+/** Clés des rappels envoyés par le serveur à cet appareil depuis 2 jours (rappel de secours). */
+export async function sentKeys() {
+  const { sb } = await client();
+  const since = new Date(Date.now() - 50 * 3600000).toISOString();
+  const { data, error } = await sb.from('push_reminders').select('key').eq('device_id', deviceId()).not('sent_at', 'is', null).gte('fire_at', since).limit(500);
+  if (error) throw new Error(error.message);
+  return (data || []).map((r) => r.key);
+}
+
 /** Rappel de test : envoyé par le serveur dans la minute, même application fermée. */
 export async function sendTestPush() {
   const { sb, user } = await client();
