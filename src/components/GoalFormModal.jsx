@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { GripVertical, Loader2, Plus, Sparkles, X } from 'lucide-react';
 import { uid, useStore, useUI } from '../store/store';
-import { AiError, getAiKey, getAiModel, AI_MODELS, looksLikeKey, setAiKey, suggestGoalPlan } from '../lib/ai';
+import { AiError, getAiKey, getAiModel, getAiProvider, modelLabel, providerName, PROVIDERS, looksLikeKey, setAiKey, suggestGoalPlan } from '../lib/ai';
 import { effectiveProtections, weeklyCapacity } from '../lib/capacity';
 import { effectiveHabits } from '../lib/habits';
 import { CATEGORIES, PRIORITIES } from '../lib/constants';
@@ -121,7 +121,7 @@ function AiPlanEditor({ plan, setPlan, startDate, deadline }) {
       ))}
       <p className="text-[11px] text-zinc-400">
         {plan.milestones.length} étapes · {plan.milestones.reduce((s, m) => s + m.tasks.length, 0)} tâches · ~{fmtMinutes(total)} de travail ponctuel
-        {plan.cost != null ? ` · coût de la proposition : ${fmtUsd(plan.cost)} (${AI_MODELS[plan.modelId]?.label.split(' (')[0] || plan.model})` : ''}
+        {plan.cost != null ? ` · coût de la proposition : ${plan.cost === 0 ? 'gratuit' : fmtUsd(plan.cost)} (${modelLabel(plan.model || plan.modelId, plan.provider)})` : ''}
       </p>
     </div>
   );
@@ -150,10 +150,11 @@ export default function GoalFormModal({ goal, onClose }) {
     setAiState({ busy: true, error: '' });
     try {
       const cap = weeklyCapacity(state.commitments || [], state.settings, undefined, effectiveProtections(state), effectiveHabits(state));
-      const modelId = getAiModel();
-      const res = await suggestGoalPlan(form, { weeklyMinutes: cap.goalMin, existingSteps: steps.map((s) => s.trim()).filter(Boolean) }, { model: modelId });
+      const provider = getAiProvider();
+      const modelId = getAiModel(provider);
+      const res = await suggestGoalPlan(form, { weeklyMinutes: cap.goalMin, existingSteps: steps.map((s) => s.trim()).filter(Boolean) }, { provider, model: modelId });
       if (!res.milestones.length) throw new AiError('empty', 'Aucune étape proposée : précisez la description et relancez.');
-      setAiPlan({ ...res, modelId, milestones: res.milestones.map((m) => ({ ...m, id: uid() })) });
+      setAiPlan({ ...res, modelId, provider, milestones: res.milestones.map((m) => ({ ...m, id: uid() })) });
       setAiState({ busy: false, error: '' });
     } catch (err) {
       setAiState({ busy: false, error: err instanceof AiError && err.code === 'nokey' ? 'nokey' : err.message });
@@ -311,15 +312,15 @@ export default function GoalFormModal({ goal, onClose }) {
             </div>
             {!aiPlan && !aiState.error && (
               <p className="mt-1 text-[11px] text-zinc-500">
-                À partir du titre, de la description et des dates, avec votre temps disponible. Utilise votre clé API Anthropic : coût à votre charge (quelques centimes).
+                À partir du titre, de la description et des dates, avec votre temps disponible. Utilise votre clé API (fournisseur choisi dans Paramètres → Assistant IA) : gratuit chez Gemini, Groq ou OpenRouter, sinon quelques centimes à votre charge.
               </p>
             )}
             {aiState.error === 'nokey' ? (
               <div className="mt-2 space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
                 <p>
-                  Collez votre clé API Anthropic (créée sur{' '}
-                  <a className="text-indigo-600 hover:underline dark:text-indigo-400" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">
-                    console.anthropic.com
+                  Collez votre clé API {providerName()} (créée sur{' '}
+                  <a className="text-indigo-600 hover:underline dark:text-indigo-400" href={PROVIDERS[getAiProvider()].keyUrl} target="_blank" rel="noreferrer">
+                    {new URL(PROVIDERS[getAiProvider()].keyUrl).host}
                   </a>
                   ). Elle reste sur cet appareil ; modèle et clé se règlent dans Paramètres → Assistant IA.
                 </p>

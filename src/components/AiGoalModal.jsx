@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Flag, Loader2, Sparkles } from 'lucide-react';
 import { useStore } from '../store/store';
-import { AI_MODELS, AiError, getAiKey, getAiModel, looksLikeKey, setAiKey, suggestGoalUpdate, suggestMilestoneTasks } from '../lib/ai';
+import { AiError, getAiKey, getAiModel, getAiProvider, modelLabel, providerName, PROVIDERS, looksLikeKey, setAiKey, suggestGoalUpdate, suggestMilestoneTasks } from '../lib/ai';
 import { effectiveProtections, weeklyCapacity } from '../lib/capacity';
 import { effectiveHabits } from '../lib/habits';
 import { fmtDate, fmtMinutes, todayISO } from '../lib/dates';
@@ -66,17 +66,19 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
     try {
       const cap = weeklyCapacity(state.commitments || [], state.settings, undefined, effectiveProtections(state), effectiveHabits(state));
       const ctx = { weeklyMinutes: cap.goalMin, instructions: instructions.trim(), replace };
-      const modelId = getAiModel();
+      const provider = getAiProvider();
+      const modelId = getAiModel(provider);
       if (milestone) {
-        const r = await suggestMilestoneTasks(goal, milestone, idx, ctx, { model: modelId });
+        const r = await suggestMilestoneTasks(goal, milestone, idx, ctx, { provider, model: modelId });
         if (!r.tasks.length) throw new AiError('empty', 'Aucune tâche proposée : ajoutez des précisions et relancez.');
-        setPlan({ ...r, modelId, newDate: r.targetDate !== milestone.targetDate, replace });
+        setPlan({ ...r, modelId, provider, newDate: r.targetDate !== milestone.targetDate, replace });
       } else {
-        const r = await suggestGoalUpdate(goal, idx, ctx, { model: modelId });
+        const r = await suggestGoalUpdate(goal, idx, ctx, { provider, model: modelId });
         if (!r.milestones.length) throw new AiError('empty', "L'IA estime que le plan actuel suffit : rien à ajouter.");
         setPlan({
           ...r,
           modelId,
+          provider,
           milestones: r.milestones.map((m) => ({ ...m, on: true, newDate: Boolean(m.milestoneId) && m.targetDate !== idx.milestoneById[m.milestoneId]?.targetDate })),
         });
       }
@@ -157,7 +159,7 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
               {milestone
                 ? "L'IA reçoit l'objectif, cette étape, ses tâches faites et restantes, et votre temps disponible. Elle propose les tâches manquantes et, si besoin, une nouvelle date."
                 : "L'IA reçoit l'objectif, ses étapes, leur avancement et leurs tâches, et votre temps disponible. Elle propose ce qui manque : tâches à ajouter, nouvelles étapes, dates à revoir."}{' '}
-              Coût à votre charge (clé API Anthropic), en général quelques centimes.
+              Avec votre clé API ({providerName()}) : {PROVIDERS[getAiProvider()].free ? 'offre gratuite, nombre de demandes limité' : 'coût à votre charge, en général quelques centimes'}.
             </p>
             {milestone && (
               <label className="flex items-start gap-2 text-sm">
@@ -188,9 +190,9 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
         {error === 'nokey' ? (
           <div className="space-y-1.5 text-xs">
             <p>
-              Collez votre clé API Anthropic (créée sur{' '}
-              <a className="text-indigo-600 hover:underline dark:text-indigo-400" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">
-                console.anthropic.com
+              Collez votre clé API {providerName()} (créée sur{' '}
+              <a className="text-indigo-600 hover:underline dark:text-indigo-400" href={PROVIDERS[getAiProvider()].keyUrl} target="_blank" rel="noreferrer">
+                {new URL(PROVIDERS[getAiProvider()].keyUrl).host}
               </a>
               ). Elle reste sur cet appareil.
             </p>
@@ -290,7 +292,7 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
                   .filter((t) => !t.off && t.recurrence === 'none')
                   .reduce((s, t) => s + t.minutes, 0)
               )}{' '}
-              ponctuelles) · coût : {fmtUsd(plan.cost)} ({AI_MODELS[plan.modelId]?.label.split(' (')[0] || plan.model}) · les dates changées sont tracées dans l'historique des reports.
+              ponctuelles) · coût : {plan.cost === 0 ? 'gratuit' : fmtUsd(plan.cost)} ({modelLabel(plan.model || plan.modelId, plan.provider)}) · les dates changées sont tracées dans l'historique des reports.
             </p>
             <Button size="sm" variant="ghost" onClick={() => setPlan(null)}>
               ← Modifier la demande
