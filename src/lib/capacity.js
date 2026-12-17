@@ -2,7 +2,7 @@
 // Les intervalles sont exprimés en minutes depuis minuit : [début, fin[.
 import { addDays, parseISO, timeToMin, todayISO, weekDays } from './dates';
 import { prayerIntervals } from './prayer';
-import { habitIntervals } from './habits';
+import { habitIntervals, inPause } from './habits';
 
 /** 0 = lundi … 6 = dimanche */
 export const weekdayOf = (iso) => (parseISO(iso).getDay() + 6) % 7;
@@ -86,7 +86,11 @@ export const prayerBusy = (iso, settings) => prayerIntervals(iso, settings).map(
 export function protectedIntervals(protections = [], iso) {
   const out = [];
   const applies = (p, date) =>
-    p.kind === 'dates' ? date >= p.from && date <= (p.to || p.from) : (p.days || []).includes(weekdayOf(date));
+    p.kind === 'dates'
+      ? p.yearly
+        ? inPause({ from: p.from, to: p.to || p.from, yearly: true }, date)
+        : date >= p.from && date <= (p.to || p.from)
+      : (p.days || []).includes(weekdayOf(date));
   const prev = addDays(iso, -1);
   for (const p of protections) {
     if (p.allDay) {
@@ -102,6 +106,35 @@ export function protectedIntervals(protections = [], iso) {
       if (e > 0 && applies(p, prev)) out.push([0, e, p]);
     }
   }
+  return out;
+}
+
+/**
+ * Protections effectives : celles de l'utilisateur + les périodes communes (settings.habitPauses)
+ * marquées « tâches aussi » (tasks !== false), vues comme des journées entières protégées.
+ * Résultat mis en cache par état (référence stable tant que rien ne change).
+ */
+const protCache = new WeakMap();
+export function effectiveProtections(state) {
+  const own = state?.protections || [];
+  const shared = (state?.settings?.habitPauses || []).filter((p) => p.tasks !== false && p.from && p.to);
+  if (!shared.length) return own;
+  const hit = protCache.get(own);
+  if (hit && hit.src === state.settings.habitPauses) return hit.out;
+  const out = [
+    ...own,
+    ...shared.map((p, i) => ({
+      id: `shared:${i}:${p.from}`,
+      title: p.label || 'Période commune',
+      kind: 'dates',
+      allDay: true,
+      from: p.from,
+      to: p.to,
+      yearly: Boolean(p.yearly),
+      shared: true,
+    })),
+  ];
+  protCache.set(own, { src: state.settings.habitPauses, out });
   return out;
 }
 

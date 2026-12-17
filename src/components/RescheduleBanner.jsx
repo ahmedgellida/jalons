@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CalendarClock, CalendarCheck, Gauge, Scissors, ShieldCheck, Undo2, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
+import { effectiveProtections } from '../lib/capacity';
 import { movesToPatches, overdueTasks, protectedConflicts, reschedule } from '../lib/reschedule';
 import { announceReschedule, onReschedule } from '../lib/rescheduleEvents';
 import { buildSplit, splitCandidates } from '../lib/split';
@@ -78,7 +79,7 @@ export default function RescheduleBanner() {
   }, [mode, paused, overdue.length, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Temps protégés : quand une protection est ajoutée ou modifiée (ici ou sur un autre appareil).
-  const sig = signature(state.protections);
+  const sig = signature(effectiveProtections(state));
   const prevSig = useRef(sig);
   useEffect(() => {
     if (prevSig.current === sig) return;

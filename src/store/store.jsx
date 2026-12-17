@@ -6,6 +6,7 @@ import { buildIndex, timerElapsed } from '../lib/calc';
 import { SYNCED_COLLECTIONS, applySnapshot, mergeSnapshots, snapshot } from '../lib/sync';
 import { DEFAULT_SETTINGS, RECURRENCE } from '../lib/constants';
 import { onProtected } from '../lib/reschedule';
+import { effectiveProtections } from '../lib/capacity';
 
 const STORAGE_KEY = 'stepstime-app-state';
 
@@ -85,7 +86,7 @@ function loadState() {
 const withKeep = (state, task, patch) => {
   if (!('date' in patch) && !('startTime' in patch) && !('estimatedMinutes' in patch)) return patch;
   const next = { ...task, ...patch };
-  return { ...patch, keepProtected: Boolean(onProtected(state.protections, next)) };
+  return { ...patch, keepProtected: Boolean(onProtected(effectiveProtections(state), next)) };
 };
 const updTask = (s, id, patch) => ({ ...s, tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) });
 

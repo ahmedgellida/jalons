@@ -14,7 +14,7 @@
 //    En cas de concurrence, le plus en retard (pondéré par la priorité) passe d'abord.
 //    Les tâches sont découpées en sessions élémentaires (≤ sessionMax).
 import { addDays, diffDays, minToTime, timeToMin, todayISO } from './dates';
-import { blockedIntervals, freeSlots, total, weekdayOf } from './capacity';
+import { blockedIntervals, freeSlots, total, weekdayOf, effectiveProtections } from './capacity';
 import { effectiveHabits } from './habits';
 
 const WEIGHT = { low: 1, medium: 1.25, high: 1.6, critical: 2 };
@@ -145,7 +145,7 @@ export function generatePlan(state, idx, options = {}) {
   const active = () => goals.filter((g) => queues[g.id].length);
 
   for (let date = start, k = 0; active().length && date <= limit; date = addDays(date, 1), k++) {
-    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, state.protections, effectiveHabits(state))]);
+    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, effectiveProtections(state), effectiveHabits(state))]);
     if (date === today) {
       slots = slots.map(([a, b]) => [Math.max(a, nowMin), b]).filter(([a, b]) => b - a >= settings.minSlot);
     }

@@ -3,7 +3,7 @@ import { AlertTriangle, CalendarClock, ShieldCheck, CalendarPlus, CalendarSync, 
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, TASK_STATUS } from '../lib/constants';
-import { protectedIntervals } from '../lib/capacity';
+import { effectiveProtections, protectedIntervals } from '../lib/capacity';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
@@ -77,7 +77,7 @@ function DropZone({ date, children, className }) {
 /** Temps protégés d'un jour (le plan n'y place rien). */
 function ProtectedChips({ date, compact = false }) {
   const { state } = useStore();
-  const prot = protectedIntervals(state.protections, date);
+  const prot = protectedIntervals(effectiveProtections(state), date);
   if (!prot.length) return null;
   return (
     <div className={cx('flex flex-wrap gap-1', compact && 'mb-1.5 px-1')}>
@@ -109,7 +109,7 @@ function DayView({ date }) {
   const timed = tasks.filter((t) => t.startTime);
   const untimed = tasks.filter((t) => !t.startTime);
   const planned = tasks.reduce((s, t) => s + t.estimatedMinutes, 0);
-  const prot = protectedIntervals(state.protections, date);
+  const prot = protectedIntervals(effectiveProtections(state), date);
 
   return (
     <DropZone date={date} className="space-y-4 rounded-xl transition">

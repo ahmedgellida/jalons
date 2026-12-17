@@ -1,6 +1,6 @@
 // Calculs de la revue hebdomadaire : prévu vs réalisé, précision des estimations, recommandations.
 import { diffDays, fmtHours, todayISO, weekDays } from './dates';
-import { weeklyCapacity } from './capacity';
+import { weeklyCapacity, effectiveProtections } from './capacity';
 import { habitTimeEntries } from './calc';
 import { effectiveHabits } from './habits';
 
@@ -59,7 +59,7 @@ export function weekReview(state, idx, weekStart, today = todayISO()) {
     })
     .filter((r) => r.planned || r.actualMin);
 
-  const weekCapacity = weeklyCapacity(state.commitments || [], state.settings, weekStart, state.protections, effectiveHabits(state));
+  const weekCapacity = weeklyCapacity(state.commitments || [], state.settings, weekStart, effectiveProtections(state), effectiveHabits(state));
   // Capacité au prorata des jours écoulés pour la semaine en cours.
   const capacity = weekCapacity.days.slice(0, elapsedDays).reduce((s, d) => s + d.plannableMin, 0) * (state.settings.allocationPct / 100);
 

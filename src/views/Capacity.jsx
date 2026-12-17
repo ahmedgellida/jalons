@@ -2,9 +2,9 @@ import { CalendarRange, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck,
 import { PROTECTION_PRESETS } from '../components/ProtectionFormModal';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
-import { commitmentIntervals, commitmentWeeklyMinutes, weeklyCapacity } from '../lib/capacity';
+import { commitmentIntervals, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
 import { fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
-import { effectiveHabits } from '../lib/habits';
+import { effectiveHabits, pauseLabel } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
 import { Badge, Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 
@@ -150,7 +150,8 @@ export default function Capacity() {
   const { openModal, navigate } = useUI();
   const { commitments, settings } = state;
   const protections = state.protections || [];
-  const cap = weeklyCapacity(commitments, settings, undefined, protections, effectiveHabits(state));
+  const sharedProt = effectiveProtections(state).filter((p) => p.shared);
+  const cap = weeklyCapacity(commitments, settings, undefined, effectiveProtections(state), effectiveHabits(state));
   const T = todayISO();
   const setSetting = (k, num) => (e) => actions.updateSettings({ [k]: num ? Math.max(0, Number(e.target.value) || 0) : e.target.value });
 
@@ -281,6 +282,19 @@ export default function Capacity() {
             <p className="-mt-1 mb-3 text-xs text-zinc-500">
               Temps libre que vous réservez (repos, famille, congés) : ni le plan ni la replanification n'y placent de tâche.
             </p>
+            {sharedProt.length > 0 && (
+              <p className="mb-2 flex flex-wrap items-center gap-1 text-xs text-zinc-500">
+                <span className="font-medium text-zinc-600 dark:text-zinc-300">Périodes communes :</span>
+                {sharedProt.map((p) => (
+                  <span key={p.id} className="rounded bg-sky-50 px-1.5 py-0.5 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
+                    {pauseLabel({ ...p, label: p.title })}
+                  </span>
+                ))}
+                <a href="#/habits" className="text-indigo-600 hover:underline dark:text-indigo-400">
+                  modifier (page Habitudes)
+                </a>
+              </p>
+            )}
             {protections.length > 0 && (
               <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
                 {protections.map((p) => {

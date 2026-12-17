@@ -11,7 +11,7 @@
 //    Écart < THRESHOLD : rien ne change.
 // 3. Les tâches à venir avec un horaire qui ne tiennent plus dans leur créneau sont déplacées.
 import { addDays, timeToMin, todayISO } from './dates';
-import { blockedIntervals, busyIntervals, weekdayOf } from './capacity';
+import { blockedIntervals, busyIntervals, weekdayOf, effectiveProtections } from './capacity';
 import { reschedule } from './reschedule';
 import { effectiveHabits } from './habits';
 
@@ -94,7 +94,7 @@ function doesNotFit(state, t) {
   if (e > timeToMin(state.settings.dayEnd)) return true;
   const busy = [
     ...busyIntervals(state.commitments, weekdayOf(t.date)),
-    ...blockedIntervals(t.date, state.settings, t.keepProtected ? [] : state.protections, effectiveHabits(state)),
+    ...blockedIntervals(t.date, state.settings, t.keepProtected ? [] : effectiveProtections(state), effectiveHabits(state)),
     ...state.tasks
       .filter((o) => o.id !== t.id && o.date === t.date && o.startTime && o.status !== 'done')
       .map((o) => [timeToMin(o.startTime), timeToMin(o.startTime) + (o.estimatedMinutes || 0)]),

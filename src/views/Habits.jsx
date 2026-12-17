@@ -160,7 +160,7 @@ function SharedPausesModal({ onClose }) {
     <Modal
       open
       onClose={onClose}
-      title="Périodes communes à toutes les habitudes"
+      title="Périodes communes (habitudes et tâches)"
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
@@ -172,9 +172,9 @@ function SharedPausesModal({ onClose }) {
     >
       <div className="space-y-3">
         <p className="text-sm text-zinc-500">
-          Vacances, voyage, hospitalisation… : pendant ces périodes, aucune habitude n'est proposée ni rappelée, leurs créneaux sont libérés dans le plan et les séries ne sont pas cassées.
+          Vacances, voyage, hospitalisation… : pendant ces périodes, aucune habitude n'est proposée ni rappelée et les séries ne sont pas cassées. Si « tâches aussi » est coché, ces journées deviennent du temps protégé : le plan n'y place aucune tâche et celles déjà prévues vous sont proposées ailleurs.
         </p>
-        <PauseEditor pauses={pauses} onChange={setPauses} placeholder="Ex. : Voyage, Congé annuel" />
+        <PauseEditor pauses={pauses} onChange={setPauses} placeholder="Ex. : Voyage, Congé annuel" taskOption />
         {optedOut.length > 0 && (
           <p className="text-xs text-zinc-500">Non concernées (réglage dans leur fiche) : {optedOut.map((h) => h.title).join(', ')}.</p>
         )}
@@ -221,7 +221,8 @@ export default function Habits() {
         <div className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
           <CalendarOff className="h-4 w-4 shrink-0" />
           <span>
-            Habitudes en pause{sharedNow.label ? ` (${sharedNow.label})` : ''} jusqu'au {fmtDate(pauseEnd({ pauses: [], _shared: shared }, T0), { day: 'numeric', month: 'long' })} : rien à cocher, les séries sont préservées.
+            Habitudes en pause{sharedNow.label ? ` (${sharedNow.label})` : ''} jusqu'au {fmtDate(pauseEnd({ pauses: [], _shared: shared }, T0), { day: 'numeric', month: 'long' })} : rien à cocher, les séries sont préservées
+            {sharedNow.tasks !== false ? ', et aucune tâche n’est planifiée.' : '.'}
           </span>
         </div>
       ) : (

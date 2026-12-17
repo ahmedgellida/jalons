@@ -7,7 +7,7 @@
 // de maintenant, en respectant la part du temps libre allouée aux objectifs chaque jour.
 // Ordre : priorité de l'objectif, date cible de l'étape, date d'origine.
 import { addDays, diffDays, minToTime, timeToMin, todayISO } from './dates';
-import { blockedIntervals, freeSlots, protectedIntervals, total, weekdayOf } from './capacity';
+import { blockedIntervals, freeSlots, protectedIntervals, total, weekdayOf, effectiveProtections } from './capacity';
 import { effectiveHabits } from './habits';
 
 export const MISSED_GRACE = 30;
@@ -53,7 +53,7 @@ export function protectedConflicts(state, now = new Date()) {
     if (t.status === 'done' || !t.date || !t.startTime || t.keepProtected || t.date < today) return false;
     if (state.activeTimer?.taskId === t.id) return false;
     if (t.date === today && timeToMin(t.startTime) + (t.estimatedMinutes || 0) <= nm) return false;
-    return Boolean(onProtected(state.protections, t));
+    return Boolean(onProtected(effectiveProtections(state), t));
   });
 }
 
@@ -99,9 +99,9 @@ export function reschedule(state, idx, now = new Date(), { tasks } = {}) {
   const span = SEARCH_DAYS + Math.max(0, diffDays(today, furthest));
   for (let i = 0; i < span; i++) {
     const date = addDays(today, i);
-    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, state.protections, effectiveHabits(state))]);
+    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, effectiveProtections(state), effectiveHabits(state))]);
     if (i === 0) slots = slots.map(([a, b]) => [Math.max(a, startMin), b]).filter(([a, b]) => b - a >= MIN);
-    const free = freeSlots(state.commitments, weekdayOf(date), settings, blockedIntervals(date, settings, state.protections, effectiveHabits(state)));
+    const free = freeSlots(state.commitments, weekdayOf(date), settings, blockedIntervals(date, settings, effectiveProtections(state), effectiveHabits(state)));
     const budget = Math.floor((total(free) * settings.allocationPct) / 100) - (used[date] || 0);
     days.push({ date, slots, budget });
   }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, CalendarCheck, CalendarClock, CheckCircle2, Flag, Info, Sparkles, Undo2, Wand2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
-import { weeklyCapacity } from '../lib/capacity';
+import { effectiveProtections, weeklyCapacity } from '../lib/capacity';
 import { HORIZONS, generatePlan, horizonOf, planToChanges } from '../lib/planner';
 import { diffDays, fmtDate, fmtHours, fmtMinutes, minToTime, startOfWeek, timeToMin, todayISO } from '../lib/dates';
 import { effectiveHabits } from '../lib/habits';
@@ -184,7 +184,7 @@ export default function LongPlan() {
   const [applied, setApplied] = useState(null);
 
   const plan = useMemo(() => generatePlan(state, idx, opts), [state, idx, opts]);
-  const cap = weeklyCapacity(state.commitments, { ...state.settings, ...opts }, undefined, state.protections, effectiveHabits(state));
+  const cap = weeklyCapacity(state.commitments, { ...state.settings, ...opts }, undefined, effectiveProtections(state), effectiveHabits(state));
 
   // Numérotation des sessions d'une même tâche (1/n, 2/n…).
   const placements = useMemo(() => {

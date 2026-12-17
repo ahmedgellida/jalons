@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CalendarPlus, Check, Clock, LayoutDashboard, Lock, Moon, Pause, Play, Plus, Repeat, Sparkles, Sun, Sunrise } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
-import { commitmentIntervals, protectedIntervals, weekdayOf } from '../lib/capacity';
+import { commitmentIntervals, effectiveProtections, protectedIntervals, weekdayOf } from '../lib/capacity';
 import { prayerIntervals } from '../lib/prayer';
 import { doneDates, habitsForDay } from '../lib/habits';
 import { goalColor } from '../lib/chartColors';
@@ -72,7 +72,7 @@ export default function Today() {
     for (const h of habits.filter((x) => x.time)) out.push({ kind: 'habit', start: timeToMin(h.time), end: timeToMin(h.time) + (h.minutes || 15), habit: h });
     const blocks = [
       ...prayerIntervals(T, state.settings).map(([a, b, p]) => ({ a, b, title: p.title.replace('Prière — ', 'Prière · '), icon: 'prayer' })),
-      ...protectedIntervals(state.protections || [], T).map(([a, b, p]) => ({ a, b, title: p.title || 'Temps protégé', icon: 'lock' })),
+      ...protectedIntervals(effectiveProtections(state), T).map(([a, b, p]) => ({ a, b, title: p.title || 'Temps protégé', icon: 'lock' })),
       ...commitmentIntervals(state.commitments || [], weekdayOf(T)).map(([a, b, c]) => ({ a, b, title: c.title, icon: 'busy' })),
     ];
     for (const x of blocks) {

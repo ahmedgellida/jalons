@@ -3,6 +3,7 @@ import { AlertTriangle, ArrowRight, CalendarClock, Scissors, ShieldCheck } from 
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
 import { fmtDate, fmtMinutes, todayISO } from '../lib/dates';
+import { effectiveProtections } from '../lib/capacity';
 import { movesToPatches, onProtected, protectedConflicts, reschedule, SEARCH_DAYS } from '../lib/reschedule';
 import { announceReschedule } from '../lib/rescheduleEvents';
 import { Button, Modal, cx } from './ui';
@@ -84,7 +85,7 @@ export default function RescheduleModal({ kind = 'late', onClose }) {
                           {fmtDate(m.from.date)}
                           {m.from.startTime && ` ${m.from.startTime}`}
                         </span>
-                        {prot && <span className="text-indigo-600 dark:text-indigo-400">({onProtected(state.protections, m.task)?.title})</span>}
+                        {prot && <span className="text-indigo-600 dark:text-indigo-400">({onProtected(effectiveProtections(state), m.task)?.title})</span>}
                         <ArrowRight className="h-3 w-3" />
                         <span className="font-medium text-zinc-700 dark:text-zinc-200">
                           {dayLabel(m.to.date)} {m.to.startTime}

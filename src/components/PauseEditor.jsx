@@ -11,14 +11,16 @@ export function pausesError(pauses = []) {
   return '';
 }
 
-export const cleanPauses = (pauses = []) => pauses.map((p) => ({ from: p.from, to: p.to, label: (p.label || '').trim(), yearly: Boolean(p.yearly) }));
+export const cleanPauses = (pauses = []) =>
+  pauses.map((p) => ({ from: p.from, to: p.to, label: (p.label || '').trim(), yearly: Boolean(p.yearly), ...(p.tasks !== undefined && { tasks: p.tasks !== false }) }));
 
 /** Éditeur de périodes sans habitude (nom, du / au, répétition annuelle). */
-export default function PauseEditor({ pauses, onChange, placeholder = "Ex. : Vacances d'été" }) {
+/** taskOption : affiche « Bloquer aussi les tâches » (périodes communes ; coché par défaut). */
+export default function PauseEditor({ pauses, onChange, placeholder = "Ex. : Vacances d'été", taskOption = false }) {
   const set = (i, k, v) => onChange(pauses.map((p, j) => (j === i ? { ...p, [k]: v } : p)));
   const add = () => {
     const y = todayISO().slice(0, 4);
-    onChange([...pauses, { from: `${y}-08-01`, to: `${y}-08-31`, label: '', yearly: false }]);
+    onChange([...pauses, { from: `${y}-08-01`, to: `${y}-08-31`, label: '', yearly: false, ...(taskOption && { tasks: true }) }]);
   };
   return (
     <div className="space-y-2">
@@ -49,6 +51,12 @@ export default function PauseEditor({ pauses, onChange, placeholder = "Ex. : Vac
             <input type="checkbox" checked={Boolean(p.yearly)} onChange={(e) => set(i, 'yearly', e.target.checked)} />
             Répéter chaque année (mêmes dates)
           </label>
+          {taskOption && (
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={p.tasks !== false} onChange={(e) => set(i, 'tasks', e.target.checked)} />
+              Bloquer aussi les tâches (le plan n'y place rien, les tâches déjà prévues sont déplacées)
+            </label>
+          )}
         </div>
       ))}
       <Button type="button" onClick={add}>
