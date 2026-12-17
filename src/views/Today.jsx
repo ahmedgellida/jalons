@@ -3,6 +3,7 @@ import { ArrowRight, CalendarPlus, Check, Clock, LayoutDashboard, Lock, Moon, Pa
 import { useStore, useUI } from '../store/store';
 import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
 import { commitmentIntervals, effectiveProtections, protectedIntervals, weekdayOf } from '../lib/capacity';
+import { commitmentsOn, ramadanIntervals } from '../lib/ramadan';
 import { prayerIntervals } from '../lib/prayer';
 import { doneDates, habitsForDay } from '../lib/habits';
 import { goalColor } from '../lib/chartColors';
@@ -73,7 +74,8 @@ export default function Today() {
     const blocks = [
       ...prayerIntervals(T, state.settings).map(([a, b, p]) => ({ a, b, title: p.title.replace('Prière — ', 'Prière · '), icon: 'prayer' })),
       ...protectedIntervals(effectiveProtections(state), T).map(([a, b, p]) => ({ a, b, title: p.title || 'Temps protégé', icon: 'lock' })),
-      ...commitmentIntervals(state.commitments || [], weekdayOf(T)).map(([a, b, c]) => ({ a, b, title: c.title, icon: 'busy' })),
+      ...ramadanIntervals(T, state.settings).map(([a, b, p]) => ({ a, b, title: p.title, icon: 'prayer' })),
+      ...commitmentIntervals(commitmentsOn(state.commitments || [], T, state.settings), weekdayOf(T)).map(([a, b, c]) => ({ a, b, title: c.title, icon: 'busy' })),
     ];
     for (const x of blocks) {
       const a = Math.max(x.a, dayStart);

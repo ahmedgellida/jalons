@@ -7,8 +7,8 @@ import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/date
 import { CheckButton } from '../components/HabitCheck';
 import { HABIT_PRESETS } from '../components/HabitFormModal';
 import PauseEditor, { cleanPauses, pausesError } from '../components/PauseEditor';
-import { holidayList, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
-import { Button, Card, EmptyState, IconButton, Modal, SectionTitle, cx } from '../components/ui';
+import { SCHOOL_YEAR_LABEL, holidayList, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
+import { Button, Card, EmptyState, IconButton, Modal, SectionTitle, cx, inputCls } from '../components/ui';
 
 const WEEKS = 12;
 
@@ -145,7 +145,7 @@ function HabitCard({ habit, done }) {
   );
 }
 
-/** Jours fériés du Maroc : activation, effet (habitudes / tâches), exclusions et décalage des fêtes religieuses. */
+/** Jours fériés du Maroc, ponts et vacances scolaires : activation, effets, exclusions, décalages, rappel de la veille. */
 function HolidaysEditor({ value, onChange }) {
   const T = todayISO();
   const off = new Set(value.off || []);
@@ -160,32 +160,62 @@ function HolidaysEditor({ value, onChange }) {
     set({ shift: next });
   };
   const day = (iso) => fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const chk = (k, label, def = true) => (
+    <label className="flex items-center gap-2">
+      <input type="checkbox" checked={def ? value[k] !== false : Boolean(value[k])} onChange={(e) => set({ [k]: e.target.checked })} />
+      {label}
+    </label>
+  );
+  const KIND = {
+    bridge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
+    school: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+  };
   return (
-    <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-      <label className="flex items-center gap-2 text-sm font-medium">
-        <input type="checkbox" checked={Boolean(value.enabled)} onChange={(e) => set({ enabled: e.target.checked })} />
-        Jours fériés du Maroc
-      </label>
-      <p className="mt-1 text-xs text-zinc-500">Fêtes nationales et religieuses, ajoutées automatiquement chaque année.</p>
-      {value.enabled && (
-        <div className="mt-2 space-y-2">
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={value.habits !== false} onChange={(e) => set({ habits: e.target.checked })} />
-              Habitudes en pause
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={value.tasks !== false} onChange={(e) => set({ tasks: e.target.checked })} />
-              Bloquer aussi les tâches
-            </label>
+    <div className="space-y-3 rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
+      <div>
+        <label className="flex items-center gap-2 font-medium">
+          <input type="checkbox" checked={Boolean(value.enabled)} onChange={(e) => set({ enabled: e.target.checked })} />
+          Jours fériés du Maroc
+        </label>
+        <p className="mt-0.5 text-xs text-zinc-500">Fêtes nationales et religieuses, ajoutées automatiquement chaque année.</p>
+        {value.enabled && (
+          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 pl-6">
+            {chk('habits', 'Habitudes en pause')}
+            {chk('tasks', 'Bloquer aussi les tâches')}
+            {chk('bridges', 'Ponts (vendredi après un jeudi férié, lundi avant un mardi férié)', false)}
           </div>
-          <p className="text-xs text-zinc-500">Les 12 prochains mois (décochez une fête pour l'ignorer chaque année) :</p>
-          <ul className="max-h-64 divide-y divide-zinc-100 overflow-y-auto rounded border border-zinc-100 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+        )}
+      </div>
+      <div>
+        <label className="flex items-center gap-2 font-medium">
+          <input type="checkbox" checked={Boolean(value.school)} onChange={(e) => set({ school: e.target.checked })} />
+          Vacances scolaires (enseignement public, {SCHOOL_YEAR_LABEL})
+        </label>
+        {value.school && (
+          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 pl-6">
+            {chk('schoolHabits', 'Habitudes en pause', false)}
+            {chk('schoolTasks', 'Bloquer aussi les tâches')}
+          </div>
+        )}
+      </div>
+      {(value.enabled || value.school) && (
+        <>
+          <label className="flex flex-wrap items-center gap-2">
+            <input type="checkbox" checked={value.eve !== false} onChange={(e) => set({ eve: e.target.checked })} />
+            Rappel la veille à
+            <input type="time" className={inputCls} style={{ width: '7rem' }} value={value.eveTime || '19:00'} disabled={value.eve === false} onChange={(e) => set({ eveTime: e.target.value || '19:00' })} />
+            <span className="text-xs text-zinc-500">(si les rappels sont activés)</span>
+          </label>
+          <p className="text-xs text-zinc-500">Les 12 prochains mois (décochez pour ignorer) :</p>
+          <ul className="max-h-64 divide-y divide-zinc-100 overflow-y-auto rounded border border-zinc-100 dark:divide-zinc-800 dark:border-zinc-800">
             {list.map((h) => (
               <li key={h.id} className={cx('flex items-center gap-2 px-2 py-1.5', off.has(h.key) && 'opacity-50')}>
                 <input type="checkbox" checked={!off.has(h.key)} onChange={() => toggle(h.key)} aria-label={`Inclure ${h.label}`} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate">{h.label}</span>
+                  <span className="block truncate">
+                    {h.label}
+                    {KIND[h.kind] && <span className={cx('ml-1.5 rounded px-1 text-[10px]', KIND[h.kind])}>{h.kind === 'bridge' ? 'pont' : 'vacances'}</span>}
+                  </span>
                   <span className="text-xs text-zinc-500">
                     {day(h.from)}
                     {h.to !== h.from && ` → ${fmtDate(h.to, { weekday: 'short', day: 'numeric', month: 'short' })}`}
@@ -209,8 +239,9 @@ function HolidaysEditor({ value, onChange }) {
             {religiousSupported()
               ? 'Fêtes religieuses : dates calculées sur le calendrier hégirien, à ± 1 jour près ; ajustez-les dès l’annonce officielle (observation du croissant).'
               : 'Ce navigateur ne sait pas calculer le calendrier hégirien : seules les fêtes nationales sont ajoutées.'}
+            {value.school && ' Vacances scolaires : calendrier du ministère (décision du 3 juillet 2026), hors grandes vacances d’été.'}
           </p>
-        </div>
+        </>
       )}
     </div>
   );
@@ -269,7 +300,7 @@ export default function Habits() {
   const shared = holidays.length ? [...own, ...holidays] : own;
   const sharedNow = shared.find((p) => inPause(p, T0));
   const sharedNext = own.filter((p) => !p.yearly && p.from > T0).sort((a, b) => a.from.localeCompare(b.from))[0];
-  const nextHoliday = holidays.find((p) => p.from > T0);
+  const nextHoliday = holidays.find((p) => p.from > T0 && p.kind !== 'school');
   const done = useMemo(() => doneDates(state.habitLogs), [state.habitLogs]);
   const habits = effectiveHabits(state);
   const active = habits.filter((h) => !h.archived);
@@ -306,7 +337,7 @@ export default function Habits() {
         (sharedNext || nextHoliday) && (
           <p className="text-xs text-zinc-500">
             {sharedNext && `Prochaine période commune : ${pauseLabel(sharedNext)}. `}
-            {nextHoliday && `Prochain jour férié : ${nextHoliday.label}, ${fmtDate(nextHoliday.from, { weekday: 'long', day: 'numeric', month: 'long' })}.`}
+            {nextHoliday && `Prochain ${nextHoliday.kind === 'bridge' ? 'pont' : 'jour férié'} : ${nextHoliday.label}, ${fmtDate(nextHoliday.from, { weekday: 'long', day: 'numeric', month: 'long' })}.`}
           </p>
         )
       )}

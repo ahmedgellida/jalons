@@ -3,6 +3,8 @@
 // - googleCalendarUrl : lien « ajouter cet événement » pré-rempli pour une tâche.
 // Les heures sont converties en UTC depuis l'heure locale de l'appareil.
 import { addDays, parseISO, todayISO } from './dates';
+import { holidayList } from './holidays';
+import { ramadanPeriods } from './ramadan';
 
 const APP_URL = 'https://ahmedgellida.github.io/stepstime/';
 const p2 = (n) => String(n).padStart(2, '0');
@@ -66,11 +68,38 @@ export function exportableTasks(state, { days = 30, allDay = false } = {}) {
 }
 
 /**
+ * Jours fériés, ponts, vacances scolaires, Ramadan et périodes communes (datées ou annuelles) qui chevauchent
+ * la période exportée, en événements « journée entière » : [{ uid, title, from, to, note }].
+ */
+export function exportablePeriods(state, { days = 30 } = {}) {
+  const from = todayISO();
+  const to = addDays(from, (days || 365) - 1);
+  const s = state.settings || {};
+  const out = [];
+  const add = (uid, title, a, b, note) => {
+    if (a <= to && b >= from) out.push({ uid, title, from: a, to: b, note });
+  };
+  for (const h of holidayList(s, from)) {
+    add(`${h.id}`, h.label, h.from, h.to, h.kind === 'school' ? 'Vacances scolaires' : h.religious ? 'Jour férié (date estimée)' : h.kind === 'bridge' ? 'Pont' : 'Jour férié');
+  }
+  if (s.ramadan?.enabled) for (const r of ramadanPeriods(s, from)) add(r.id, 'Ramadan', r.from, r.to, 'Dates estimées');
+  const Y = Number(from.slice(0, 4));
+  (s.habitPauses || []).forEach((p, i) => {
+    if (!p.from || !p.to) return;
+    const title = p.label || 'Période commune';
+    if (!p.yearly) return add(`shared-${i}-${p.from}`, title, p.from, p.to, 'Période commune');
+    const wrap = p.to.slice(5) < p.from.slice(5);
+    for (const y of [Y - 1, Y, Y + 1]) add(`shared-${i}-${y}`, title, `${y}-${p.from.slice(5)}`, `${wrap ? y + 1 : y}-${p.to.slice(5)}`, 'Période commune (chaque année)');
+  });
+  return out.sort((a, b) => a.from.localeCompare(b.from));
+}
+
+/**
  * Fichier .ics. Chaque tâche garde le même UID d'un export à l'autre, avec un SEQUENCE
  * croissant (date de modification) : un agenda qui gère les mises à jour remplace l'événement.
  * lead : minutes d'alarme avant le début (-1 = aucune).
  */
-export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, now = new Date() } = {}) {
+export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, periods = false, now = new Date() } = {}) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//StepsTime//Planning//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:StepsTime'];
   const tasks = exportableTasks(state, { days, allDay });
   for (const t of tasks) {
@@ -92,8 +121,22 @@ export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, now 
     }
     lines.push('END:VEVENT');
   }
+  const extra = periods ? exportablePeriods(state, { days }) : [];
+  for (const p of extra) {
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:period-${p.uid}@stepstime`,
+      `DTSTAMP:${utcStamp(now)}`,
+      `DTSTART;VALUE=DATE:${dayStamp(p.from)}`,
+      `DTEND;VALUE=DATE:${dayStamp(addDays(p.to, 1))}`,
+      `SUMMARY:${esc(p.title)}`,
+      `DESCRIPTION:${esc(`${p.note} · StepsTime`)}`,
+      'TRANSP:TRANSPARENT',
+      'END:VEVENT'
+    );
+  }
   lines.push('END:VCALENDAR');
-  return { text: lines.map(fold).join('\r\n') + '\r\n', count: tasks.length };
+  return { text: lines.map(fold).join('\r\n') + '\r\n', count: tasks.length + extra.length };
 }
 
 export function downloadICS(text, name = `stepstime-${todayISO()}.ics`) {

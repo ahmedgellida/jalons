@@ -12,6 +12,7 @@
 // 3. Les tâches à venir avec un horaire qui ne tiennent plus dans leur créneau sont déplacées.
 import { addDays, timeToMin, todayISO } from './dates';
 import { blockedIntervals, busyIntervals, weekdayOf, effectiveProtections } from './capacity';
+import { commitmentsOn } from './ramadan';
 import { reschedule } from './reschedule';
 import { effectiveHabits } from './habits';
 
@@ -93,7 +94,7 @@ function doesNotFit(state, t) {
   const e = s + (t.estimatedMinutes || 0);
   if (e > timeToMin(state.settings.dayEnd)) return true;
   const busy = [
-    ...busyIntervals(state.commitments, weekdayOf(t.date)),
+    ...busyIntervals(commitmentsOn(state.commitments, t.date, state.settings), weekdayOf(t.date)),
     ...blockedIntervals(t.date, state.settings, t.keepProtected ? [] : effectiveProtections(state), effectiveHabits(state)),
     ...state.tasks
       .filter((o) => o.id !== t.id && o.date === t.date && o.startTime && o.status !== 'done')

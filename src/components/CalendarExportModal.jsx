@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { CalendarDays, Download, ExternalLink } from 'lucide-react';
 import { useStore } from '../store/store';
-import { PERIODS, buildICS, downloadICS, exportableTasks } from '../lib/ics';
+import { PERIODS, buildICS, downloadICS, exportablePeriods, exportableTasks } from '../lib/ics';
 import { fmtDate, fmtMinutes } from '../lib/dates';
 import { Button, Field, Modal, inputCls } from './ui';
 
@@ -29,6 +29,7 @@ export default function CalendarExportModal({ onClose }) {
   };
 
   const tasks = useMemo(() => exportableTasks(state, p), [state, p]);
+  const periods = useMemo(() => exportablePeriods(state, p), [state, p]);
   const minutes = tasks.reduce((s, t) => s + (t.estimatedMinutes || 0), 0);
   const noTime = useMemo(() => exportableTasks(state, { ...p, allDay: true }).length - exportableTasks(state, { ...p, allDay: false }).length, [state, p]);
 
@@ -50,7 +51,7 @@ export default function CalendarExportModal({ onClose }) {
       footer={
         <>
           <Button onClick={onClose}>Fermer</Button>
-          <Button variant="primary" onClick={download} disabled={!tasks.length}>
+          <Button variant="primary" onClick={download} disabled={!tasks.length && !(p.periods && periods.length)}>
             <Download className="h-4 w-4" /> Télécharger le fichier (.ics)
           </Button>
         </>
@@ -81,6 +82,10 @@ export default function CalendarExportModal({ onClose }) {
         <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
           <input type="checkbox" checked={p.allDay} onChange={(e) => set({ allDay: e.target.checked })} />
           Inclure les tâches sans heure, en événements « journée entière » ({noTime} concernée{noTime > 1 ? 's' : ''})
+        </label>
+        <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+          <input type="checkbox" checked={Boolean(p.periods)} onChange={(e) => set({ periods: e.target.checked })} />
+          Inclure les jours fériés, vacances, Ramadan et périodes communes ({periods.length} sur la période, en journée entière « disponible »)
         </label>
 
         <div className="flex items-center gap-2 rounded-lg bg-zinc-50 px-3 py-2 text-xs dark:bg-zinc-800/60">

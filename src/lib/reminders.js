@@ -7,6 +7,7 @@ import { doneDates, habitsForDay } from './habits';
 import { pendingReport, pendingTitle } from './monthlyReport';
 import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
+import { holidayEveNotification, holidaysOf } from './holidays';
 
 const CFG_KEY = 'stepstime-reminders';
 const LOG_KEY = 'stepstime-reminders-log';
@@ -127,6 +128,13 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
     if (n && ready(`dl:${today}`, true)) {
       out.push({ key: `dl:${today}`, kind: 'deadline', deadlineKeys: fresh.map((d) => d.key), goalId: fresh.length === 1 ? fresh[0].goalId : null, url: fresh.length === 1 ? `./#/goal/${fresh[0].goalId}` : './#/today', ...n });
     }
+  }
+
+  // Veille d'un jour férié, d'un pont ou de vacances scolaires : à l'heure choisie (3 h de fenêtre).
+  const he = holidayEveNotification(state, today);
+  if (he) {
+    const at = timeToMin(holidaysOf(state.settings).eveTime || '19:00');
+    if (ready(he.key, nowMin >= at && nowMin <= at + 180)) out.push({ ...he, kind: 'holiday' });
   }
 
   const rep = pendingReport(state, idx, today);

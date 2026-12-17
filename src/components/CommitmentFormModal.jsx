@@ -56,7 +56,7 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
           </Field>
           <Field label="Type" className="col-span-2">
             <select className={inputCls} value={form.type} onChange={set('type')}>
-              {Object.entries(COMMITMENT_TYPES).map(([k, v]) => (
+              {Object.entries(COMMITMENT_TYPES).filter(([, v]) => !v.internal).map(([k, v]) => (
                 <option key={k} value={k}>{v.label}</option>
               ))}
             </select>

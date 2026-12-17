@@ -4,6 +4,7 @@ import { addDays, parseISO, timeToMin, todayISO, weekDays } from './dates';
 import { prayerIntervals } from './prayer';
 import { habitIntervals, inPause } from './habits';
 import { holidayPauses } from './holidays';
+import { commitmentsOn, ramadanIntervals } from './ramadan';
 
 /** 0 = lundi … 6 = dimanche */
 export const weekdayOf = (iso) => (parseISO(iso).getDay() + 6) % 7;
@@ -144,6 +145,7 @@ export function effectiveProtections(state) {
 /** Tout ce que le plan doit éviter à une date, en plus des activités : prières, plages protégées, habitudes à heure fixe. */
 export const blockedIntervals = (iso, settings, protections, habits) => [
   ...prayerBusy(iso, settings),
+  ...ramadanIntervals(iso, settings).map(([a, b]) => [a, b]),
   ...protectedIntervals(protections, iso).map(([a, b]) => [a, b]),
   ...habitIntervals(habits, iso).map(([a, b]) => [a, b]),
 ];
@@ -154,16 +156,17 @@ export const blockedIntervals = (iso, settings, protections, habits) => [
  */
 export function weeklyCapacity(commitments, settings, refDate = todayISO(), protections = [], habits = []) {
   const days = weekDays(refDate).map((date, d) => {
-    const prayers = prayerIntervals(date, settings);
+    const prayers = [...prayerIntervals(date, settings), ...ramadanIntervals(date, settings)];
     const prayerIv = prayers.map(([a, b]) => [a, b]);
     const prot = protectedIntervals(protections, date);
-    const busy = mergeIntervals([...busyIntervals(commitments, d), ...prayerIv]);
+    const cms = commitmentsOn(commitments, date, settings);
+    const busy = mergeIntervals([...busyIntervals(cms, d), ...prayerIv]);
     const hab = habitIntervals(habits, date);
-    const unprotected = freeSlots(commitments, d, settings, prayerIv);
-    const noHabit = freeSlots(commitments, d, settings, [...prayerIv, ...prot.map(([a, b]) => [a, b])]);
-    const slots = freeSlots(commitments, d, settings, [...prayerIv, ...prot.map(([a, b]) => [a, b]), ...hab.map(([a, b]) => [a, b])]);
+    const unprotected = freeSlots(cms, d, settings, prayerIv);
+    const noHabit = freeSlots(cms, d, settings, [...prayerIv, ...prot.map(([a, b]) => [a, b])]);
+    const slots = freeSlots(cms, d, settings, [...prayerIv, ...prot.map(([a, b]) => [a, b]), ...hab.map(([a, b]) => [a, b])]);
     return {
-      weekday: d, date, prayers, protected: prot, habits: hab, busy, slots,
+      weekday: d, date, prayers, commitments: cms, protected: prot, habits: hab, busy, slots,
       busyMin: total(busy), freeMin: 1440 - total(busy), plannableMin: total(slots),
       protectedMin: Math.max(0, total(unprotected) - total(noHabit)),
       habitMin: Math.max(0, total(noHabit) - total(slots)),
@@ -172,8 +175,16 @@ export function weeklyCapacity(commitments, settings, refDate = todayISO(), prot
   const sum = (k) => days.reduce((s, x) => s + x[k], 0);
   const byType = {};
   for (const c of commitments) byType[c.type] = (byType[c.type] || 0) + commitmentWeeklyMinutes(c);
-  const prayerMin = days.reduce((s, x) => s + total(x.prayers), 0);
+  const minOf = (type) => days.reduce((s, x) => s + total(x.prayers.filter(([, , p]) => p.type === type)), 0);
+  const prayerMin = minOf('prayer');
   if (prayerMin) byType.prayer = (byType.prayer || 0) + prayerMin;
+  const ramadanMin = minOf('ramadan');
+  if (ramadanMin) byType.ramadan = ramadanMin;
+  // Horaire de travail du Ramadan : temps de travail recalculé jour par jour.
+  if (days.some((x) => x.commitments !== commitments)) {
+    const work = days.reduce((s, x) => s + total(commitmentIntervals(x.commitments.filter((c) => c.type === 'work'), x.weekday).map(([a, b]) => [a, b])), 0);
+    if (work) byType.work = work;
+  }
   const plannableMin = sum('plannableMin');
   return {
     days,

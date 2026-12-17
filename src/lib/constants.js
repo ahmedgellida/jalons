@@ -43,7 +43,8 @@ export const HEALTH = {
 
 export const DEFAULT_SETTINGS = {
   habitPauses: [], // périodes communes sans habitudes (vacances, voyage…) : { from, to, label, yearly }
-  holidays: { enabled: false, habits: true, tasks: true, off: [], shift: {} }, // jours fériés du Maroc (voir lib/holidays.js)
+  holidays: { enabled: false, habits: true, tasks: true, off: [], shift: {}, bridges: false, school: false, schoolHabits: false, schoolTasks: true, eve: true, eveTime: '19:00' }, // jours fériés, ponts, vacances scolaires (lib/holidays.js)
+  ramadan: { enabled: false, shift: {}, work: false, workStart: '09:00', workEnd: '15:00', suhoor: 30, ftour: 45, tarawih: 60 }, // Ramadan (lib/ramadan.js)
   focusMin: 25, breakMin: 5, longBreakMin: 15,
   // Capacité & plan
   dayStart: '06:00', // plage horaire où des sessions peuvent être placées
@@ -77,6 +78,7 @@ export const COMMITMENT_TYPES = {
   meals: { label: 'Repas', bar: 'bg-amber-400 dark:bg-amber-500', badge: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30' },
   family: { label: 'Famille & foyer', bar: 'bg-rose-400 dark:bg-rose-500', badge: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30' },
   routine: { label: 'Routine & soins', bar: 'bg-violet-400 dark:bg-violet-500', badge: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30' },
+  ramadan: { label: 'Ramadan (shour, ftour, tarawih)', internal: true, bar: 'bg-emerald-500 dark:bg-emerald-400', badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30' },
   prayer: { label: 'Prière', bar: 'bg-teal-500 dark:bg-teal-400', badge: 'bg-teal-50 text-teal-700 ring-teal-200 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/30' },
   other: { label: 'Autre', bar: 'bg-zinc-400 dark:bg-zinc-500', badge: 'bg-zinc-100 text-zinc-700 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700' },
 };

@@ -6,6 +6,7 @@ import { commitmentIntervals, commitmentWeeklyMinutes, effectiveProtections, wee
 import { fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
 import { effectiveHabits, pauseLabel } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
+import { nextRamadan, ramadanOf } from '../lib/ramadan';
 import { Badge, Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 
 const QUICK = [
@@ -61,7 +62,7 @@ function DayTimeline({ day, commitments, settings }) {
           title={`Protégé : ${p.title}${p.allDay ? ' (journée entière)' : ` ${p.start} – ${p.end}`}`}
         />
       ))}
-      {[...commitmentIntervals(commitments, day.weekday), ...day.prayers].map(([a, b, c]) => (
+      {[...commitmentIntervals(day.commitments || commitments, day.weekday), ...day.prayers].map(([a, b, c]) => (
         <div
           key={`${c.id}-${a}`}
           className={cx('absolute inset-y-0 border-x border-white/60 dark:border-zinc-900/60', COMMITMENT_TYPES[c.type]?.bar)}
@@ -70,6 +71,89 @@ function DayTimeline({ day, commitments, settings }) {
         />
       ))}
     </div>
+  );
+}
+
+/** Ramadan : dates estimées (décalables), créneaux shour / ftour / tarawih et horaire de travail continu. */
+function RamadanCard({ settings, onChange }) {
+  const r = ramadanOf(settings);
+  const T = todayISO();
+  const next = nextRamadan(settings, T);
+  const num = (k) => (e) => onChange({ [k]: Math.max(0, Math.min(240, Number(e.target.value) || 0)) });
+  const shift = (d) => {
+    if (!next) return;
+    const n = Math.max(-2, Math.min(2, (r.shift?.[next.id] || 0) + d));
+    const s2 = { ...(r.shift || {}) };
+    if (n) s2[next.id] = n;
+    else delete s2[next.id];
+    onChange({ shift: s2 });
+  };
+  const day = (iso) => fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const sample = next ? prayerTimes(next.from, settings.prayers?.city || 'marrakech') : null;
+  return (
+    <Card className="space-y-3 p-4">
+      <SectionTitle
+        icon={Moon}
+        action={
+          <label className="flex items-center gap-2 text-xs">
+            <input type="checkbox" className="accent-emerald-600" checked={Boolean(r.enabled)} onChange={(e) => onChange({ enabled: e.target.checked })} />
+            Adapter pendant le Ramadan
+          </label>
+        }
+      >
+        Ramadan
+      </SectionTitle>
+      {next ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="min-w-0 flex-1">
+            {T >= next.from ? 'En cours' : 'Prochain'} : du <b>{day(next.from)}</b> au <b>{day(next.to)}</b>
+            <span className="text-xs text-zinc-500"> · {next.shift ? `décalé de ${next.shift > 0 ? '+' : ''}${next.shift} j` : 'date estimée'}</span>
+          </span>
+          <span className="flex gap-1">
+            <button type="button" className="rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700" onClick={() => shift(-1)} title="Début un jour plus tôt">
+              −1 j
+            </button>
+            <button type="button" className="rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700" onClick={() => shift(1)} title="Début un jour plus tard">
+              +1 j
+            </button>
+          </span>
+        </div>
+      ) : (
+        <p className="text-xs text-zinc-500">Ce navigateur ne sait pas calculer le calendrier hégirien.</p>
+      )}
+      {r.enabled && (
+        <>
+          <div className="grid grid-cols-3 gap-2">
+            <Field label="Shour (min avant l'aube)">
+              <input type="number" min="0" step="5" className={inputCls} value={r.suhoor} onChange={num('suhoor')} />
+            </Field>
+            <Field label="Ftour (min)">
+              <input type="number" min="0" step="5" className={inputCls} value={r.ftour} onChange={num('ftour')} />
+            </Field>
+            <Field label="Tarawih (min)">
+              <input type="number" min="0" step="5" className={inputCls} value={r.tarawih} onChange={num('tarawih')} />
+            </Field>
+          </div>
+          {sample && (
+            <p className="text-[11px] text-zinc-500">
+              Le 1er jour : shour {r.suhoor ? `${minToTime(timeToMin(sample.fajr) - r.suhoor)}–${sample.fajr}` : '—'} · ftour{' '}
+              {r.ftour ? `${sample.maghrib}–${minToTime(timeToMin(sample.maghrib) + r.ftour)}` : '—'} · tarawih{' '}
+              {r.tarawih ? `${sample.isha}–${minToTime(timeToMin(sample.isha) + r.tarawih)}` : '—'} (0 = ne rien réserver).
+            </p>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={Boolean(r.work)} onChange={(e) => onChange({ work: e.target.checked })} />
+            Horaire de travail continu
+            <input type="time" className={inputCls} style={{ width: '7rem' }} value={r.workStart} disabled={!r.work} onChange={(e) => onChange({ workStart: e.target.value })} />
+            –
+            <input type="time" className={inputCls} style={{ width: '7rem' }} value={r.workEnd} disabled={!r.work} onChange={(e) => onChange({ workEnd: e.target.value })} />
+          </label>
+          <p className="text-[11px] text-zinc-400">
+            Remplace les horaires de vos activités « Travail / études » pendant le mois (administration : 9 h – 15 h). La fin du mois suit la date de l'Aïd al-Fitr réglée dans les jours fériés.
+          </p>
+        </>
+      )}
+    </Card>
   );
 }
 
@@ -394,6 +478,7 @@ export default function Capacity() {
           </Card>
 
           <PrayerCard settings={settings} days={cap.days} onChange={(patch) => actions.updateSettings({ prayers: { ...settings.prayers, ...patch } })} />
+          <RamadanCard settings={settings} onChange={(patch) => actions.updateSettings({ ramadan: { ...ramadanOf(settings), ...patch } })} />
 
           <Card className="p-4">
             <SectionTitle icon={Target}>Besoin pour tenir les échéances</SectionTitle>

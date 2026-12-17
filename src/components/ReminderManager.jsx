@@ -159,12 +159,13 @@ export default function ReminderManager() {
             </IconButton>
           </div>
           <div className="mt-2 flex justify-end gap-2">
-            {t.kind === 'deadline' ? (
+            {t.kind === 'deadline' || t.kind === 'holiday' ? (
               <Button
                 size="sm"
                 variant="primary"
                 onClick={() => {
-                  if (t.goalId) navigate('goal', t.goalId);
+                  if (t.kind === 'holiday') navigate(t.url?.includes('today') ? 'today' : 'habits');
+                  else if (t.goalId) navigate('goal', t.goalId);
                   else navigate('today');
                   dismiss(t.key);
                 }}
