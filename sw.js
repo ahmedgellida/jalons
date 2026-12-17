@@ -1,7 +1,7 @@
 // Service worker : l'application fonctionne hors connexion.
 // Stratégie « réseau d'abord » pour la page (les mises à jour arrivent dès qu'on est en ligne),
 // avec repli sur le cache hors connexion ; « cache d'abord » pour les icônes et le manifeste.
-const CACHE = 'stepstime-v6';
+const CACHE = 'stepstime-v7';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -91,8 +91,9 @@ self.addEventListener('push', (e) => {
   const { url, device, sig } = splitUrl(d.url);
   e.waitUntil(
     Promise.all([self.clients.matchAll({ type: 'window', includeUncontrolled: true }), notifPrefs()]).then(([list, prefs]) => {
+      // Rappels locaux actifs sur cet appareil + StepsTime à l'écran : l'application sonne déjà.
       const visible = list.some((c) => c.visibilityState === 'visible');
-      if (visible && !key.startsWith('test:')) return undefined;
+      if (visible && prefs.local !== false && !key.startsWith('test:')) return undefined;
       return self.registration.showNotification(d.title || 'StepsTime', {
         body: d.body || '',
         tag: key || undefined,
