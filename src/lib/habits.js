@@ -271,3 +271,37 @@ export function habitDays(state, dates, { today = todayISO(), habitId = null, ke
 
 /** Réussite d'un jour passé (0 à 1), ou null s'il n'y avait rien d'attendu ou si le jour n'est pas fini. */
 export const habitDayRate = (r) => (r && r.done + r.missed > 0 && !r.todo ? r.done / (r.done + r.missed) : null);
+
+/**
+ * Habitudes d'un jour, pour la vue Jour du planning (cochables).
+ * [{ habit, done, state, week }] — state comme habitDays ('done', 'extra', 'missed', 'todo', 'paused'),
+ * mais une habitude « N fois par semaine » non cochée est 'todo' (passée : 'open') tant que l'objectif
+ * de la semaine n'est pas atteint, sinon elle n'apparaît pas ; week = { count, target } pour ces habitudes.
+ * Les habitudes « certains jours » hors programme n'apparaissent que si elles ont été cochées.
+ */
+export function dayHabits(state, date, { today = todayISO(), keep = () => true } = {}) {
+  const done = doneDates(state.habitLogs);
+  const out = [];
+  for (const h of effectiveHabits(state)) {
+    if (h.archived || !keep(h) || date < (h.startDate || '0000')) continue;
+    const set = done[h.id] || new Set();
+    const isDone = set.has(date);
+    let week = null;
+    if (h.frequency === 'weekly') {
+      const ws = startOfWeek(date);
+      let count = 0;
+      for (let i = 0; i < 7; i++) if (set.has(addDays(ws, i))) count++;
+      week = { count, target: weekNeed(h, ws) };
+    }
+    let st;
+    if (isDone) st = h.frequency !== 'weekly' && isScheduled(h, date) ? 'done' : 'extra';
+    else if (isPaused(h, date)) st = 'paused';
+    else if (h.frequency === 'weekly') {
+      if (week.count >= week.target) continue;
+      st = date < today ? 'open' : 'todo';
+    } else if (isScheduled(h, date)) st = date < today ? 'missed' : 'todo';
+    else continue;
+    out.push({ habit: h, done: isDone, state: st, week });
+  }
+  return out.sort((a, b) => (a.habit.time || '99').localeCompare(b.habit.time || '99') || a.habit.title.localeCompare(b.habit.title));
+}

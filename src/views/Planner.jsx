@@ -9,7 +9,8 @@ import { Button, Card, EmptyState, IconButton, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
 import { goalColor } from '../lib/chartColors';
 import { setTouchDropHandler, touchDragProps } from '../lib/touchDrag';
-import { habitDayRate, habitDays } from '../lib/habits';
+import { dayHabits, frequencyLabel, habitDayRate, habitDays, timeLabel } from '../lib/habits';
+import { CheckButton } from '../components/HabitCheck';
 
 /** Filtre par objectif : '' = tout, 'none' = tâches sans objectif, sinon l'id de l'objectif. */
 const FilterCtx = createContext({ keep: () => true, keepGoal: () => true });
@@ -176,6 +177,62 @@ const inProtected = (prot, t) => {
   return prot.some(([a, b]) => s < b && a < e);
 };
 
+const DAY_BADGE = {
+  missed: ['Manquée', 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'],
+  extra: ['En plus', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'],
+  paused: ['En pause', 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'],
+};
+
+/** Habitudes du jour affiché, cochables (jour passé : rattrapage possible ; jour à venir : non). */
+function DayHabits({ date }) {
+  const { state, idx } = useStore();
+  const { keep } = useFilter();
+  const T = todayISO();
+  const list = dayHabits(state, date, { today: T, keep });
+  if (!list.length) return null;
+  const future = date > T;
+  const active = list.filter((x) => x.state !== 'paused');
+  const n = active.filter((x) => x.done).length;
+  return (
+    <div>
+      <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
+        <Repeat2 className="h-3.5 w-3.5" /> Habitudes
+        {active.length > 0 && (
+          <span className={cx('rounded-full px-1.5 text-[11px] normal-case tabular-nums', n === active.length ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300')}>
+            {n}/{active.length}
+          </span>
+        )}
+      </h3>
+      {future && <p className="mb-2 text-[11px] text-zinc-500">Jour à venir : vous pourrez les cocher le jour venu.</p>}
+      {date < T && <p className="mb-2 text-[11px] text-zinc-500">Jour passé : vous pouvez encore cocher un oubli.</p>}
+      <div className="space-y-1.5">
+        {list.map(({ habit: h, done, state: st, week }) => {
+          const goal = h.goalId ? idx.goalById[h.goalId] : null;
+          const badge = st === 'extra' && week ? null : DAY_BADGE[st];
+          return (
+            <div key={h.id} className="flex items-center gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-zinc-900">
+              {st === 'paused' ? (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-dashed border-zinc-300 text-zinc-400 dark:border-zinc-600">
+                  <Pause className="h-3 w-3" />
+                </span>
+              ) : (
+                <CheckButton habit={h} date={date} done={done} size="sm" disabled={future && !done} title={future && !done ? 'Jour à venir' : undefined} />
+              )}
+              <div className="min-w-0 flex-1">
+                <div className={cx('truncate text-sm font-medium', done && 'text-zinc-400 line-through', st === 'paused' && 'text-zinc-400')}>{h.title}</div>
+                <div className="truncate text-[11px] text-zinc-500">
+                  {[timeLabel(h), h.minutes ? fmtMinutes(h.minutes) : null, week ? `${week.count}/${week.target} cette semaine` : frequencyLabel(h), goal?.title].filter(Boolean).join(' · ')}
+                </div>
+              </div>
+              {badge && <span className={cx('shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium', badge[1])}>{badge[0]}</span>}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function DayView({ date }) {
   const { state } = useStore();
   const { openModal } = useUI();
@@ -228,11 +285,13 @@ function DayView({ date }) {
         </div>
       )}
 
+      <DayHabits date={date} />
+
       {!tasks.length && (
         <EmptyState
           icon={CalendarPlus}
           title="Journée libre"
-          text="Glissez ici une tâche « à programmer » ou créez-en une."
+          text="Aucune tâche ce jour. Glissez ici une tâche « à programmer » ou créez-en une."
           action={
             <Button variant="primary" size="sm" onClick={() => openModal('task', { defaults: { date, startTime: '09:00' } })}>
               <Plus className="h-3.5 w-3.5" /> Nouvelle tâche

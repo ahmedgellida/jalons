@@ -5,16 +5,17 @@ import { fmtMinutes, todayISO } from '../lib/dates';
 import { cx } from './ui';
 
 /** Bouton rond pour cocher une habitude un jour donné. */
-export function CheckButton({ habit, date, done, size = 'md' }) {
+export function CheckButton({ habit, date, done, size = 'md', disabled = false, title }) {
   const { actions } = useStore();
   return (
     <button
       type="button"
       onClick={() => actions.toggleHabit(habit.id, date, habit.minutes)}
       aria-pressed={done}
-      title={done ? 'Fait — cliquer pour décocher' : 'Marquer comme fait'}
+      disabled={disabled}
+      title={title || (done ? 'Fait — cliquer pour décocher' : 'Marquer comme fait')}
       className={cx(
-        'flex shrink-0 items-center justify-center rounded-full border-2 transition',
+        'flex shrink-0 items-center justify-center rounded-full border-2 transition disabled:cursor-not-allowed disabled:opacity-40',
         size === 'md' ? 'h-8 w-8' : 'h-6 w-6',
         done
           ? 'border-emerald-500 bg-emerald-500 text-white hover:bg-emerald-600'
