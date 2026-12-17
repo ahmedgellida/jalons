@@ -9,6 +9,7 @@ import { getReminderConfig, notifPermission, notifSupported, setReminderConfig, 
 import { isIOS, isStandalone } from '../lib/install';
 import { Button, Field, inputCls } from './ui';
 import PushSection from './PushSection';
+import AlertDiagnostic from './AlertDiagnostic';
 import { disablePush } from '../lib/push';
 
 /** Style des alertes (cet appareil) + marche à suivre pour la grande notification avec sonnerie. */
@@ -174,6 +175,7 @@ export default function ReminderSection() {
         {!notifSupported() && !iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Ce navigateur ne gère pas les notifications : rappels dans l'application seulement.</p>}
         {iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Sur iPhone, installez d'abord StepsTime sur l'écran d'accueil (Partager → Sur l'écran d'accueil), puis activez les rappels depuis l'application installée.</p>}
         {msg && <p className="text-indigo-600 dark:text-indigo-400">{msg}</p>}
+        <AlertDiagnostic />
         <div className="flex flex-wrap items-start gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
           <input
             type="checkbox"

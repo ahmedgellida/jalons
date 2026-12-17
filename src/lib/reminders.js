@@ -36,9 +36,44 @@ export function notifStyle(key = '', cfg = getReminderConfig()) {
 export async function shareNotifPrefs(cfg = getReminderConfig()) {
   try {
     const c = await caches.open('stepstime-prefs');
-    await c.put('./__notif-prefs', new Response(JSON.stringify({ alarm: Boolean(cfg.alarm), keep: Boolean(cfg.keep) }), { headers: { 'Content-Type': 'application/json' } }));
+    await c.put('./__notif-prefs', new Response(JSON.stringify({ alarm: Boolean(cfg.alarm), keep: Boolean(cfg.keep), local: Boolean(cfg.enabled) }), { headers: { 'Content-Type': 'application/json' } }));
   } catch {
     /* navigateur sans Cache Storage : le service worker garde son style par défaut (insistant) */
+  }
+}
+/**
+ * Alerte dans l'application ouverte : vibration + court carillon (le rappel serveur n'est pas
+ * affiché quand StepsTime est à l'écran, c'est donc la seule alerte audible à ce moment-là).
+ */
+let audioCtx = null;
+export function alarmInApp(cfg = getReminderConfig()) {
+  try {
+    navigator.vibrate?.(cfg.alarm ? VIBRATE_ALARM : VIBRATE_SOFT);
+  } catch {
+    /* pas de vibreur */
+  }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = audioCtx || new AC();
+    audioCtx.resume?.();
+    const t0 = audioCtx.currentTime + 0.05;
+    const notes = cfg.alarm ? [880, 1175, 880, 1175, 1568] : [880, 1175];
+    notes.forEach((f, i) => {
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = 'sine';
+      o.frequency.value = f;
+      const t = t0 + i * 0.28;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.35, t + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+      o.connect(g).connect(audioCtx.destination);
+      o.start(t);
+      o.stop(t + 0.27);
+    });
+  } catch {
+    /* son bloqué par le navigateur : la vibration et l'encadré restent */
   }
 }
 /** Un rappel manqué de plus de GRACE minutes (appli fermée) n'est plus envoyé. */

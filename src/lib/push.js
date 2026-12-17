@@ -12,6 +12,34 @@ import { getReminderConfig } from './reminders';
 import { upcomingPushes } from './pushSchedule';
 
 const DEVICE_KEY = 'stepstime-device-id';
+const SYNCED_KEY = 'stepstime-push-synced';
+
+/** Dernier envoi du programme des rappels au serveur depuis cet appareil ({ at, n, devices } ou null). */
+export function lastScheduleSync() {
+  try {
+    return JSON.parse(localStorage.getItem(SYNCED_KEY) || 'null');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Diagnostic des rappels serveur : appareils abonnés du compte, rappels de cet appareil
+ * (envoyés ou programmés, depuis hier) et dernier envoi du serveur tous appareils confondus.
+ */
+export async function pushDiagnostic() {
+  const { sb } = await client();
+  const id = deviceId();
+  const since = new Date(Date.now() - 36 * 3600000).toISOString();
+  const [dev, mine, last] = await Promise.all([
+    sb.from('push_devices').select('id, label, updated_at').order('updated_at', { ascending: false }),
+    sb.from('push_reminders').select('key, fire_at, sent_at, title').eq('device_id', id).gte('fire_at', since).order('fire_at').limit(300),
+    sb.from('push_reminders').select('sent_at').not('sent_at', 'is', null).order('sent_at', { ascending: false }).limit(1),
+  ]);
+  const err = dev.error || mine.error || last.error;
+  if (err) throw new Error(/push_/.test(err.message) ? 'Tables absentes : exécutez supabase/push.sql dans Supabase.' : `Supabase : ${err.message}`);
+  return { deviceId: id, devices: dev.data || [], items: mine.data || [], lastSent: last.data?.[0]?.sent_at || null };
+}
 
 export function deviceId() {
   let id = localStorage.getItem(DEVICE_KEY);
@@ -122,6 +150,7 @@ export async function syncPushSchedule(state, idx, now = new Date()) {
     if (e) throw new Error(`Supabase : ${e.message}`);
     n += items.length;
   }
+  localStorage.setItem(SYNCED_KEY, JSON.stringify({ at: new Date().toISOString(), n, devices: (devices || []).length }));
   return n;
 }
 

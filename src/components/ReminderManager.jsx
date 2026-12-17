@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, CalendarDays, Check, ClipboardCheck, Clock, Flag, Play, Repeat, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
-import { dueReminders, getLog, getReminderConfig, parseReminderKey, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
+import { alarmInApp, dueReminders, getLog, getReminderConfig, parseReminderKey, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
 import { todayISO } from '../lib/dates';
 import { Button, IconButton } from './ui';
 
@@ -43,6 +43,8 @@ export default function ReminderManager() {
     for (const r of due) {
       if (!foreground) systemNotify(r);
     }
+    // Application à l'écran : son + vibration pour les tâches et habitudes (pas seulement un encadré).
+    if (foreground && due.some((r) => r.kind === 'task' || r.kind === 'habit')) alarmInApp(cfg);
     // Dans l'application, le bilan est déjà annoncé par son bandeau : pas de rappel en double.
     const toastable = due.filter((r) => r.kind !== 'report');
     setToasts((ts) => [...ts.filter((t) => !toastable.some((r) => r.key === t.key)), ...toastable]);
