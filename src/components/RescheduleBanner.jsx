@@ -92,7 +92,7 @@ export default function RescheduleBanner() {
     return (
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
         <CalendarCheck className="h-4 w-4 shrink-0" />
-        <span className="flex-1">
+        <span className="min-w-0 flex-1 basis-56">
           {done.count} date{done.count > 1 ? 's' : ''} cible{done.count > 1 ? 's' : ''} mise{done.count > 1 ? 's' : ''} à jour. Relancez le plan pour reprogrammer les tâches en
           conséquence.
         </span>
@@ -127,7 +127,7 @@ export default function RescheduleBanner() {
     return (
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
         <Gauge className="h-4 w-4 shrink-0" />
-        <span className="flex-1">
+        <span className="min-w-0 flex-1 basis-56">
           Estimations de {done.count} tâche{done.count > 1 ? 's' : ''} ajustées{done.auto ? ' automatiquement' : ''} selon votre temps réel (
           {done.added >= 0 ? '+' : '−'}
           {fmtMinutes(Math.abs(done.added))} au total)
@@ -154,7 +154,7 @@ export default function RescheduleBanner() {
     return (
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
         <Scissors className="h-4 w-4 shrink-0" />
-        <span className="flex-1">
+        <span className="min-w-0 flex-1 basis-56">
           {done.count} tâche{done.count > 1 ? 's' : ''} découpée{done.count > 1 ? 's' : ''} en sessions{done.auto ? ' automatiquement' : ''} ; les parties sont placées
           sur vos prochains créneaux libres.
         </span>
@@ -180,7 +180,7 @@ export default function RescheduleBanner() {
     return (
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
         {prot ? <ShieldCheck className="h-4 w-4 shrink-0" /> : <CalendarClock className="h-4 w-4 shrink-0" />}
-        <span className="flex-1">
+        <span className="min-w-0 flex-1 basis-56">
           {done.count} tâche{done.count > 1 ? 's' : ''} {prot ? 'retirée' : 'en retard replanifiée'}
           {done.count > 1 ? 's' : ''}
           {prot ? ' du temps protégé' : ''}
@@ -207,7 +207,7 @@ export default function RescheduleBanner() {
   const splitBanner = longOnes.length > 0 && !dismissed.split && (!state.settings.autoSplit || paused) && (
     <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
       <Scissors className="h-4 w-4 shrink-0" />
-      <span className="flex-1">
+      <span className="min-w-0 flex-1 basis-56">
         {longOnes.length} tâche{s(longOnes.length)} trop longue{s(longOnes.length)} ou souvent reportée{s(longOnes.length)} : découpez-la{longOnes.length > 1 ? 's' : ''} en sessions.
       </span>
       <Button size="sm" variant="primary" onClick={() => openModal('split')}>
@@ -226,7 +226,7 @@ export default function RescheduleBanner() {
       {conflicts.length > 0 && !dismissed.protected && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
           <ShieldCheck className="h-4 w-4 shrink-0" />
-          <span className="flex-1">
+          <span className="min-w-0 flex-1 basis-56">
             {conflicts.length} tâche{s(conflicts.length)} programmée{s(conflicts.length)} sur un temps protégé
             {autoActive ? ` sans autre créneau assez long.` : '.'}
           </span>
@@ -241,7 +241,7 @@ export default function RescheduleBanner() {
       {overdue.length > 0 && !dismissed.late && (
         <div className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-sm text-red-900 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-200">
           <CalendarClock className="h-4 w-4 shrink-0" />
-          <span className="flex-1">
+          <span className="min-w-0 flex-1 basis-56">
             {overdue.length} tâche{s(overdue.length)} en retard
             {autoActive ? ` sans créneau assez long pour être replanifiée${s(overdue.length)} automatiquement.` : '.'}
           </span>

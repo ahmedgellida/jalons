@@ -17,6 +17,16 @@ const HIDE_KEY = 'stepstime-alerts-hidden'; // « Ne plus afficher » : propre �
  *  'closed'      : rappels actifs, mais pas « application fermée » alors que c'est possible (connecté à Supabase) ;
  *  'ok'          : tout est en place (ou rien de plus n'est possible ici).
  */
+/** Partie immédiate de l'état (sans interroger l'abonnement push) : évite que le bandeau apparaisse après coup. */
+export function alertsStatusNow() {
+  if (isIOS() && !isStandalone()) return 'ios-install';
+  if (!notifSupported()) return 'ok';
+  const perm = notifPermission();
+  if (perm === 'denied') return 'denied';
+  if (!getReminderConfig().enabled || perm !== 'granted') return 'off';
+  return 'ok';
+}
+
 export async function alertsStatus() {
   if (isIOS() && !isStandalone()) return 'ios-install';
   if (!notifSupported()) return 'ok';
@@ -68,7 +78,7 @@ export async function enableAlerts() {
 /** Bandeau : les alertes ne sont pas activées sur cet appareil. Un bouton fait tout. */
 export default function AlertsBanner() {
   const { openModal } = useUI();
-  const [status, setStatus] = useState(null);
+  const [status, setStatus] = useState(alertsStatusNow);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
   const [hidden, setHidden] = useState(() => localStorage.getItem(HIDE_KEY) === '1' || sessionStorage.getItem(LATER_KEY) === '1');
@@ -120,7 +130,7 @@ export default function AlertsBanner() {
     <div className="mb-6 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-100">
       <div className="flex flex-wrap items-center gap-3">
         <BellRing className="h-4 w-4 shrink-0" />
-        <span className="min-w-0 flex-1">{msg || text}</span>
+        <span className="min-w-0 flex-1 basis-56">{msg || text}</span>
         {(status === 'off' || status === 'closed') && (
           <Button size="sm" variant="primary" disabled={busy} onClick={go}>
             {busy ? 'Activation…' : status === 'closed' ? 'Activer application fermée' : 'Activer les alertes'}

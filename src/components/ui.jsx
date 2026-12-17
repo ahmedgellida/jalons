@@ -1,5 +1,5 @@
 // Primitives d'interface réutilisables.
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 
 export const cx = (...a) => a.filter(Boolean).join(' ');
@@ -30,6 +30,26 @@ export function Button({ variant = 'secondary', size = 'md', className, type = '
       )}
       {...props}
     />
+  );
+}
+
+/** Liste longue repliée : les `limit` premiers éléments, puis « Voir les N autres ». */
+export function ShowMore({ items, limit = 5, render, className }) {
+  const [open, setOpen] = useState(false);
+  const shown = open ? items : items.slice(0, limit);
+  return (
+    <div className={className}>
+      {shown.map(render)}
+      {items.length > limit && (
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          className="w-full rounded-lg border border-dashed border-zinc-300 py-2 text-xs font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800/60"
+        >
+          {open ? 'Réduire la liste' : `Voir les ${items.length - limit} autres`}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -100,7 +120,7 @@ export function Card({ className, children, ...props }) {
 
 export function SectionTitle({ children, action, icon: Icon }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-2">
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
         {Icon && <Icon className="h-4 w-4 text-zinc-400" />}
         {children}

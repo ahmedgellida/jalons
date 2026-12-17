@@ -99,7 +99,10 @@ export default function App() {
   const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
-    const onHash = () => setRoute(parseHash());
+    const onHash = () => {
+      setRoute(parseHash());
+      window.scrollTo({ top: 0 }); // aussi avec le bouton Retour du téléphone
+    };
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -160,6 +163,7 @@ export default function App() {
               <ReportBanner />
               <BackupBanner />
             </AlertStack>
+            <div key={`${route.view}/${route.goalId || ''}`} className="page-enter">
             {route.view === 'today' && <Today />}
             {route.view === 'dashboard' && <Dashboard />}
             {route.view === 'goals' && <GoalsView />}
@@ -171,6 +175,7 @@ export default function App() {
             {route.view === 'review' && <WeeklyReview />}
             {route.view === 'habits' && <Habits />}
             {route.view === 'stats' && <Stats />}
+            </div>
           </div>
         </main>
       </div>

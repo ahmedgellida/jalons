@@ -301,13 +301,13 @@ export default function WeeklyReview() {
           <SectionTitle icon={Repeat}>Habitudes</SectionTitle>
           <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {habitWeek.map((h) => (
-              <div key={h.habit.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
-                <span className="min-w-0 flex-1 truncate font-medium">{h.habit.title}</span>
-                <span className="w-24 shrink-0 text-right text-xs tabular-nums text-zinc-500">
+              <div key={h.habit.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+                <span className="min-w-0 basis-full truncate font-medium sm:basis-0 sm:flex-1">{h.habit.title}</span>
+                <span className="w-24 shrink-0 text-left sm:text-right text-xs tabular-nums text-zinc-500">
                   {h.hit} / {h.target || '—'}
                   {h.minutes ? ` · ${fmtMinutes(h.minutes)}` : ''}
                 </span>
-                <div className="w-28 shrink-0">
+                <div className="min-w-16 flex-1 sm:w-28 sm:flex-none">
                   <ProgressBar
                     value={h.rate ?? 0}
                     size="sm"

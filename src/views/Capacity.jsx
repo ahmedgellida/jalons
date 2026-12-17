@@ -342,7 +342,7 @@ export default function Capacity() {
                       </span>
                     </div>
                   </div>
-                  <div className="flex gap-0.5">
+                  <div className="order-last flex w-full gap-0.5 pl-[18px] sm:order-none sm:w-auto sm:pl-0">
                     {WEEKDAYS.map((d, i) => (
                       <span
                         key={d}
@@ -355,7 +355,7 @@ export default function Capacity() {
                       </span>
                     ))}
                   </div>
-                  <span className="w-16 text-right text-sm font-medium tabular-nums">{fmtHours(commitmentWeeklyMinutes(c))}</span>
+                  <span className="w-14 text-right text-sm font-medium tabular-nums sm:w-16">{fmtHours(commitmentWeeklyMinutes(c))}</span>
                   <div className="flex">
                     <IconButton title="Modifier" onClick={() => openModal('commitment', { commitment: c })}>
                       <Pencil />
@@ -435,7 +435,7 @@ export default function Capacity() {
                         </div>
                       </div>
                       {p.kind === 'weekly' && (
-                        <div className="flex gap-0.5">
+                        <div className="order-last flex w-full gap-0.5 pl-[18px] sm:order-none sm:w-auto sm:pl-0">
                           {WEEKDAYS.map((d, i) => (
                             <span
                               key={d}

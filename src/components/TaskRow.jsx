@@ -1,5 +1,7 @@
+import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
-  CalendarDays, CalendarPlus, CalendarSync, CheckCircle2, Scissors, Circle, Clock, Hourglass, Pencil, Play, Repeat, SkipForward, Square, Timer, Trash2,
+  CalendarDays, CalendarPlus, CalendarSync, CheckCircle2, Scissors, Circle, Clock, Hourglass, MoreHorizontal, Pencil, Play, Repeat, SkipForward, Square, Timer, Trash2,
 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, RECURRENCE, TASK_STATUS } from '../lib/constants';
@@ -20,6 +22,26 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
   const st = TASK_STATUS[task.status];
   const overdue = !done && task.date && task.date < todayISO();
   const over = task.estimatedMinutes > 0 && actual > task.estimatedMinutes;
+  const [menu, setMenu] = useState(false);
+  const primary = done
+    ? []
+    : running
+      ? [{ label: 'Arrêter et enregistrer', icon: Square, active: true, onClick: () => actions.stopTimer(true) }]
+      : [
+          { label: 'Lancer le chronomètre', icon: Play, onClick: () => actions.startTimer(task.id, 'stopwatch') },
+          { label: 'Session Pomodoro', icon: Timer, onClick: () => actions.startTimer(task.id, 'pomodoro') },
+        ];
+  const secondary = [
+    { label: 'Saisir du temps passé', icon: Hourglass, onClick: () => openModal('time', { taskId: task.id }) },
+    !done && { label: 'Planifier', icon: CalendarPlus, onClick: () => openModal('schedule', { taskId: task.id }) },
+    !done && task.date && { label: 'Ajouter à Google Agenda', icon: CalendarSync, onClick: () => window.open(googleCalendarUrl(task, idx), '_blank', 'noopener') },
+    !done && task.date && { label: 'Reporter au jour suivant', icon: SkipForward, onClick: () => actions.postponeTask(task.id) },
+    !done && (task.estimatedMinutes || 0) - (idx.actualByTask[task.id] || 0) >= 30 && (!task.recurrence || task.recurrence === 'none') && {
+      label: 'Découper en sessions', icon: Scissors, onClick: () => openModal('split', { taskIds: [task.id] }),
+    },
+    { label: 'Modifier', icon: Pencil, onClick: () => openModal('task', { task }) },
+    { label: 'Supprimer', icon: Trash2, danger: true, onClick: () => window.confirm(`Supprimer la tâche « ${task.title} » ?`) && actions.deleteTask(task.id) },
+  ].filter(Boolean);
 
   return (
     <div
@@ -93,57 +115,60 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
         </div>
       </div>
 
-      <div className="flex shrink-0 flex-wrap items-center justify-end gap-0.5">
-        {!done &&
-          (running ? (
-            <IconButton title="Arrêter et enregistrer" active onClick={() => actions.stopTimer(true)}>
-              <Square />
-            </IconButton>
-          ) : (
-            <>
-              <IconButton title="Lancer le chronomètre" onClick={() => actions.startTimer(task.id, 'stopwatch')}>
-                <Play />
-              </IconButton>
-              <IconButton title="Session Pomodoro" onClick={() => actions.startTimer(task.id, 'pomodoro')}>
-                <Timer />
-              </IconButton>
-            </>
-          ))}
+      {/* Ordinateur : toutes les actions ; téléphone : Démarrer + menu « ⋯ » (titre lisible sur toute la largeur). */}
+      <div className="hidden shrink-0 flex-wrap items-center justify-end gap-0.5 sm:flex">
+        {primary.map((a) => (
+          <IconButton key={a.label} title={a.label} active={a.active} onClick={a.onClick}>
+            <a.icon />
+          </IconButton>
+        ))}
         <span className="flex items-center gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-          <IconButton title="Saisir du temps passé" onClick={() => openModal('time', { taskId: task.id })}>
-            <Hourglass />
-          </IconButton>
-          {!done && (
-            <IconButton title="Planifier" onClick={() => openModal('schedule', { taskId: task.id })}>
-              <CalendarPlus />
+          {secondary.map((a) => (
+            <IconButton key={a.label} title={a.label} className={a.danger ? 'hover:!text-red-600' : undefined} onClick={a.onClick}>
+              <a.icon />
             </IconButton>
-          )}
-          {!done && task.date && (
-            <IconButton title="Ajouter à Google Agenda" onClick={() => window.open(googleCalendarUrl(task, idx), '_blank', 'noopener')}>
-              <CalendarSync />
-            </IconButton>
-          )}
-          {!done && task.date && (
-            <IconButton title="Reporter au jour suivant" onClick={() => actions.postponeTask(task.id)}>
-              <SkipForward />
-            </IconButton>
-          )}
-          {!done && (task.estimatedMinutes || 0) - (idx.actualByTask[task.id] || 0) >= 30 && (!task.recurrence || task.recurrence === 'none') && (
-            <IconButton title="Découper en sessions" onClick={() => openModal('split', { taskIds: [task.id] })}>
-              <Scissors />
-            </IconButton>
-          )}
-          <IconButton title="Modifier" onClick={() => openModal('task', { task })}>
-            <Pencil />
-          </IconButton>
-          <IconButton
-            title="Supprimer"
-            className="hover:!text-red-600"
-            onClick={() => window.confirm(`Supprimer la tâche « ${task.title} » ?`) && actions.deleteTask(task.id)}
-          >
-            <Trash2 />
-          </IconButton>
+          ))}
         </span>
+      </div>
+      <div className="relative flex shrink-0 items-center gap-0.5 sm:hidden">
+        {primary.slice(0, 1).map((a) => (
+          <IconButton key={a.label} title={a.label} active={a.active} className="!h-9 !w-9" onClick={a.onClick}>
+            <a.icon />
+          </IconButton>
+        ))}
+        <IconButton title="Plus d’actions" className="!h-9 !w-9" onClick={(e) => {
+            const r = e.currentTarget.getBoundingClientRect();
+            const up = r.bottom > window.innerHeight - 330;
+            setMenu(menu ? false : { right: Math.max(8, window.innerWidth - r.right), ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) });
+          }} aria-expanded={Boolean(menu)}>
+          <MoreHorizontal />
+        </IconButton>
+        {menu &&
+          createPortal(
+          <>
+            <div className="fixed inset-0 z-40" onClick={() => setMenu(false)} aria-hidden />
+            <div style={{ position: 'fixed', ...menu }} className="z-50 w-60 overflow-hidden rounded-xl border border-zinc-200 bg-white py-1 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
+              {[...primary.slice(1), ...secondary].map((a) => (
+                <button
+                  key={a.label}
+                  type="button"
+                  onClick={() => {
+                    setMenu(false);
+                    a.onClick();
+                  }}
+                  className={cx(
+                    'flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm active:bg-zinc-100 dark:active:bg-zinc-800',
+                    a.danger ? 'text-red-600 dark:text-red-400' : 'text-zinc-700 dark:text-zinc-200'
+                  )}
+                >
+                  <a.icon className="h-4 w-4 shrink-0 opacity-70" />
+                  {a.label}
+                </button>
+              ))}
+            </div>
+          </>,
+          document.body
+        )}
       </div>
     </div>
   );

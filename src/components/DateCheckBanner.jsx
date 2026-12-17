@@ -35,7 +35,7 @@ export default function DateCheckBanner() {
   return (
     <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
       <CalendarCheck className="h-4 w-4 shrink-0" />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 basis-56">
         <strong>
           {x.label} {checkWhen(x)}
           {range}

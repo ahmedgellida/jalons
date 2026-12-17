@@ -387,7 +387,7 @@ export default function Stats() {
           <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {m.habits.map((x) => (
               <div key={x.habit.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-                <span className="min-w-0 flex-1 truncate font-medium">{x.habit.title}</span>
+                <span className="min-w-0 basis-full truncate font-medium sm:basis-0 sm:flex-1">{x.habit.title}</span>
                 <span className="text-xs tabular-nums text-zinc-500">
                   {x.hit} / {x.target || '—'} · {fmtMinutes(x.minutes) || '0 min'}
                 </span>
@@ -397,7 +397,7 @@ export default function Stats() {
                     {x.best}
                   </span>
                 )}
-                <div className="w-28">
+                <div className="min-w-16 flex-1 sm:w-28 sm:flex-none">
                   <ProgressBar value={x.rate ?? 0} size="sm" barClass={x.rate == null ? 'bg-zinc-300' : x.rate >= 80 ? 'bg-emerald-500' : x.rate >= 50 ? 'bg-amber-500' : 'bg-red-500'} />
                 </div>
                 <span className="w-10 text-right text-xs font-semibold tabular-nums">{x.rate == null ? '—' : `${x.rate} %`}</span>

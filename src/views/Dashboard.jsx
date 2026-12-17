@@ -7,7 +7,7 @@ import { addDays, fmtDate, fmtHours, fmtMinutes, startOfWeek, todayISO } from '.
 import { weekdayOf } from '../lib/capacity';
 import { isDemoId } from '../lib/seed';
 import { chartTheme, goalColor } from '../lib/chartColors';
-import { Button, Card, EmptyState, IconButton, ProgressBar, SectionTitle, cx } from '../components/ui';
+import { Button, Card, EmptyState, IconButton, ProgressBar, SectionTitle, ShowMore, cx } from '../components/ui';
 import GoalCard from '../components/GoalCard';
 import TaskRow from '../components/TaskRow';
 import HabitCheck from '../components/HabitCheck';
@@ -296,11 +296,7 @@ export default function Dashboard() {
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-red-600 dark:text-red-400">
                 En retard ({overdue.length})
               </h3>
-              <div className="space-y-2">
-                {overdue.map((t) => (
-                  <TaskRow key={t.id} task={t} showGoal />
-                ))}
-              </div>
+              <ShowMore className="space-y-2" items={overdue} render={(t) => <TaskRow key={t.id} task={t} showGoal />} />
             </div>
           )}
         </section>

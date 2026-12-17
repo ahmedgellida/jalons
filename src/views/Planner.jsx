@@ -5,7 +5,7 @@ import { byTime } from '../lib/calc';
 import { CATEGORIES, TASK_STATUS } from '../lib/constants';
 import { effectiveProtections, protectedIntervals } from '../lib/capacity';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeToMin, todayISO, weekDays } from '../lib/dates';
-import { Button, Card, EmptyState, IconButton, cx } from '../components/ui';
+import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
 import { goalColor } from '../lib/chartColors';
 import { setTouchDropHandler, touchDragProps } from '../lib/touchDrag';
@@ -721,11 +721,7 @@ function Backlog({ anchor }) {
           <Button size="sm" variant="primary" className="mb-3 w-full justify-center" onClick={() => openModal('reschedule')}>
             <CalendarClock className="h-3.5 w-3.5" /> Replanifier automatiquement
           </Button>
-          <div className="space-y-2">
-            {overdue.map((t) => (
-              <Item key={t.id} t={t} />
-            ))}
-          </div>
+          <ShowMore className="space-y-2" items={overdue} render={(t) => <Item key={t.id} t={t} />} />
         </Card>
       )}
     </div>
@@ -781,14 +777,14 @@ export default function Planner() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Planificateur</h1>
-          <p className="mt-1 text-sm capitalize text-zinc-500">{title}</p>
+          <h1 className="hidden text-2xl font-semibold tracking-tight sm:block">Planificateur</h1>
+          <p className="text-base font-semibold capitalize text-zinc-800 sm:mt-1 sm:text-sm sm:font-normal sm:text-zinc-500 dark:text-zinc-100 sm:dark:text-zinc-400">{title}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <Button size="sm" onClick={() => openModal('calendar')} title="Exporter vers Google Agenda">
-            <CalendarSync className="h-3.5 w-3.5" /> Google Agenda
+            <CalendarSync className="h-3.5 w-3.5" /> <span className="hidden sm:inline">Google Agenda</span>
           </Button>
-          <div className="inline-flex rounded-md border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="order-first grid w-full grid-cols-4 rounded-md border sm:order-none sm:inline-flex sm:w-auto border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
             {[
               ['day', 'Jour'],
               ['week', 'Semaine'],
@@ -817,13 +813,13 @@ export default function Planner() {
               <ChevronRight />
             </IconButton>
           </div>
-          <label className={cx('inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm', goalSel ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
+          <label className={cx('inline-flex min-w-0 flex-1 basis-40 items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm sm:flex-none sm:basis-auto sm:py-1', goalSel ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
             <Filter className="h-3.5 w-3.5 shrink-0" />
             <select
               aria-label="Filtrer par objectif"
               value={goalSel}
               onChange={(e) => setGoal(e.target.value)}
-              className="max-w-[11rem] truncate bg-transparent text-sm outline-none"
+              className="w-full min-w-0 truncate bg-transparent text-sm outline-none sm:max-w-[11rem]"
             >
               <option value="">Tous les objectifs</option>
               {goals.map((g) => (
@@ -838,9 +834,9 @@ export default function Planner() {
             )}
           </label>
           {habits.length > 0 && (
-            <label className={cx('inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm', habitCur ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
+            <label className={cx('inline-flex min-w-0 flex-1 basis-40 items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm sm:flex-none sm:basis-auto sm:py-1', habitCur ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
               <Repeat2 className="h-3.5 w-3.5 shrink-0" />
-              <select aria-label="Habitudes affichées" value={habitCur} onChange={(e) => setHabit(e.target.value)} className="max-w-[11rem] truncate bg-transparent text-sm outline-none">
+              <select aria-label="Habitudes affichées" value={habitCur} onChange={(e) => setHabit(e.target.value)} className="w-full min-w-0 truncate bg-transparent text-sm outline-none sm:max-w-[11rem]">
                 <option value="">Habitudes masquées</option>
                 <option value="all">Toutes les habitudes</option>
                 {habits.map((h) => (
@@ -851,6 +847,7 @@ export default function Planner() {
           )}
           <Button
             variant="primary"
+            className="hidden sm:inline-flex"
             onClick={() => openModal('task', { defaults: { date: anchor, startTime: '09:00' } })}
           >
             <Plus className="h-4 w-4" /> Tâche

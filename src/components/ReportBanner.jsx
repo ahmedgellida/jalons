@@ -42,7 +42,7 @@ export default function ReportBanner() {
   return (
     <div className="mb-6 flex flex-wrap items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm text-indigo-900 dark:border-indigo-500/30 dark:bg-indigo-500/10 dark:text-indigo-200">
       <FileText className="h-4 w-4 shrink-0" />
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 basis-56">
         <strong>{pendingTitle(rep)}.</strong> <span className="opacity-80">{rep.year ? `En ${rep.year.label} : ` : ''}{summary}.</span>
       </span>
       <Button size="sm" onClick={ignore} title="Ne plus proposer ces bilans">
