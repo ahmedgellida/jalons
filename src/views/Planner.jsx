@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, ChevronLeft, ChevronRight, Inbox, Play, Plus, Repeat } from 'lucide-react';
+import { createContext, useContext, useEffect, useState } from 'react';
+import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, ChevronLeft, ChevronRight, Filter, Inbox, X, Play, Plus, Repeat } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, TASK_STATUS } from '../lib/constants';
@@ -8,6 +8,17 @@ import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeTo
 import { Button, Card, EmptyState, IconButton, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
 import { goalColor } from '../lib/chartColors';
+import { setTouchDropHandler, touchDragProps } from '../lib/touchDrag';
+
+/** Filtre par objectif : '' = tout, 'none' = tâches sans objectif, sinon l'id de l'objectif. */
+const FilterCtx = createContext({ keep: () => true, keepGoal: () => true });
+const useFilter = () => useContext(FilterCtx);
+export function goalFilter(goalId) {
+  if (!goalId) return { keep: () => true, keepGoal: () => true };
+  if (goalId === 'none') return { keep: (t) => !t.goalId, keepGoal: () => false };
+  return { keep: (t) => t.goalId === goalId, keepGoal: (id) => id === goalId };
+}
+const DRAG_CLS = 'select-none [-webkit-touch-callout:none]';
 
 /** Carte compacte utilisée dans la vue semaine. */
 function WeekCard({ task }) {
@@ -20,8 +31,10 @@ function WeekCard({ task }) {
     <div
       draggable
       onDragStart={(e) => e.dataTransfer.setData('text/task-id', task.id)}
+      {...touchDragProps(task.id, task.title)}
       onClick={() => openModal('task', { task })}
       className={cx(
+        DRAG_CLS,
         'group cursor-pointer rounded-md border-l-[3px] bg-white px-2 py-1.5 text-xs shadow-sm ring-1 ring-zinc-200 transition hover:ring-zinc-300 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-700',
         running && 'ring-2 ring-indigo-500/40'
       )}
@@ -57,6 +70,7 @@ function DropZone({ date, children, className }) {
   const [over, setOver] = useState(false);
   return (
     <div
+      data-drop-date={date}
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);
@@ -106,7 +120,8 @@ const inProtected = (prot, t) => {
 function DayView({ date }) {
   const { state } = useStore();
   const { openModal } = useUI();
-  const tasks = state.tasks.filter((t) => t.date === date).sort(byTime);
+  const { keep } = useFilter();
+  const tasks = state.tasks.filter((t) => t.date === date && keep(t)).sort(byTime);
   const timed = tasks.filter((t) => t.startTime);
   const untimed = tasks.filter((t) => !t.startTime);
   const planned = tasks.reduce((s, t) => s + t.estimatedMinutes, 0);
@@ -173,12 +188,13 @@ function DayView({ date }) {
 function WeekView({ days, onPickDay }) {
   const { state } = useStore();
   const { openModal } = useUI();
+  const { keep } = useFilter();
   const T = todayISO();
   return (
     <div className="overflow-x-auto">
       <div className="grid min-w-[840px] grid-cols-7 gap-2">
         {days.map((d) => {
-          const tasks = state.tasks.filter((t) => t.date === d).sort(byTime);
+          const tasks = state.tasks.filter((t) => t.date === d && keep(t)).sort(byTime);
           const load = tasks.reduce((s, t) => s + t.estimatedMinutes, 0);
           const isToday = d === T;
           return (
@@ -236,17 +252,14 @@ export function monthGrid(iso) {
 /** Vue mois : charge de chaque jour, tâches (titres sur grand écran, points sur téléphone), échéances, jours protégés. */
 function MonthView({ anchor, onPickDay }) {
   const { state, idx } = useStore();
+  const { keep, keepGoal } = useFilter();
   const T = todayISO();
   const days = monthGrid(anchor);
   const ym = anchor.slice(0, 7);
   const prot = effectiveProtections(state);
   const byDate = {};
-  for (const t of state.tasks) if (t.date && t.date >= days[0] && t.date <= days[days.length - 1]) (byDate[t.date] ||= []).push(t);
-  const due = {};
-  for (const m of state.milestones) {
-    if (m.status !== 'done' && m.targetDate) (due[m.targetDate] ||= []).push({ title: m.title, goal: idx.goalById[m.goalId]?.title, kind: 'Étape' });
-  }
-  for (const g of state.goals) if (g.status !== 'done' && g.deadline) (due[g.deadline] ||= []).push({ title: g.title, kind: 'Objectif' });
+  for (const t of state.tasks) if (t.date && t.date >= days[0] && t.date <= days[days.length - 1] && keep(t)) (byDate[t.date] ||= []).push(t);
+  const due = deadlinesByDate(state, idx, keepGoal);
   const monthTasks = Object.entries(byDate).filter(([d]) => d.startsWith(ym)).flatMap(([, l]) => l);
   const monthLoad = monthTasks.filter((t) => t.status !== 'done').reduce((s2, t) => s2 + (t.estimatedMinutes || 0), 0);
   return (
@@ -328,9 +341,10 @@ function MonthChip({ task }) {
     <div
       draggable
       onDragStart={(e) => e.dataTransfer.setData('text/task-id', task.id)}
+      {...touchDragProps(task.id, task.title)}
       onClick={() => openModal('task', { task })}
       title={`${task.title}${task.startTime ? ` · ${task.startTime}` : ''} · ${fmtMinutes(task.estimatedMinutes)}${goal ? ` · ${goal.title}` : ''}`}
-      className={cx('flex cursor-pointer items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] hover:bg-zinc-100 dark:hover:bg-zinc-800', done && 'text-zinc-400 line-through')}
+      className={cx(DRAG_CLS, 'flex cursor-pointer items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] hover:bg-zinc-100 dark:hover:bg-zinc-800', done && 'text-zinc-400 line-through')}
     >
       <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: goal ? goalColor(state.goals, goal.id, state.theme) : '#a1a1aa' }} />
       {task.startTime && <span className="shrink-0 tabular-nums text-zinc-400">{task.startTime}</span>}
@@ -339,13 +353,129 @@ function MonthChip({ task }) {
   );
 }
 
+/** Échéances non terminées par date : étapes (targetDate) et objectifs (deadline). */
+export function deadlinesByDate(state, idx, keepGoal = () => true) {
+  const due = {};
+  for (const m of state.milestones) {
+    if (m.status !== 'done' && m.targetDate && keepGoal(m.goalId)) (due[m.targetDate] ||= []).push({ title: m.title, goal: idx.goalById[m.goalId]?.title, kind: 'Étape' });
+  }
+  for (const g of state.goals) if (g.status !== 'done' && g.deadline && keepGoal(g.id)) (due[g.deadline] ||= []).push({ title: g.title, kind: 'Objectif' });
+  return due;
+}
+
+/** Intensité de la charge d'un jour (0 à 3), en minutes prévues non terminées. */
+export const loadLevel = (min) => (min <= 0 ? 0 : min <= 60 ? 1 : min <= 180 ? 2 : 3);
+const LOAD_BG = ['', 'bg-indigo-100 dark:bg-indigo-500/20', 'bg-indigo-300 dark:bg-indigo-500/45', 'bg-indigo-500 text-white dark:bg-indigo-400 dark:text-zinc-950'];
+
+/** Vue année : 12 petits calendriers avec charge, échéances, jours fériés, congés et vacances. */
+function YearView({ anchor, onPickDay, onPickMonth }) {
+  const { state, idx, actions } = useStore();
+  const { keep, keepGoal } = useFilter();
+  const T = todayISO();
+  const y = anchor.slice(0, 4);
+  const prot = effectiveProtections(state);
+  const due = deadlinesByDate(state, idx, keepGoal);
+  const load = {};
+  const count = {};
+  for (const t of state.tasks) {
+    if (!t.date?.startsWith(y) || !keep(t)) continue;
+    count[t.date] = (count[t.date] || 0) + 1;
+    if (t.status !== 'done') load[t.date] = (load[t.date] || 0) + (t.estimatedMinutes || 0);
+  }
+  const yearTasks = Object.values(count).reduce((a, b) => a + b, 0);
+  const yearLoad = Object.values(load).reduce((a, b) => a + b, 0);
+  const yearDue = Object.keys(due).filter((d) => d.startsWith(y)).reduce((a, d) => a + due[d].length, 0);
+  return (
+    <div>
+      <p className="mb-3 text-xs text-zinc-500">
+        {yearTasks} tâche{yearTasks > 1 ? 's' : ''} en {y} · {fmtMinutes(yearLoad) || '0 min'} restantes · {yearDue} échéance{yearDue > 1 ? 's' : ''} · touchez un jour pour l’ouvrir, un mois pour le voir en entier.
+      </p>
+      <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
+        {Array.from({ length: 12 }, (_, i) => {
+          const m = `${y}-${String(i + 1).padStart(2, '0')}`;
+          const days = monthGrid(`${m}-01`);
+          let mTasks = 0;
+          let mLoad = 0;
+          for (const d of days) if (d.startsWith(m)) {
+            mTasks += count[d] || 0;
+            mLoad += load[d] || 0;
+          }
+          return (
+            <Card key={m} className="p-2.5">
+              <button type="button" onClick={() => onPickMonth(`${m}-01`)} className="mb-1.5 flex w-full items-baseline justify-between gap-2 px-0.5 text-left hover:text-indigo-600">
+                <span className="text-sm font-semibold capitalize">{fmtDate(`${m}-01`, { month: 'long' })}</span>
+                <span className="truncate text-[10px] tabular-nums text-zinc-400">{mTasks ? `${mTasks} t. · ${fmtMinutes(mLoad) || '0 min'}` : '—'}</span>
+              </button>
+              <div className="grid grid-cols-7 gap-0.5 text-center text-[10px]">
+                {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, k) => (
+                  <span key={k} className="text-[9px] font-medium text-zinc-400">{d}</span>
+                ))}
+                {days.map((d) => {
+                  if (!d.startsWith(m)) return <span key={d} />;
+                  const p = protectedIntervals(prot, d).find(([a, b]) => b - a >= 1440);
+                  const dl = due[d] || [];
+                  const lv = loadLevel(load[d] || 0);
+                  const tip = [
+                    fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' }),
+                    count[d] ? `${count[d]} tâche${count[d] > 1 ? 's' : ''}${load[d] ? ` · ${fmtMinutes(load[d])} restantes` : ''}` : null,
+                    p ? p[2].title : null,
+                    ...dl.map((x) => `${x.kind} : ${x.title}`),
+                  ].filter(Boolean).join('\n');
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      data-drop-date={d}
+                      title={tip}
+                      onClick={() => onPickDay(d)}
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const id = e.dataTransfer.getData('text/task-id');
+                        if (id) actions.scheduleTask(id, { date: d });
+                      }}
+                      className={cx(
+                        'relative flex aspect-square items-center justify-center rounded tabular-nums transition hover:ring-1 hover:ring-indigo-400',
+                        LOAD_BG[lv],
+                        !lv && (p ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-600 dark:text-zinc-300'),
+                        d === T && 'font-bold ring-2 ring-indigo-600 dark:ring-indigo-400'
+                      )}
+                    >
+                      {Number(d.slice(8))}
+                      {p && <span className="absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-emerald-500" />}
+                      {dl.length > 0 && <span className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-amber-500 ring-1 ring-white dark:ring-zinc-900" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-zinc-500">
+        <span className="flex items-center gap-1">
+          Charge :
+          {[1, 2, 3].map((l) => (
+            <span key={l} className={cx('inline-block h-3 w-3 rounded-sm', LOAD_BG[l])} />
+          ))}
+          <span>≤ 1 h · ≤ 3 h · plus</span>
+        </span>
+        <span className="flex items-center gap-1"><span className="inline-block h-[2px] w-3 rounded-full bg-emerald-500" /> Férié, congé ou vacances</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-500" /> Échéance</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm ring-2 ring-indigo-600" /> Aujourd’hui</span>
+      </div>
+    </div>
+  );
+}
+
 /** Panneau latéral : tâches à programmer et tâches en retard. */
 function Backlog({ anchor }) {
   const { state, idx, actions } = useStore();
   const { openModal } = useUI();
+  const { keep } = useFilter();
   const T = todayISO();
-  const unscheduled = state.tasks.filter((t) => !t.date && t.status !== 'done');
-  const overdue = state.tasks.filter((t) => t.date && t.date < T && t.status !== 'done').sort((a, b) => a.date.localeCompare(b.date));
+  const unscheduled = state.tasks.filter((t) => !t.date && t.status !== 'done' && keep(t));
+  const overdue = state.tasks.filter((t) => t.date && t.date < T && t.status !== 'done' && keep(t)).sort((a, b) => a.date.localeCompare(b.date));
 
   const Item = ({ t }) => {
     const goal = idx.goalById[t.goalId];
@@ -353,7 +483,8 @@ function Backlog({ anchor }) {
       <div
         draggable
         onDragStart={(e) => e.dataTransfer.setData('text/task-id', t.id)}
-        className="cursor-grab rounded-lg border border-zinc-200 bg-white p-2.5 active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-900"
+        {...touchDragProps(t.id, t.title)}
+        className="cursor-grab select-none rounded-lg [-webkit-touch-callout:none] border border-zinc-200 bg-white p-2.5 active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-900"
       >
         <div className="flex items-start gap-2">
           <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[goal?.category]?.color }} />
@@ -383,7 +514,7 @@ function Backlog({ anchor }) {
           <Inbox className="h-4 w-4 text-zinc-400" /> À programmer
           <span className="ml-auto rounded-full bg-zinc-100 px-2 text-xs tabular-nums text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{unscheduled.length}</span>
         </h3>
-        <p className="mb-3 px-1 text-[11px] text-zinc-500">Glissez une tâche sur un jour, ou planifiez-la en un clic.</p>
+        <p className="mb-3 px-1 text-[11px] text-zinc-500">Glissez une tâche sur un jour (au doigt : appui long puis glisser), ou planifiez-la en un clic.</p>
         <div className="max-h-[60vh] space-y-2 overflow-y-auto">
           {unscheduled.map((t) => (
             <Item key={t.id} t={t} />
@@ -412,22 +543,41 @@ function Backlog({ anchor }) {
 }
 
 export default function Planner() {
-  const { state } = useStore();
+  const { state, idx, actions } = useStore();
   const { openModal } = useUI();
   const [mode, setModeState] = useState(() => localStorage.getItem('stepstime-planner-mode') || 'week');
   const setMode = (m) => {
     localStorage.setItem('stepstime-planner-mode', m);
     setModeState(m);
   };
+  const [goalId, setGoalState] = useState(() => localStorage.getItem('stepstime-planner-goal') || '');
+  const setGoal = (g) => {
+    localStorage.setItem('stepstime-planner-goal', g);
+    setGoalState(g);
+  };
+  // Objectif supprimé entre-temps : on revient à « tous ».
+  const goalSel = goalId && goalId !== 'none' && !idx.goalById[goalId] ? '' : goalId;
+  const filter = goalFilter(goalSel);
+  const goals = state.goals.filter((g) => g.status !== 'done' || g.id === goalSel);
   const [anchor, setAnchor] = useState(todayISO());
   const days = weekDays(anchor);
-  const move = (n) => setAnchor((a) => (mode === 'month' ? monthStart(a, n) : addDays(a, n * (mode === 'day' ? 1 : 7))));
+  const move = (n) =>
+    setAnchor((a) => (mode === 'year' ? monthStart(a, 12 * n) : mode === 'month' ? monthStart(a, n) : addDays(a, n * (mode === 'day' ? 1 : 7))));
+  const pickDay = (d) => {
+    setAnchor(d);
+    setMode('day');
+  };
+
+  // Dépôt d'une tâche glissée au doigt sur un jour.
+  useEffect(() => setTouchDropHandler((id, date) => actions.scheduleTask(id, { date })), [actions]);
 
   const title =
     mode === 'day'
       ? fmtDate(anchor, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
       : mode === 'month'
         ? fmtDate(anchor, { month: 'long', year: 'numeric' })
+        : mode === 'year'
+          ? anchor.slice(0, 4)
         : `${fmtDate(days[0], { day: 'numeric', month: 'short' })} – ${fmtDate(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
   return (
@@ -446,13 +596,14 @@ export default function Planner() {
               ['day', 'Jour'],
               ['week', 'Semaine'],
               ['month', 'Mois'],
+              ['year', 'Année'],
             ].map(([v, l]) => (
               <button
                 key={v}
                 type="button"
                 onClick={() => setMode(v)}
                 className={cx(
-                  'rounded px-3 py-1 text-sm font-medium transition',
+                  'rounded px-2.5 py-1 text-sm font-medium transition sm:px-3',
                   mode === v ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 )}
               >
@@ -461,14 +612,34 @@ export default function Planner() {
             ))}
           </div>
           <div className="flex items-center">
-            <IconButton title="Précédent" onClick={() => move(-1)}>
+            <IconButton title="Précédent" data-drag-nav="-1" onClick={() => move(-1)}>
               <ChevronLeft />
             </IconButton>
             <Button size="sm" variant="ghost" onClick={() => setAnchor(todayISO())}>Aujourd'hui</Button>
-            <IconButton title="Suivant" onClick={() => move(1)}>
+            <IconButton title="Suivant" data-drag-nav="1" onClick={() => move(1)}>
               <ChevronRight />
             </IconButton>
           </div>
+          <label className={cx('inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm', goalSel ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
+            <Filter className="h-3.5 w-3.5 shrink-0" />
+            <select
+              aria-label="Filtrer par objectif"
+              value={goalSel}
+              onChange={(e) => setGoal(e.target.value)}
+              className="max-w-[11rem] truncate bg-transparent text-sm outline-none"
+            >
+              <option value="">Tous les objectifs</option>
+              {goals.map((g) => (
+                <option key={g.id} value={g.id}>{g.title}</option>
+              ))}
+              <option value="none">Sans objectif</option>
+            </select>
+            {goalSel && (
+              <button type="button" title="Retirer le filtre" onClick={() => setGoal('')} className="rounded p-0.5 hover:bg-indigo-100 dark:hover:bg-indigo-500/20">
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </label>
           <Button
             variant="primary"
             onClick={() => openModal('task', { defaults: { date: anchor, startTime: '09:00' } })}
@@ -477,31 +648,35 @@ export default function Planner() {
           </Button>
         </div>
       </div>
+      {goalSel && (
+        <p className="-mt-3 text-xs text-indigo-700 dark:text-indigo-300">
+          Filtre : seules les tâches {goalSel === 'none' ? 'sans objectif' : <>de « {idx.goalById[goalSel]?.title} »</>} sont affichées.
+        </p>
+      )}
 
-      <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
-        <div className="min-w-0">
-          {mode === 'day' ? (
-            <DayView date={anchor} />
-          ) : mode === 'month' ? (
-            <MonthView
-              anchor={anchor}
-              onPickDay={(d) => {
-                setAnchor(d);
-                setMode('day');
-              }}
-            />
-          ) : (
-            <WeekView
-              days={days}
-              onPickDay={(d) => {
-                setAnchor(d);
-                setMode('day');
-              }}
-            />
-          )}
+      <FilterCtx.Provider value={filter}>
+        <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
+          <div className="min-w-0">
+            {mode === 'day' ? (
+              <DayView date={anchor} />
+            ) : mode === 'year' ? (
+              <YearView
+                anchor={anchor}
+                onPickDay={pickDay}
+                onPickMonth={(m) => {
+                  setAnchor(m);
+                  setMode('month');
+                }}
+              />
+            ) : mode === 'month' ? (
+              <MonthView anchor={anchor} onPickDay={pickDay} />
+            ) : (
+              <WeekView days={days} onPickDay={pickDay} />
+            )}
+          </div>
+          <Backlog anchor={anchor} />
         </div>
-        <Backlog anchor={anchor} />
-      </div>
+      </FilterCtx.Provider>
     </div>
   );
 }

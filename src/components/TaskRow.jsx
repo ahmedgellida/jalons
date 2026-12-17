@@ -6,6 +6,7 @@ import { CATEGORIES, RECURRENCE, TASK_STATUS } from '../lib/constants';
 import { fmtDate, fmtMinutes, slotLabel, todayISO } from '../lib/dates';
 import { googleCalendarUrl } from '../lib/ics';
 import { Badge, IconButton, cx } from './ui';
+import { touchDragProps } from '../lib/touchDrag';
 
 export default function TaskRow({ task, showGoal = false, draggable = false }) {
   const { state, idx, actions } = useStore();
@@ -26,12 +27,13 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
         e.dataTransfer.setData('text/task-id', task.id);
         e.dataTransfer.effectAllowed = 'move';
       }}
+      {...(draggable ? touchDragProps(task.id, task.title) : {})}
       className={cx(
         'group flex items-start gap-3 rounded-lg border bg-white px-3 py-2.5 transition-colors dark:bg-zinc-900',
         running
           ? 'border-indigo-300 ring-2 ring-indigo-500/20 dark:border-indigo-500/50'
           : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700',
-        draggable && 'cursor-grab active:cursor-grabbing'
+        draggable && 'cursor-grab select-none active:cursor-grabbing [-webkit-touch-callout:none]'
       )}
     >
       <button
