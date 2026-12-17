@@ -297,8 +297,8 @@ function HolidaysEditor({ value, onChange }) {
               : 'Ce navigateur ne sait pas calculer le calendrier hégirien : seules les fêtes nationales sont ajoutées.'}
             {value.school &&
               (value.schoolSystem === 'aefe'
-                ? ' Mission française : dates les plus citées, à vérifier auprès de votre établissement (« Dates » pour les corriger).'
-                : ' Enseignement public : décision du ministère du 3 juillet 2026 ; les grandes vacances sont à confirmer.')}
+                ? ' Mission française : calendrier de l’enseignement français au Maroc (1er juin 2026) ; « Dates » pour l’adapter à votre établissement.'
+                : ' Enseignement public : décision du ministère du 3 juillet 2026 ; congés de l’Aïd prévisionnels, à confirmer.')}
           </p>
         </>
       )}

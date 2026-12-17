@@ -74,7 +74,9 @@ export function holidaysForYear(year) {
 
 // Vacances scolaires 2026-2027, à compléter chaque année à la publication des nouveaux calendriers.
 // Enseignement public : décision du ministère de l'Éducation nationale n° 047.26 du 3 juillet 2026.
-// Mission française (AEFE) : dates les plus citées, à vérifier auprès de l'établissement.
+// Congés de l'Aïd : dates prévisionnelles (lune). Mission française (AEFE) : calendrier de l'enseignement français
+// au Maroc du 1er juin 2026 (reprise le lundi : dernier jour de congé le dimanche).
+// Recoupé avec https://agendamaroc.com/vacances-scolaires/2026-2027 (mise à jour du 30/11/2026).
 // tentative : date non officielle (affichée « à confirmer », modifiable, confirmable).
 export const SCHOOL_CALENDARS = {
   public: {
@@ -84,9 +86,11 @@ export const SCHOOL_CALENDARS = {
       { id: 'school-2026-1', from: '2026-10-18', to: '2026-10-25', label: 'Vacances scolaires (1re pause)' },
       { id: 'school-2026-2', from: '2026-12-06', to: '2026-12-13', label: 'Vacances scolaires (2e pause)' },
       { id: 'school-2027-mid', from: '2027-01-24', to: '2027-01-31', label: 'Vacances de mi-année' },
+      { id: 'school-2027-fitr', from: '2027-03-08', to: '2027-03-11', label: 'Congés scolaires de l’Aïd al-Fitr', tentative: true },
       { id: 'school-2027-3', from: '2027-03-21', to: '2027-03-28', label: 'Vacances scolaires (3e pause)' },
       { id: 'school-2027-4', from: '2027-05-09', to: '2027-05-16', label: 'Vacances scolaires (4e pause)' },
-      { id: 'school-2027-summer', from: '2027-07-03', to: '2027-09-05', label: "Grandes vacances d'été", tentative: true },
+      { id: 'school-2027-adha', from: '2027-05-16', to: '2027-05-18', label: 'Congés scolaires de l’Aïd al-Adha', tentative: true },
+      { id: 'school-2027-summer', from: '2027-07-03', to: '2027-09-02', label: "Grandes vacances d'été" },
     ],
   },
   aefe: {
@@ -95,9 +99,9 @@ export const SCHOOL_CALENDARS = {
     items: [
       { id: 'aefe-2026-toussaint', from: '2026-10-17', to: '2026-11-01', label: 'Vacances de la Toussaint' },
       { id: 'aefe-2026-noel', from: '2026-12-19', to: '2027-01-03', label: 'Vacances de Noël' },
-      { id: 'aefe-2027-hiver', from: '2027-02-20', to: '2027-03-07', label: "Vacances d'hiver", tentative: true },
-      { id: 'aefe-2027-printemps', from: '2027-04-24', to: '2027-05-09', label: 'Vacances de printemps', tentative: true },
-      { id: 'aefe-2027-ete', from: '2027-07-03', to: '2027-08-31', label: "Grandes vacances d'été", tentative: true },
+      { id: 'aefe-2027-hiver', from: '2027-02-20', to: '2027-03-07', label: "Vacances d'hiver" },
+      { id: 'aefe-2027-printemps', from: '2027-04-24', to: '2027-05-09', label: 'Vacances de printemps' },
+      { id: 'aefe-2027-ete', from: '2027-07-03', to: '2027-08-31', label: "Grandes vacances d'été" },
     ],
   },
 };
