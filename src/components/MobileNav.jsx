@@ -1,0 +1,68 @@
+import { CalendarDays, Menu, Plus, Repeat, Sun, Target } from 'lucide-react';
+import { useStore, useUI } from '../store/store';
+import { todayISO } from '../lib/dates';
+import { cx } from './ui';
+
+const TABS = [
+  { view: 'today', label: "Aujourd'hui", icon: Sun },
+  { view: 'planner', label: 'Planning', icon: CalendarDays },
+  { view: 'goals', label: 'Objectifs', icon: Target, also: ['goal'] },
+  { view: 'habits', label: 'Habitudes', icon: Repeat },
+];
+
+/** Barre d'onglets du bas (téléphone). « Plus » ouvre le menu complet. */
+export function BottomNav({ onMore }) {
+  const { route, navigate } = useUI();
+  const inTabs = TABS.some((t) => t.view === route.view || t.also?.includes(route.view));
+  return (
+    <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/95">
+      <div className="mx-auto grid max-w-lg grid-cols-5">
+        {TABS.map(({ view, label, icon: Icon, also }) => {
+          const active = route.view === view || also?.includes(route.view);
+          return (
+            <button
+              key={view}
+              type="button"
+              onClick={() => {
+                navigate(view);
+              }}
+              className={cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', active ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-500')}
+              aria-current={active ? 'page' : undefined}
+            >
+              <Icon className={cx('h-5 w-5', active && 'stroke-[2.4]')} />
+              {label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={onMore}
+          className={cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', !inTabs ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-500')}
+        >
+          <Menu className="h-5 w-5" />
+          Plus
+        </button>
+      </div>
+    </nav>
+  );
+}
+
+/** Bouton « + » flottant : ajout rapide d'une tâche (aujourd'hui sur l'écran Aujourd'hui). */
+export function Fab() {
+  const { state } = useStore();
+  const { route, openModal } = useUI();
+  if (state.activeTimer) return null; // le chronomètre occupe déjà ce coin
+  const add = () =>
+    state.goals.length ? openModal('task', { defaults: route.view === 'today' ? { date: todayISO() } : route.view === 'goal' ? { goalId: route.goalId } : {} }) : openModal('goal');
+  return (
+    <button
+      type="button"
+      onClick={add}
+      aria-label={state.goals.length ? 'Nouvelle tâche' : 'Nouvel objectif'}
+      title={state.goals.length ? 'Nouvelle tâche' : 'Nouvel objectif'}
+      className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition-transform hover:bg-indigo-500 active:scale-95 lg:bottom-6 lg:right-6 bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
+    >
+      <Plus className="h-6 w-6" />
+    </button>
+  );
+}

@@ -125,7 +125,7 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
     const fresh = upcomingDeadlines(state, idx, today, dr.days).filter((d) => !seen.has(d.key));
     const n = deadlineNotification(fresh);
     if (n && ready(`dl:${today}`, true)) {
-      out.push({ key: `dl:${today}`, kind: 'deadline', deadlineKeys: fresh.map((d) => d.key), goalId: fresh.length === 1 ? fresh[0].goalId : null, url: fresh.length === 1 ? `./#/goal/${fresh[0].goalId}` : './#/dashboard', ...n });
+      out.push({ key: `dl:${today}`, kind: 'deadline', deadlineKeys: fresh.map((d) => d.key), goalId: fresh.length === 1 ? fresh[0].goalId : null, url: fresh.length === 1 ? `./#/goal/${fresh[0].goalId}` : './#/today', ...n });
     }
   }
 

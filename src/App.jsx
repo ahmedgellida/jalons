@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Menu, Settings, Target } from 'lucide-react';
+import { Settings, Target } from 'lucide-react';
 import { UIContext, useStore } from './store/store';
 import Sidebar from './components/Sidebar';
 import TimerWidget from './components/TimerWidget';
@@ -25,6 +25,9 @@ import ReportModal from './components/ReportModal';
 import PrioritiesModal from './components/Priorities';
 import NewDateModal from './components/NewDateModal';
 import Dashboard from './views/Dashboard';
+import Today from './views/Today';
+import AlertStack from './components/AlertStack';
+import { BottomNav, Fab } from './components/MobileNav';
 import GoalsView from './views/GoalsView';
 import GoalDetail from './views/GoalDetail';
 import Planner from './views/Planner';
@@ -56,13 +59,27 @@ const MODALS = {
 
 // Retour du lien de confirmation Supabase (#access_token=… ou #error=…) : on nettoie l'adresse.
 if (typeof window !== 'undefined' && /(^#|&)(access_token|error_description|error)=/.test(window.location.hash)) {
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/dashboard`);
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/today`);
 }
 
-// Navigation par hash : #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan
+const VIEWS = ['today', 'dashboard', 'goals', 'goal', 'planner', 'habits', 'capacity', 'plan', 'review', 'stats'];
+const TITLES = {
+  today: "Aujourd'hui",
+  dashboard: "Vue d'ensemble",
+  goals: 'Objectifs',
+  goal: 'Objectif',
+  planner: 'Planning',
+  habits: 'Habitudes',
+  capacity: 'Temps disponible',
+  plan: 'Plan long terme',
+  review: 'Revue hebdo',
+  stats: 'Statistiques',
+};
+
+// Navigation par hash : #/today (accueil), #/dashboard, #/goals, #/goal/<id>, #/planner, #/capacity, #/plan
 const parseHash = () => {
-  const [, view = 'dashboard', goalId = null] = window.location.hash.split('/');
-  return { view: ['dashboard', 'goals', 'goal', 'planner', 'habits', 'capacity', 'plan', 'review', 'stats'].includes(view) ? view : 'dashboard', goalId };
+  const [, view = 'today', goalId = null] = window.location.hash.split('/');
+  return { view: VIEWS.includes(view) ? view : 'today', goalId };
 };
 
 export default function App() {
@@ -107,12 +124,11 @@ export default function App() {
         )}
 
         <main className="min-w-0 flex-1">
-          <header className="safe-top sticky top-0 z-30 flex items-center gap-3 border-b border-zinc-200 bg-white/80 px-4 py-3 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/80">
-            <button type="button" onClick={() => setNavOpen(true)} className="rounded-md p-1.5 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label="Menu">
-              <Menu className="h-5 w-5" />
-            </button>
-            <Target className="h-4 w-4 text-indigo-500" />
-            <span className="flex-1 text-sm font-bold">StepsTime</span>
+          <header className="safe-top sticky top-0 z-30 flex items-center gap-2.5 border-b border-zinc-200 bg-white/85 px-4 py-2.5 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/85">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white">
+              <Target className="h-3.5 w-3.5" />
+            </span>
+            <span className="flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'StepsTime'}</span>
             <button
               type="button"
               onClick={() => openModal('settings')}
@@ -124,10 +140,13 @@ export default function App() {
             </button>
           </header>
 
-          <div className="mx-auto max-w-7xl px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-            <BackupBanner />
-            <RescheduleBanner />
-            <ReportBanner />
+          <div className="mx-auto max-w-7xl px-4 pb-40 pt-5 sm:px-6 lg:px-8 lg:pt-8">
+            <AlertStack>
+              <RescheduleBanner />
+              <ReportBanner />
+              <BackupBanner />
+            </AlertStack>
+            {route.view === 'today' && <Today />}
             {route.view === 'dashboard' && <Dashboard />}
             {route.view === 'goals' && <GoalsView />}
             {route.view === 'goal' && !goalMissing && <GoalDetail key={route.goalId} goalId={route.goalId} />}
@@ -141,6 +160,9 @@ export default function App() {
           </div>
         </main>
       </div>
+
+      <BottomNav onMore={() => setNavOpen(true)} />
+      <Fab />
 
       <SyncManager />
       <PushScheduler />

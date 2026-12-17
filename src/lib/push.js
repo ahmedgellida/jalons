@@ -136,7 +136,7 @@ export async function sendTestPush() {
     fire_at: fire,
     title: 'StepsTime : rappel de test',
     body: 'Les rappels application fermée fonctionnent sur cet appareil.',
-    url: './#/dashboard',
+    url: './#/today',
   });
   if (error) throw new Error(`Supabase : ${error.message}`);
 }

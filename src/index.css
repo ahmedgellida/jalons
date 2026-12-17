@@ -28,3 +28,7 @@ body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-ins
   #print-report, #print-report * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .avoid-break { break-inside: avoid; page-break-inside: avoid; }
 }
+
+/* Bandeaux d'alerte regroupés (components/AlertStack.jsx) : seul le premier est visible. */
+.alert-stack > * { margin-top: 0 !important; margin-bottom: 0 !important; }
+.alert-collapsed > *:not(:first-child) { display: none; }

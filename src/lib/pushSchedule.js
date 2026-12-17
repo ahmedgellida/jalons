@@ -73,7 +73,7 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
       const n = deadlineNotification(fresh);
       if (n) {
         fresh.forEach((d) => announced.add(d.key));
-        push(`dl:${date}`, at(date, morning), n.title, n.body, fresh.length === 1 ? `./#/goal/${fresh[0].goalId}` : './#/dashboard');
+        push(`dl:${date}`, at(date, morning), n.title, n.body, fresh.length === 1 ? `./#/goal/${fresh[0].goalId}` : './#/today');
       }
     }
 

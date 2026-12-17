@@ -165,7 +165,7 @@ export default function ReminderManager() {
                 variant="primary"
                 onClick={() => {
                   if (t.goalId) navigate('goal', t.goalId);
-                  else navigate('dashboard');
+                  else navigate('today');
                   dismiss(t.key);
                 }}
               >

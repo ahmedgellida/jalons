@@ -73,7 +73,7 @@ export default function TimerWidget() {
   const recorded = idx.actualByTask[task.id] || 0;
 
   return (
-    <div className="fixed right-4 z-40 w-[calc(100%-2rem)] max-w-sm" style={{ bottom: 'calc(1rem + env(safe-area-inset-bottom))' }}>
+    <div className="fixed right-4 z-40 w-[calc(100%-2rem)] max-w-sm bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]">
       <div
         className={cx(
           'overflow-hidden rounded-2xl border shadow-2xl backdrop-blur',

@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, ClipboardCheck, Repeat, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, Target } from 'lucide-react';
+import { BarChart3, CalendarDays, ClipboardCheck, Repeat, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, SunMedium, Target } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
 import { cx } from './ui';
@@ -6,9 +6,10 @@ import InstallApp from './InstallApp';
 import { useSyncStatus } from './SyncSection';
 
 const NAV = [
-  { view: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard },
+  { view: 'today', label: "Aujourd'hui", icon: SunMedium },
+  { view: 'dashboard', label: "Vue d'ensemble", icon: LayoutDashboard },
   { view: 'goals', label: 'Objectifs', icon: Target },
-  { view: 'planner', label: 'Planificateur', icon: CalendarDays },
+  { view: 'planner', label: 'Planning', icon: CalendarDays },
   { view: 'habits', label: 'Habitudes', icon: Repeat },
   { view: 'capacity', label: 'Temps disponible', icon: Hourglass },
   { view: 'plan', label: 'Plan long terme', icon: Route },
