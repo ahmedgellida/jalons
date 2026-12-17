@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { AlertTriangle, CalendarClock, ShieldCheck, CalendarPlus, CalendarSync, ChevronLeft, ChevronRight, Inbox, Play, Plus, Repeat } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, ChevronLeft, ChevronRight, Inbox, Play, Plus, Repeat } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, TASK_STATUS } from '../lib/constants';
 import { effectiveProtections, protectedIntervals } from '../lib/capacity';
-import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin, todayISO, weekDays } from '../lib/dates';
+import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
+import { goalColor } from '../lib/chartColors';
 
 /** Carte compacte utilisée dans la vue semaine. */
 function WeekCard({ task }) {
@@ -217,6 +218,127 @@ function WeekView({ days, onPickDay }) {
   );
 }
 
+/** Premier jour du mois de `iso`, décalé de n mois. */
+const monthStart = (iso, n = 0) => {
+  const [y, m] = iso.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+};
+/** Jours affichés pour le mois de `iso` : semaines complètes, du lundi au dimanche. */
+export function monthGrid(iso) {
+  const first = monthStart(iso);
+  const last = addDays(monthStart(iso, 1), -1);
+  const out = [];
+  for (let d = startOfWeek(first); d <= last || out.length % 7; d = addDays(d, 1)) out.push(d);
+  return out;
+}
+
+/** Vue mois : charge de chaque jour, tâches (titres sur grand écran, points sur téléphone), échéances, jours protégés. */
+function MonthView({ anchor, onPickDay }) {
+  const { state, idx } = useStore();
+  const T = todayISO();
+  const days = monthGrid(anchor);
+  const ym = anchor.slice(0, 7);
+  const prot = effectiveProtections(state);
+  const byDate = {};
+  for (const t of state.tasks) if (t.date && t.date >= days[0] && t.date <= days[days.length - 1]) (byDate[t.date] ||= []).push(t);
+  const due = {};
+  for (const m of state.milestones) {
+    if (m.status !== 'done' && m.targetDate) (due[m.targetDate] ||= []).push({ title: m.title, goal: idx.goalById[m.goalId]?.title, kind: 'Étape' });
+  }
+  for (const g of state.goals) if (g.status !== 'done' && g.deadline) (due[g.deadline] ||= []).push({ title: g.title, kind: 'Objectif' });
+  const monthTasks = Object.entries(byDate).filter(([d]) => d.startsWith(ym)).flatMap(([, l]) => l);
+  const monthLoad = monthTasks.filter((t) => t.status !== 'done').reduce((s2, t) => s2 + (t.estimatedMinutes || 0), 0);
+  return (
+    <div>
+      <p className="mb-2 text-xs text-zinc-500">
+        {monthTasks.length} tâche{monthTasks.length > 1 ? 's' : ''} ce mois-ci · {fmtMinutes(monthLoad) || '0 min'} restantes · touchez un jour pour l’ouvrir, glissez une tâche pour la déplacer.
+      </p>
+      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-zinc-200 bg-zinc-200 text-xs dark:border-zinc-800 dark:bg-zinc-800">
+        {['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'].map((d) => (
+          <div key={d} className="bg-zinc-50 py-1.5 text-center text-[11px] font-medium uppercase text-zinc-500 dark:bg-zinc-900">
+            {d}
+          </div>
+        ))}
+        {days.map((d) => {
+          const tasks = (byDate[d] || []).sort(byTime);
+          const open = tasks.filter((t) => t.status !== 'done');
+          const load = open.reduce((s2, t) => s2 + (t.estimatedMinutes || 0), 0);
+          const other = !d.startsWith(ym);
+          const p = protectedIntervals(prot, d).find(([a, b]) => b - a >= 1440);
+          const dl = due[d] || [];
+          return (
+            <DropZone key={d} date={d} className={cx('min-h-20 bg-white p-1 sm:min-h-28 dark:bg-zinc-950', other && 'bg-zinc-50/70 dark:bg-zinc-900/60')}>
+              <button type="button" onClick={() => onPickDay(d)} className="block w-full text-left" title={`Ouvrir le ${fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}`}>
+                <div className="flex items-center justify-between gap-1">
+                  <span
+                    className={cx(
+                      'flex h-6 w-6 items-center justify-center rounded-full text-[12px] font-semibold tabular-nums',
+                      d === T ? 'bg-indigo-600 text-white' : other ? 'text-zinc-300 dark:text-zinc-600' : 'text-zinc-700 dark:text-zinc-200'
+                    )}
+                  >
+                    {Number(d.slice(8))}
+                  </span>
+                  {load > 0 && <span className="hidden text-[10px] tabular-nums text-zinc-400 sm:inline">{fmtMinutes(load)}</span>}
+                </div>
+                {p && (
+                  <div className="mt-0.5 truncate rounded bg-indigo-50 px-1 text-[10px] text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300" title={`Temps protégé : ${p[2].title}`}>
+                    {p[2].title}
+                  </div>
+                )}
+                {dl.length > 0 && (
+                  <div className="mt-0.5 flex items-center gap-0.5 truncate text-[10px] font-medium text-amber-600 dark:text-amber-400" title={dl.map((x) => `${x.kind} : ${x.title}${x.goal ? ` (${x.goal})` : ''}`).join('\n')}>
+                    <Flag className="h-3 w-3 shrink-0" />
+                    <span className="truncate">{dl.length > 1 ? `${dl.length} échéances` : dl[0].title}</span>
+                  </div>
+                )}
+                {/* Téléphone : points colorés ; grand écran : titres */}
+                <div className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
+                  {tasks.slice(0, 6).map((t) => (
+                    <span key={t.id} className={cx('h-1.5 w-1.5 rounded-full', t.status === 'done' && 'opacity-30')} style={{ background: t.goalId ? goalColor(state.goals, t.goalId, state.theme) : '#a1a1aa' }} />
+                  ))}
+                  {tasks.length > 6 && <span className="text-[9px] leading-none text-zinc-400">+{tasks.length - 6}</span>}
+                </div>
+              </button>
+              <div className="mt-1 hidden space-y-0.5 sm:block">
+                {tasks.slice(0, 3).map((t) => (
+                  <MonthChip key={t.id} task={t} />
+                ))}
+                {tasks.length > 3 && (
+                  <button type="button" onClick={() => onPickDay(d)} className="px-1 text-[10px] font-medium text-zinc-500 hover:text-indigo-600">
+                    + {tasks.length - 3} autre{tasks.length - 3 > 1 ? 's' : ''}
+                  </button>
+                )}
+              </div>
+            </DropZone>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+/** Tâche dans une case du mois : déplaçable, ouvre la fiche. */
+function MonthChip({ task }) {
+  const { state, idx } = useStore();
+  const { openModal } = useUI();
+  const goal = idx.goalById[task.goalId];
+  const done = task.status === 'done';
+  return (
+    <div
+      draggable
+      onDragStart={(e) => e.dataTransfer.setData('text/task-id', task.id)}
+      onClick={() => openModal('task', { task })}
+      title={`${task.title}${task.startTime ? ` · ${task.startTime}` : ''} · ${fmtMinutes(task.estimatedMinutes)}${goal ? ` · ${goal.title}` : ''}`}
+      className={cx('flex cursor-pointer items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] hover:bg-zinc-100 dark:hover:bg-zinc-800', done && 'text-zinc-400 line-through')}
+    >
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: goal ? goalColor(state.goals, goal.id, state.theme) : '#a1a1aa' }} />
+      {task.startTime && <span className="shrink-0 tabular-nums text-zinc-400">{task.startTime}</span>}
+      <span className="truncate">{task.title}</span>
+    </div>
+  );
+}
+
 /** Panneau latéral : tâches à programmer et tâches en retard. */
 function Backlog({ anchor }) {
   const { state, idx, actions } = useStore();
@@ -292,15 +414,21 @@ function Backlog({ anchor }) {
 export default function Planner() {
   const { state } = useStore();
   const { openModal } = useUI();
-  const [mode, setMode] = useState('week');
+  const [mode, setModeState] = useState(() => localStorage.getItem('stepstime-planner-mode') || 'week');
+  const setMode = (m) => {
+    localStorage.setItem('stepstime-planner-mode', m);
+    setModeState(m);
+  };
   const [anchor, setAnchor] = useState(todayISO());
   const days = weekDays(anchor);
-  const step = mode === 'day' ? 1 : 7;
+  const move = (n) => setAnchor((a) => (mode === 'month' ? monthStart(a, n) : addDays(a, n * (mode === 'day' ? 1 : 7))));
 
   const title =
     mode === 'day'
       ? fmtDate(anchor, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-      : `${fmtDate(days[0], { day: 'numeric', month: 'short' })} – ${fmtDate(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
+      : mode === 'month'
+        ? fmtDate(anchor, { month: 'long', year: 'numeric' })
+        : `${fmtDate(days[0], { day: 'numeric', month: 'short' })} – ${fmtDate(days[6], { day: 'numeric', month: 'short', year: 'numeric' })}`;
 
   return (
     <div className="space-y-6">
@@ -317,6 +445,7 @@ export default function Planner() {
             {[
               ['day', 'Jour'],
               ['week', 'Semaine'],
+              ['month', 'Mois'],
             ].map(([v, l]) => (
               <button
                 key={v}
@@ -332,11 +461,11 @@ export default function Planner() {
             ))}
           </div>
           <div className="flex items-center">
-            <IconButton title="Précédent" onClick={() => setAnchor((a) => addDays(a, -step))}>
+            <IconButton title="Précédent" onClick={() => move(-1)}>
               <ChevronLeft />
             </IconButton>
             <Button size="sm" variant="ghost" onClick={() => setAnchor(todayISO())}>Aujourd'hui</Button>
-            <IconButton title="Suivant" onClick={() => setAnchor((a) => addDays(a, step))}>
+            <IconButton title="Suivant" onClick={() => move(1)}>
               <ChevronRight />
             </IconButton>
           </div>
@@ -353,6 +482,14 @@ export default function Planner() {
         <div className="min-w-0">
           {mode === 'day' ? (
             <DayView date={anchor} />
+          ) : mode === 'month' ? (
+            <MonthView
+              anchor={anchor}
+              onPickDay={(d) => {
+                setAnchor(d);
+                setMode('day');
+              }}
+            />
           ) : (
             <WeekView
               days={days}
