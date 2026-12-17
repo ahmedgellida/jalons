@@ -8,6 +8,7 @@ import { doneDates, habitsForDay } from './habits';
 import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
 import { pendingReport, pendingTitle } from './monthlyReport';
+import { departureLabel, departureRisks } from './departures';
 import { DEFAULT_REMINDERS, GRACE } from './reminders';
 
 export const PUSH_DAYS = 3;
@@ -77,6 +78,22 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
       }
     }
 
+    // Départ : à J-7 et J-2, si des échéances tombent pendant l'absence ou juste au retour (sauf départ ignoré).
+    if (dr.enabled) {
+      const seenDep = state.settings?.departureDismissed || [];
+      for (const d of departureRisks(state, idx, date)) {
+        if (![7, 2].includes(d.daysUntil) || seenDep.includes(d.key)) continue;
+        const n = d.items.length;
+        push(
+          `dep:${d.from}:${date}`,
+          at(date, morning),
+          `Départ dans ${d.daysUntil} j : ${departureLabel(d)}`,
+          `${n === 1 ? '1 échéance tombe' : `${n} échéances tombent`} pendant l'absence ou au retour : ${d.items.slice(0, 3).map((x) => x.title).join(', ')}`,
+          './#/today'
+        );
+      }
+    }
+
     // Bilan du mois (et de l'année en janvier) : une fois, le premier matin où il est proposé.
     const rep = pendingReport(state, idx, date);
     const freshRep = rep && ((rep.month && c.reportNotified !== rep.month.ym) || (rep.year && c.yearNotified !== rep.year.year));
@@ -107,6 +124,7 @@ function discreetBody(key, fireAt) {
   if (key.startsWith('m:')) return 'Votre programme du jour est prêt.';
   if (key.startsWith('dl:')) return 'Des échéances approchent.';
   if (key.startsWith('r:')) return 'Votre bilan est disponible.';
+  if (key.startsWith('dep:')) return 'Des échéances tombent pendant une absence prévue.';
   if (key.startsWith('v:')) return "C'est l'heure de votre revue hebdomadaire.";
   return 'Vous avez un rappel.';
 }

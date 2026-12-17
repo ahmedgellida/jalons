@@ -24,6 +24,8 @@ import EstimateModal from './components/EstimateModal';
 import ReportModal from './components/ReportModal';
 import PrioritiesModal from './components/Priorities';
 import NewDateModal from './components/NewDateModal';
+import DepartureModal from './components/DepartureModal';
+import DepartureBanner from './components/DepartureBanner';
 import Dashboard from './views/Dashboard';
 import Today from './views/Today';
 import AlertStack from './components/AlertStack';
@@ -55,6 +57,7 @@ const MODALS = {
   report: ReportModal,
   priorities: PrioritiesModal,
   newDates: NewDateModal,
+  departure: DepartureModal,
 };
 
 // Retour du lien de confirmation Supabase (#access_token=… ou #error=…) : on nettoie l'adresse.
@@ -143,6 +146,7 @@ export default function App() {
           <div className="mx-auto max-w-7xl px-4 pb-40 pt-5 sm:px-6 lg:px-8 lg:pt-8">
             <AlertStack>
               <RescheduleBanner />
+              <DepartureBanner />
               <ReportBanner />
               <BackupBanner />
             </AlertStack>

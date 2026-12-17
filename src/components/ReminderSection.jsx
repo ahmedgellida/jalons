@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useStore } from '../store/store';
 import { reviewReminderOf } from '../lib/reviewReminder';
 import { deadlineReminderOf } from '../lib/deadlines';
+import { departureAlertOf } from '../lib/departures';
 import { WEEKDAYS_LONG } from '../lib/constants';
 import { AlertTriangle, Bell, BellOff } from 'lucide-react';
 import { getReminderConfig, notifPermission, notifSupported, setReminderConfig, systemNotify } from '../lib/reminders';
@@ -18,6 +19,7 @@ export default function ReminderSection() {
   const { state, actions } = useStore();
   const rr = reviewReminderOf(state.settings);
   const dr = deadlineReminderOf(state.settings);
+  const da = departureAlertOf(state.settings);
 
   const save = (patch) => {
     const next = { ...cfg, ...patch };
@@ -166,6 +168,29 @@ export default function ReminderSection() {
             <span className="mt-1 block text-zinc-500">
               Étapes et objectifs non terminés : carte « Échéances » sur le tableau de bord, et notification à l'heure du résumé du matin quand une date approche, arrive ou
               est dépassée (une fois à chaque stade). Réglage commun à tous vos appareils.
+            </span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-start gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium text-zinc-700 dark:text-zinc-200">Alerte avant un départ</span>
+              <select
+                className={inputCls + ' !w-auto'}
+                value={da.days}
+                onChange={(e) => actions.updateSettings({ departureAlert: { ...da, days: Number(e.target.value) } })}
+                aria-label="Délai de l'alerte avant un départ"
+              >
+                {[7, 14, 21, 30].map((n) => (
+                  <option key={n} value={n}>
+                    {n} jours avant
+                  </option>
+                ))}
+              </select>
+            </div>
+            <span className="mt-1 block text-zinc-500">
+              Périodes communes « tâches aussi » (page Habitudes) : bandeau quand une étape ou un objectif tombe pendant l'absence ou dans les {da.after} jours qui suivent le retour,
+              avec proposition de date ; notification à J-7 et J-2 si le rappel des échéances est activé.
             </span>
           </div>
         </div>
