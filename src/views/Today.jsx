@@ -10,6 +10,7 @@ import { goalColor } from '../lib/chartColors';
 import { MonthPriorities } from '../components/Priorities';
 import DeadlineCard from '../components/Deadlines';
 import { Button, Card, cx } from '../components/ui';
+import { AccountChip, displayName } from '../components/Account';
 
 const isOpen = (t) => t.status !== 'done' && t.status !== 'postponed';
 const nowMinutes = () => {
@@ -88,15 +89,19 @@ export default function Today() {
   const showNow = now >= dayStart && now <= dayEnd;
 
   const g = greeting(now);
+  const userName = displayName(state.settings);
   const addTask = () => openModal('task', { defaults: { date: T } });
   const toggleTask = (t) => actions.setTaskStatus(t.id, t.status === 'done' ? 'planned' : 'done');
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
-        <p className="flex items-center gap-1.5 text-sm text-zinc-500">
-          <g.icon className="h-4 w-4 text-amber-500" /> {g.text}
-        </p>
+        <div className="flex items-center justify-between gap-3">
+          <p className="flex min-w-0 items-center gap-1.5 text-sm text-zinc-500">
+            <g.icon className="h-4 w-4 shrink-0 text-amber-500" /> <span className="truncate">{g.text}{userName ? `, ${userName}` : ''}</span>
+          </p>
+          <AccountChip className="shrink-0" />
+        </div>
         <h1 className="mt-1 text-2xl font-semibold first-letter:uppercase tracking-tight">{fmtDate(T, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
         <p className="mt-1 text-sm text-zinc-500">
           {open.length ? `${open.length} tâche${open.length > 1 ? 's' : ''} · ${fmtMinutes(leftMin)} restantes` : tasks.length ? "Toutes les tâches du jour sont terminées" : 'Aucune tâche prévue'}

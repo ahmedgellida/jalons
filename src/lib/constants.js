@@ -42,6 +42,7 @@ export const HEALTH = {
 };
 
 export const DEFAULT_SETTINGS = {
+  userName: '', // nom d'utilisateur affiché (synchronisé)
   habitPauses: [], // périodes communes sans habitudes (vacances, voyage…) : { from, to, label, yearly }
   holidays: { enabled: false, habits: true, tasks: true, off: [], shift: {}, bridges: false, school: false, schoolSystem: 'public', schoolHabits: false, schoolTasks: true, schoolEdits: {}, confirmed: [], eve: true, eveTime: '19:00' }, // jours fériés, ponts, vacances scolaires (lib/holidays.js)
   ramadan: { enabled: false, shift: {}, confirmed: [], work: false, workStart: '09:00', workEnd: '15:00', sleep: false, sleepStart: '23:30', sleepEnd: '08:00', suhoor: 30, ftour: 45, tarawih: 60 }, // Ramadan (lib/ramadan.js)

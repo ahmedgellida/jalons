@@ -28,6 +28,7 @@ import DepartureModal from './components/DepartureModal';
 import AiGoalModal from './components/AiGoalModal';
 import DepartureBanner from './components/DepartureBanner';
 import DateCheckBanner from './components/DateCheckBanner';
+import AccountModal from './components/Account';
 import NotSyncedBanner from './components/NotSyncedBanner';
 import Dashboard from './views/Dashboard';
 import Today from './views/Today';
@@ -44,6 +45,7 @@ import Stats from './views/Stats';
 import HabitFormModal from './components/HabitFormModal';
 
 const MODALS = {
+  account: AccountModal,
   goal: GoalFormModal,
   milestone: MilestoneFormModal,
   task: TaskFormModal,

@@ -4,6 +4,7 @@ import { CATEGORIES } from '../lib/constants';
 import { cx } from './ui';
 import InstallApp from './InstallApp';
 import { useSyncStatus } from './SyncSection';
+import { AccountChip } from './Account';
 
 const NAV = [
   { view: 'today', label: "Aujourd'hui", icon: SunMedium },
@@ -62,6 +63,9 @@ export default function Sidebar({ onNavigate }) {
           <div className="text-sm font-bold tracking-tight">StepsTime</div>
           <div className="text-[11px] text-zinc-500">Objectifs · étapes · temps</div>
         </div>
+      </div>
+      <div className="px-4 pb-3">
+        <AccountChip className="w-full justify-center" />
       </div>
 
       <nav className="space-y-0.5 px-3">
