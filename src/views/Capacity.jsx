@@ -348,7 +348,7 @@ export default function Capacity() {
                         key={d}
                         className={cx(
                           'flex h-6 w-7 items-center justify-center rounded text-[10px] font-medium',
-                          c.days.includes(i) ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
+                          c.days.includes(i) ? 'bg-indigo-600 text-white shadow-sm' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
                         )}
                       >
                         {d.slice(0, 2)}

@@ -797,7 +797,7 @@ export default function Planner() {
                 onClick={() => setMode(v)}
                 className={cx(
                   'rounded px-2.5 py-1 text-sm font-medium transition sm:px-3',
-                  mode === v ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                  mode === v ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 )}
               >
                 {l}

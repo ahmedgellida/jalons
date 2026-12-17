@@ -32,7 +32,7 @@ export default function GoalsView() {
     cx(
       'rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset transition',
       active
-        ? 'bg-zinc-900 text-white ring-zinc-900 dark:bg-zinc-100 dark:text-zinc-900 dark:ring-zinc-100'
+        ? 'bg-indigo-600 text-white ring-indigo-600'
         : 'text-zinc-600 ring-zinc-200 hover:bg-zinc-100 dark:text-zinc-400 dark:ring-zinc-700 dark:hover:bg-zinc-800'
     );
 

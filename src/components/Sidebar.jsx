@@ -45,6 +45,19 @@ function SyncIndicator({ onClick }) {
   );
 }
 
+/** Anneau de progression d'un objectif (couleur de sa catégorie). */
+function ProgressRing({ value = 0, color = '#5B4CE6' }) {
+  const r = 6.5;
+  const c = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, value));
+  return (
+    <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 -rotate-90" aria-hidden="true">
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" className="stroke-zinc-200 dark:stroke-zinc-700" />
+      <circle cx="8" cy="8" r={r} fill="none" strokeWidth="2.5" stroke={color} strokeLinecap="round" strokeDasharray={`${(v / 100) * c} ${c}`} />
+    </svg>
+  );
+}
+
 export default function Sidebar({ onNavigate }) {
   const { state, idx, actions } = useStore();
   const { route, navigate, openModal } = useUI();
@@ -56,11 +69,11 @@ export default function Sidebar({ onNavigate }) {
   return (
     <aside className="safe-top flex h-full w-64 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
       <div className="flex items-center gap-2.5 px-5 py-5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm">
+        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm shadow-indigo-600/30">
           <Target className="h-4 w-4" />
         </div>
         <div>
-          <div className="text-sm font-bold tracking-tight">StepsTime</div>
+          <div className="font-display text-[15px] font-bold tracking-tight">StepsTime</div>
           <div className="text-[11px] text-zinc-500">Objectifs · étapes · temps</div>
         </div>
       </div>
@@ -77,9 +90,9 @@ export default function Sidebar({ onNavigate }) {
               type="button"
               onClick={() => go(view)}
               className={cx(
-                'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors',
+                'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors',
                 active
-                  ? 'bg-zinc-100 text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50'
+                  ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25'
                   : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100'
               )}
             >
@@ -113,13 +126,13 @@ export default function Sidebar({ onNavigate }) {
               type="button"
               onClick={() => go('goal', g.id)}
               className={cx(
-                'flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-sm transition-colors',
+                'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors',
                 active
-                  ? 'bg-zinc-100 font-medium text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50'
+                  ? 'bg-indigo-50 font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200'
                   : 'text-zinc-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800/60'
               )}
             >
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[g.category]?.color }} />
+              <ProgressRing value={idx.goalStats[g.id].progress} color={CATEGORIES[g.category]?.color} />
               <span className="min-w-0 flex-1 truncate">{g.title}</span>
               <span className="text-[11px] tabular-nums text-zinc-400">{idx.goalStats[g.id].progress}%</span>
             </button>
@@ -133,7 +146,7 @@ export default function Sidebar({ onNavigate }) {
         <button
           type="button"
           onClick={actions.toggleTheme}
-          className="flex flex-1 items-center gap-2 rounded-md px-2.5 py-1.5 text-sm text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-sm font-medium text-zinc-600 shadow-sm hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
         >
           {state.theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           {state.theme === 'dark' ? 'Mode clair' : 'Mode sombre'}

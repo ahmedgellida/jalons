@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 html, body, #root { height: 100%; }
+/* Charte : titres en Plus Jakarta Sans, texte en Inter (voir CHARTE.md). */
+@layer base {
+  h1, h2, h3, .font-display { font-family: theme('fontFamily.display'); word-spacing: 0.06em; }
+  h1 { letter-spacing: -0.015em; }
+}
 body {
   @apply bg-zinc-50 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
 }

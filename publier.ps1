@@ -14,7 +14,7 @@ $trailer = "`n`nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 
 # Sources (sans dist, sauvegardes ni node_modules)
 foreach ($d in 'src', 'public', 'supabase') { robocopy (Join-Path $src $d) (Join-Path $repo $d) /MIR /NFL /NDL /NJH /NJS /NP | Out-Null }
-foreach ($f in 'index.html', 'package.json', 'vite.config.js', 'tailwind.config.js', 'postcss.config.js', 'README.md', 'lancer.ps1', 'publier.ps1') {
+foreach ($f in 'index.html', 'package.json', 'vite.config.js', 'tailwind.config.js', 'postcss.config.js', 'README.md', 'CHARTE.md', 'lancer.ps1', 'publier.ps1') {
   Copy-Item (Join-Path $src $f) $repo -Force
 }
 Push-Location $repo

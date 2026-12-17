@@ -340,7 +340,7 @@ export default function LongPlan() {
               onClick={() => setTab(k)}
               className={cx(
                 'flex-1 rounded-md px-3 py-2 text-left transition',
-                tab === k ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800'
+                tab === k ? 'bg-indigo-600 text-white shadow-sm' : 'hover:bg-zinc-50 dark:hover:bg-zinc-800'
               )}
             >
               <div className="text-sm font-semibold">{h.label}</div>

@@ -97,13 +97,17 @@ export default function Today() {
     <div className="mx-auto max-w-3xl space-y-6">
       <header>
         <div className="flex items-center justify-between gap-3">
-          <p className="flex min-w-0 items-center gap-1.5 text-sm text-zinc-500">
-            <g.icon className="h-4 w-4 shrink-0 text-amber-500" /> <span className="truncate">{g.text}{userName ? `, ${userName}` : ''}</span>
-          </p>
+          <h1 className="flex min-w-0 items-center gap-2 text-2xl font-bold tracking-tight">
+            <g.icon className="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
+            <span className="truncate">
+              {g.text}
+              {userName ? `, ${userName}` : ''}
+            </span>
+          </h1>
           <AccountChip className="shrink-0" />
         </div>
-        <h1 className="mt-1 text-2xl font-semibold first-letter:uppercase tracking-tight">{fmtDate(T, { weekday: 'long', day: 'numeric', month: 'long' })}</h1>
-        <p className="mt-1 text-sm text-zinc-500">
+        <p className="mt-1 text-sm font-medium text-zinc-500 first-letter:uppercase">{fmtDate(T, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <p className="mt-0.5 text-sm text-zinc-500">
           {open.length ? `${open.length} tâche${open.length > 1 ? 's' : ''} · ${fmtMinutes(leftMin)} restantes` : tasks.length ? "Toutes les tâches du jour sont terminées" : 'Aucune tâche prévue'}
           {habits.length > 0 && ` · ${habitsLeft ? `${habitsLeft} habitude${habitsLeft > 1 ? 's' : ''} à faire` : 'habitudes faites'}`}
         </p>
@@ -122,10 +126,12 @@ export default function Today() {
           onOpen={() => navigate('planner')}
         />
       ) : (
-        <Card className="flex flex-col items-start gap-3 p-5 sm:flex-row sm:items-center">
-          <Sparkles className="h-5 w-5 shrink-0 text-indigo-500" />
+        <Card className="flex flex-col items-start gap-3 !border-indigo-100 !bg-indigo-50 p-5 sm:flex-row sm:items-center dark:!border-zinc-800 dark:!bg-zinc-900">
+          <span className="text-2xl leading-none" aria-hidden="true">
+            {tasks.length ? '🎉' : <Sparkles className="h-5 w-5 text-indigo-500" />}
+          </span>
           <div className="flex-1">
-            <div className="font-medium">{tasks.length ? 'Journée bouclée, bravo !' : "Rien de prévu aujourd'hui"}</div>
+            <div className="font-display font-semibold">{tasks.length ? 'Journée bouclée, bravo !' : "Rien de prévu aujourd'hui"}</div>
             <p className="text-sm text-zinc-500">
               {tasks.length ? 'Vous pouvez avancer sur une tâche de demain ou souffler.' : 'Ajoutez une tâche ou laissez le plan remplir vos créneaux libres.'}
             </p>
@@ -147,13 +153,13 @@ export default function Today() {
 
       {/* La journée */}
       <section>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">Ma journée</h2>
-          <button type="button" onClick={() => navigate('planner')} className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
-            Planificateur <ArrowRight className="inline h-3 w-3" />
-          </button>
-        </div>
-        <Card className="divide-y divide-zinc-100 overflow-hidden dark:divide-zinc-800">
+        <Card className="space-y-2 p-4">
+          <div className="mb-1 flex items-center justify-between">
+            <h2 className="text-base font-semibold text-zinc-800 dark:text-zinc-100">Ma journée</h2>
+            <button type="button" onClick={() => navigate('planner')} className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+              Planificateur <ArrowRight className="inline h-3 w-3" />
+            </button>
+          </div>
           {rows.length === 0 && <p className="px-4 py-6 text-center text-sm text-zinc-500">Aucun horaire aujourd'hui.</p>}
           {rows.map((r, i) => (
             <div key={`${r.kind}-${i}`}>
@@ -277,7 +283,7 @@ function FocusCard({ focus, goal, color, running, spent, onStart, onDone, onOpen
 
 function NowLine({ now }) {
   return (
-    <div className="relative flex items-center gap-2 px-4 py-1">
+    <div className="relative flex items-center gap-2 py-0.5">
       <span className="text-[11px] font-semibold tabular-nums text-rose-500">{minToTime(now)}</span>
       <span className="h-px flex-1 bg-rose-400" />
       <span className="h-2 w-2 rounded-full bg-rose-500" />
@@ -288,15 +294,15 @@ function NowLine({ now }) {
 function TimelineRow({ row, now, color, goal, done, active, onToggle, onStart }) {
   const past = row.end <= now;
   const time = (
-    <span className="w-12 shrink-0 pt-0.5 text-xs tabular-nums text-zinc-500">
+    <span className="w-11 shrink-0 pt-2.5 text-xs font-medium tabular-nums text-zinc-500">
       {minToTime(row.start)}
     </span>
   );
   if (row.kind === 'block') {
     return (
-      <div className={cx('flex items-center gap-3 px-4 py-2 text-sm', past && 'opacity-50')}>
+      <div className={cx('flex items-start gap-3 text-sm', past && 'opacity-50')}>
         {time}
-        <span className="flex min-w-0 flex-1 items-center gap-2 rounded-md bg-zinc-50 px-2.5 py-1 text-zinc-500 dark:bg-zinc-800/60 dark:text-zinc-400">
+        <span className="mt-1 flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-dashed border-zinc-200 px-3 py-1.5 text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
           {row.icon === 'lock' ? <Lock className="h-3.5 w-3.5 shrink-0" /> : row.icon === 'prayer' ? <Moon className="h-3.5 w-3.5 shrink-0" /> : <Clock className="h-3.5 w-3.5 shrink-0" />}
           <span className="truncate">{row.title}</span>
           <span className="ml-auto shrink-0 text-xs tabular-nums">→ {minToTime(row.end)}</span>
@@ -305,29 +311,49 @@ function TimelineRow({ row, now, color, goal, done, active, onToggle, onStart })
     );
   }
   const title = row.task ? row.task.title : row.habit.title;
-  const sub = row.task ? [goal?.title, fmtMinutes(row.task.estimatedMinutes)].filter(Boolean).join(' · ') : ['Habitude', row.habit.minutes ? fmtMinutes(row.habit.minutes) : null].filter(Boolean).join(' · ');
+  const tag = row.task ? goal?.title : ['Habitude', row.habit.minutes ? fmtMinutes(row.habit.minutes) : null].filter(Boolean).join(' · ');
+  const extra = row.task ? fmtMinutes(row.task.estimatedMinutes) : null;
   return (
-    <div className={cx('flex items-start gap-3 px-4 py-2.5', active && 'bg-indigo-50/60 dark:bg-indigo-500/10', past && !active && !done && 'bg-amber-50/40 dark:bg-amber-500/5')}>
+    <div className="flex items-start gap-3">
       {time}
-      <span className="mt-0.5 w-1 self-stretch rounded-full" style={{ background: row.task ? color : '#10b981' }} />
-      <button
-        type="button"
-        onClick={onToggle}
-        aria-label={done ? 'Marquer comme non fait' : 'Marquer comme fait'}
+      <div
         className={cx(
-          'mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors',
-          done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-zinc-300 hover:border-emerald-500 dark:border-zinc-600'
+          'flex min-w-0 flex-1 items-start gap-3 rounded-lg border border-l-4 border-zinc-200 bg-white px-3 py-2.5 transition-colors dark:border-zinc-800 dark:bg-zinc-800/40',
+          active && 'bg-indigo-50 dark:bg-indigo-500/10',
+          past && !active && !done && 'bg-amber-50/50 dark:bg-amber-500/5'
         )}
+        style={{ borderLeftColor: row.task ? color || '#3B82F6' : '#10B981' }}
       >
-        {done && <Check className="h-3 w-3" />}
-      </button>
-      <div className="min-w-0 flex-1">
-        <div className={cx('flex items-center gap-1.5 text-sm font-medium', done && 'text-zinc-400 line-through')}>
-          {row.habit && <Repeat className="h-3.5 w-3.5 shrink-0 text-emerald-500" />}
-          <span className="truncate">{title}</span>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={done ? 'Marquer comme non fait' : 'Marquer comme fait'}
+          className={cx(
+            'mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border transition-colors',
+            done ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-zinc-300 bg-white hover:border-indigo-500 dark:border-zinc-600 dark:bg-transparent'
+          )}
+        >
+          {done && <Check className="h-3 w-3" strokeWidth={3} />}
+        </button>
+        <div className="min-w-0 flex-1">
+          <div className={cx('flex items-center gap-1.5 text-sm font-semibold', done && 'text-zinc-400 line-through')}>
+            {row.habit && <Repeat className="h-3.5 w-3.5 shrink-0 text-emerald-500" />}
+            <span className="truncate">{title}</span>
+          </div>
+          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-zinc-500">
+            {tag && (
+              <span
+                className={cx(
+                  'max-w-full truncate rounded-md px-1.5 py-0.5 text-[11px] font-medium',
+                  row.habit ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300'
+                )}
+              >
+                {tag}
+              </span>
+            )}
+            {extra && <span className="tabular-nums">{extra}</span>}
+          </div>
         </div>
-        <div className="truncate text-xs text-zinc-500">{sub}</div>
-      </div>
       {onStart && !done && !active && (
         <button
           type="button"
@@ -339,6 +365,7 @@ function TimelineRow({ row, now, color, goal, done, active, onToggle, onStart })
           <Play className="h-4 w-4" />
         </button>
       )}
+      </div>
     </div>
   );
 }

@@ -36,7 +36,7 @@ function GoalTasksEditor({ rows, setRows, startDate, deadline }) {
                 onClick={() => set(i, { kind: v, date: v === 'once' ? r.date : r.date || first })}
                 className={cx(
                   'flex-1 rounded px-2 py-1 text-xs font-medium transition',
-                  r.kind === v ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+                  r.kind === v ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 )}
               >
                 {l}

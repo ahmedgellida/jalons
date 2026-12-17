@@ -44,7 +44,7 @@ export default function ProtectionFormModal({ protection, defaults = {}, onClose
   const seg = (active) =>
     cx(
       'flex-1 rounded px-3 py-1.5 text-sm font-medium transition',
-      active ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+      active ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
     );
 
   return (

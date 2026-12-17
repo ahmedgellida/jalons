@@ -80,7 +80,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
   const seg = (active) =>
     cx(
       'flex-1 rounded px-2 py-1.5 text-xs font-medium transition sm:text-sm',
-      active ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
+      active ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
     );
   const goals = state.goals.filter((g) => g.status !== 'done' || g.id === f.goalId);
 
