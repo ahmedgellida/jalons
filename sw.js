@@ -1,7 +1,7 @@
 // Service worker : l'application fonctionne hors connexion.
 // Stratégie « réseau d'abord » pour la page (les mises à jour arrivent dès qu'on est en ligne),
 // avec repli sur le cache hors connexion ; « cache d'abord » pour les icônes et le manifeste.
-const CACHE = 'stepstime-v4';
+const CACHE = 'stepstime-v5';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -32,6 +32,30 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(caches.match(req).then((hit) => hit || fetch(req)));
 });
 
+// ── Notifications : boutons d'action ─────────────────────────────────
+// Tâche : « Démarrer » (lance le chronomètre) et « +10 min » ; habitude : « Fait » et « +10 min ».
+const SUPABASE_URL = 'https://tnurudebdhfxnaeiwdfx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_PEOI4Hr3kTUlW8YqeLNdbg__6mMYg_P';
+const SNOOZE_MIN = 10;
+
+/** Clé de base d'un rappel (sans le suffixe d'un report « |snooze|… »). */
+const baseKey = (tag) => String(tag || '').split('|snooze|')[0];
+
+function actionsFor(key) {
+  if (key.startsWith('t:')) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
+  if (key.startsWith('h:')) return [{ action: 'done', title: '✓ Fait' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
+  return [];
+}
+
+/** Sépare l'adresse et la signature « ?n=<appareil>.<signature> » ajoutée par le serveur. */
+function splitUrl(raw) {
+  const u = new URL(raw || './#/planner', self.registration.scope);
+  const n = u.searchParams.get('n');
+  u.searchParams.delete('n');
+  const [device, sig] = n ? n.split('.') : [];
+  return { url: u.href, device: device || null, sig: sig || null };
+}
+
 // Rappel envoyé par le serveur (application fermée). Si StepsTime est affiché à l'écran, le rappel
 // apparaît déjà dans l'application : pas de notification en double (sauf rappel de test).
 self.addEventListener('push', (e) => {
@@ -41,30 +65,64 @@ self.addEventListener('push', (e) => {
   } catch {
     d = { title: 'StepsTime', body: e.data ? e.data.text() : '' };
   }
+  const rowKey = String(d.tag || '');
+  const key = baseKey(rowKey);
+  const { url, device, sig } = splitUrl(d.url);
   e.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
       const visible = list.some((c) => c.visibilityState === 'visible');
-      if (visible && !String(d.tag || '').startsWith('test:')) return undefined;
+      if (visible && !key.startsWith('test:')) return undefined;
       return self.registration.showNotification(d.title || 'StepsTime', {
         body: d.body || '',
-        tag: d.tag || undefined,
+        tag: key || undefined,
         icon: './icon-192.png',
         badge: './icon-192.png',
-        data: { url: d.url || './#/planner' },
+        actions: actionsFor(key),
+        data: { url, key, rowKey, device, sig },
       });
     })
   );
 });
 
-// Clic sur un rappel : ramène l'application au premier plan, sur le planning.
+async function snoozeOnServer(data) {
+  if (!data.device || !data.sig) return;
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/rpc/push_snooze`, {
+      method: 'POST',
+      headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_device: data.device, p_key: data.rowKey, p_sig: data.sig, p_minutes: SNOOZE_MIN }),
+    });
+  } catch {
+    /* hors ligne : le rappel local (application ouverte) prend le relais */
+  }
+}
+
+// Clic sur un rappel ou sur l'un de ses boutons.
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = new URL(e.notification.data?.url || './', self.registration.scope).href;
+  const data = e.notification.data || {};
+  const act = e.action;
   e.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    (async () => {
+      const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
       const client = list.find((c) => c.url.startsWith(self.registration.scope));
+      if (act === 'snooze') {
+        await snoozeOnServer(data);
+        // Rappel local (application ouverte en arrière-plan) : reporté aussi.
+        list.forEach((c) => c.postMessage({ type: 'stepstime-notif', act: 'snooze', key: data.key, minutes: SNOOZE_MIN }));
+        return undefined;
+      }
+      if (act === 'start' || act === 'done') {
+        if (client) {
+          client.postMessage({ type: 'stepstime-notif', act, key: data.key });
+          return client.focus();
+        }
+        const target = new URL(`./?act=${act}&key=${encodeURIComponent(data.key || '')}#/${act === 'done' ? 'habits' : 'planner'}`, self.registration.scope).href;
+        return self.clients.openWindow(target);
+      }
+      const url = new URL(data.url || './', self.registration.scope).href;
       if (client) return client.focus().then((c) => c.navigate?.(url) ?? c);
       return self.clients.openWindow(url);
-    })
+    })()
   );
 });
