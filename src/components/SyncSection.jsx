@@ -8,6 +8,28 @@ import { Button, Field, inputCls } from './ui';
 
 const TOKEN_URL = 'https://github.com/settings/personal-access-tokens/new';
 
+/** Éléments présents sur cet appareil mais absents de l'instantané distant (ajoutés ici avant la synchronisation). */
+export function localOnly(state, remote) {
+  const parts = [
+    ['goals', 'objectif'],
+    ['milestones', 'étape'],
+    ['tasks', 'tâche'],
+    ['habits', 'habitude'],
+    ['timeEntries', 'temps saisi'],
+  ];
+  const out = { total: 0, items: [] };
+  for (const [k, name] of parts) {
+    const ids = new Set((remote?.[k] || []).map((x) => x.id));
+    const n = (state[k] || []).filter((x) => !ids.has(x.id)).length;
+    if (n) {
+      out.total += n;
+      out.items.push(`${n} ${name}${n > 1 && !name.endsWith('s') ? 's' : ''}`);
+    }
+  }
+  out.label = out.items.join(', ');
+  return out;
+}
+
 export function useSyncStatus() {
   const [st, setSt] = useState(getStatus());
   useEffect(() => subscribeStatus(setSt), []);
@@ -133,31 +155,49 @@ export default function SyncSection() {
       </h4>
 
       {pending ? (
-        <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs dark:border-indigo-500/30 dark:bg-indigo-500/10">
-          <p className="font-medium">Des données synchronisées existent déjà ({pending.remote.snap.goals.length} objectif(s)). Que faire sur cet appareil ?</p>
-          <Button
-            size="sm"
-            variant="primary"
-            className="w-full justify-center"
-            onClick={() => {
-              actions.replaceWithSync(pending.remote.snap);
-              finish(pending.cfg, 'Données récupérées depuis la synchronisation.');
-            }}
-          >
-            Récupérer les données synchronisées (remplace celles de cet appareil)
-          </Button>
-          <Button
-            size="sm"
-            className="w-full justify-center"
-            onClick={() => {
-              actions.applySync(pending.remote.snap);
-              finish(pending.cfg, 'Données fusionnées.');
-            }}
-          >
-            Fusionner avec les données de cet appareil
-          </Button>
-          <p className="text-zinc-500">Conseil : sur un nouveau téléphone, choisissez « Récupérer » pour reprendre exactement les données du PC.</p>
-        </div>
+        (() => {
+          const own = localOnly(state, pending.remote.snap);
+          const replace = (
+            <Button
+              key="r"
+              size="sm"
+              variant={own.total ? undefined : 'primary'}
+              className="w-full justify-center"
+              onClick={() => {
+                if (own.total && !window.confirm(`Remplacer les données de cet appareil ? ${own.label} ajouté(s) ici seront supprimé(s).`)) return;
+                actions.replaceWithSync(pending.remote.snap);
+                finish(pending.cfg, 'Données récupérées depuis la synchronisation.');
+              }}
+            >
+              Récupérer les données synchronisées (remplace celles de cet appareil)
+            </Button>
+          );
+          const merge = (
+            <Button
+              key="m"
+              size="sm"
+              variant={own.total ? 'primary' : undefined}
+              className="w-full justify-center"
+              onClick={() => {
+                actions.applySync(pending.remote.snap);
+                finish(pending.cfg, own.total ? `Données fusionnées : ${own.label} envoyé(s) vers la synchronisation.` : 'Données fusionnées.');
+              }}
+            >
+              Fusionner avec les données de cet appareil{own.total ? ` (garde et envoie ${own.label})` : ''}
+            </Button>
+          );
+          return (
+            <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs dark:border-indigo-500/30 dark:bg-indigo-500/10">
+              <p className="font-medium">Des données synchronisées existent déjà ({pending.remote.snap.goals.length} objectif(s)). Que faire sur cet appareil ?</p>
+              {own.total ? [merge, replace] : [replace, merge]}
+              <p className="text-zinc-500">
+                {own.total
+                  ? `Cet appareil contient ${own.label} absent(s) de la synchronisation : « Fusionner » les garde et les envoie vers vos autres appareils.`
+                  : 'Conseil : sur un nouveau téléphone, choisissez « Récupérer » pour reprendre exactement les données du PC.'}
+              </p>
+            </div>
+          );
+        })()
       ) : isConfigured(sync) ? (
         <div className="space-y-2 rounded-lg bg-zinc-50 p-3 text-xs dark:bg-zinc-800/60">
           <div className="flex items-center gap-2">

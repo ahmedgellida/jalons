@@ -28,6 +28,7 @@ import DepartureModal from './components/DepartureModal';
 import AiGoalModal from './components/AiGoalModal';
 import DepartureBanner from './components/DepartureBanner';
 import DateCheckBanner from './components/DateCheckBanner';
+import NotSyncedBanner from './components/NotSyncedBanner';
 import Dashboard from './views/Dashboard';
 import Today from './views/Today';
 import AlertStack from './components/AlertStack';
@@ -151,6 +152,7 @@ export default function App() {
               <RescheduleBanner />
               <DepartureBanner />
               <DateCheckBanner />
+              <NotSyncedBanner />
               <ReportBanner />
               <BackupBanner />
             </AlertStack>

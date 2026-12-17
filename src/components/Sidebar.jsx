@@ -19,7 +19,13 @@ const NAV = [
 
 function SyncIndicator({ onClick }) {
   const st = useSyncStatus();
-  if (st.state === 'off') return null;
+  if (st.state === 'off') {
+    return (
+      <button type="button" title="Non synchronisé : cliquez pour activer la synchronisation" onClick={onClick} className="rounded-md p-2 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+        <CloudOff className="h-4 w-4" />
+      </button>
+    );
+  }
   const Icon = st.state === 'error' ? CloudOff : st.state === 'syncing' ? RefreshCw : Cloud;
   const title =
     st.state === 'error' ? `Synchronisation : ${st.error}` : st.state === 'syncing' ? 'Synchronisation…' : 'Synchronisé avec vos autres appareils';
