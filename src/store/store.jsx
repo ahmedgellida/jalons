@@ -319,6 +319,8 @@ export function reducer(state, a) {
         ...state,
         habits: (state.habits || []).filter((h) => h.id !== a.id),
         habitLogs: (state.habitLogs || []).filter((l) => l.habitId !== a.id),
+        // Tâches rattachées : elles restent, sans habitude.
+        tasks: state.tasks.some((t) => t.habitId === a.id) ? state.tasks.map((t) => (t.habitId === a.id ? { ...t, habitId: null } : t)) : state.tasks,
       };
     case 'habit/toggle': {
       const logs = state.habitLogs || [];

@@ -13,6 +13,7 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
   const { openModal } = useUI();
   const goal = idx.goalById[task.goalId];
   const milestone = task.milestoneId ? idx.milestoneById[task.milestoneId] : null;
+  const habit = task.habitId ? (state.habits || []).find((h) => h.id === task.habitId) : null;
   const actual = idx.actualByTask[task.id] || 0;
   const running = state.activeTimer?.taskId === task.id;
   const done = task.status === 'done';
@@ -72,6 +73,12 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
               <Repeat className="h-3.5 w-3.5" />
               {RECURRENCE[task.recurrence].label}
               {task.until && ` jusqu'au ${fmtDate(task.until)}`}
+            </span>
+          )}
+          {habit && (
+            <span className="inline-flex min-w-0 items-center gap-1 text-emerald-700 dark:text-emerald-400" title="Habitude">
+              <Repeat className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{habit.title}</span>
             </span>
           )}
           {showGoal && goal && (

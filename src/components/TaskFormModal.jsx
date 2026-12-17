@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useStore } from '../store/store';
 import { RECURRENCE, TASK_STATUS } from '../lib/constants';
-import { fmtDate, slotLabel } from '../lib/dates';
+import { addDays, fmtDate, fmtMinutes, slotLabel, todayISO } from '../lib/dates';
+import { frequencyLabel, isScheduled, timeLabel } from '../lib/habits';
 import { Button, DurationInput, Field, Modal, inputCls } from './ui';
 
 export default function TaskFormModal({ task, defaults = {}, onClose }) {
@@ -9,8 +10,8 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
   const editing = Boolean(task);
   const [form, setForm] = useState(
     task || {
-      title: '', notes: '', goalId: defaults.goalId || '', milestoneId: defaults.milestoneId || null,
-      date: defaults.date || null, startTime: defaults.startTime || null, estimatedMinutes: 60, status: 'planned', recurrence: 'none', until: null,
+      title: '', notes: '', goalId: defaults.goalId || '', milestoneId: defaults.milestoneId || null, habitId: defaults.habitId || '',
+      date: defaults.date || null, startTime: defaults.startTime || null, estimatedMinutes: defaults.estimatedMinutes || 60, status: 'planned', recurrence: 'none', until: null,
     }
   );
   const [error, setError] = useState('');
@@ -18,6 +19,15 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
   const milestones = idx.milestonesByGoal[form.goalId] || [];
   const goal = form.goalId ? idx.goalById[form.goalId] : null;
   const goals = state.goals.filter((g) => idx.goalStats[g.id]?.health !== 'done' || g.id === form.goalId);
+  const habits = (state.habits || []).filter((h) => !h.archived || h.id === form.habitId);
+  const habit = form.habitId ? habits.find((h) => h.id === form.habitId) : null;
+  const inSlot = habit?.time && form.startTime === habit.time;
+  // Créneau de l'habitude : prochain jour prévu à partir de la date choisie (ou d'aujourd'hui).
+  const putInSlot = () => {
+    let d = form.date || todayISO();
+    for (let i = 0; i < 14 && !isScheduled(habit, d); i++) d = addDays(d, 1);
+    setForm((f) => ({ ...f, date: d, startTime: habit.time, estimatedMinutes: habit.minutes ? Math.min(Number(f.estimatedMinutes) || habit.minutes, habit.minutes) : f.estimatedMinutes }));
+  };
 
   const submit = (e) => {
     e.preventDefault();
@@ -25,7 +35,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
     if (form.recurrence !== 'none' && !form.date) return setError('Une tâche récurrente doit avoir une date de départ.');
     if (form.recurrence !== 'none' && form.until && form.until < form.date) return setError('La fin de la récurrence précède la date de départ.');
     const data = {
-      title: form.title.trim(), notes: form.notes, goalId: form.goalId || null, milestoneId: (form.goalId && form.milestoneId) || null,
+      title: form.title.trim(), notes: form.notes, goalId: form.goalId || null, milestoneId: (form.goalId && form.milestoneId) || null, habitId: form.habitId || null,
       until: form.recurrence !== 'none' ? form.until || null : null,
       date: form.date || null, startTime: form.date && form.startTime ? form.startTime : null,
       estimatedMinutes: Number(form.estimatedMinutes) || 0, recurrence: form.recurrence,
@@ -79,6 +89,38 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
               ))}
             </select>
           </Field>
+          {habits.length > 0 && (
+            <div className="col-span-2">
+              <Field label="Habitude (facultatif)" hint="Une tâche à faire pendant le temps de cette habitude (ex. : le travail, la révision).">
+                <select
+                  className={inputCls}
+                  value={form.habitId || ''}
+                  onChange={(e) => {
+                    const h = habits.find((x) => x.id === e.target.value);
+                    setForm((f) => ({ ...f, habitId: e.target.value, ...(h?.goalId && !f.goalId ? { goalId: h.goalId, milestoneId: null } : {}) }));
+                  }}
+                >
+                  <option value="">Aucune</option>
+                  {habits.map((h) => (
+                    <option key={h.id} value={h.id}>
+                      {h.title} — {[frequencyLabel(h), timeLabel(h)].filter(Boolean).join(', ')}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              {habit?.time && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                  {inSlot ? (
+                    <span className="text-emerald-700 dark:text-emerald-400">✓ Dans le créneau de l’habitude ({timeLabel(habit)}).</span>
+                  ) : (
+                    <Button size="sm" type="button" onClick={putInSlot}>
+                      Placer dans le créneau de l’habitude ({timeLabel(habit)}{habit.minutes ? `, ${fmtMinutes(habit.minutes)}` : ''})
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <Field label="Date planifiée" hint="Laisser vide pour « à programmer »">
             <input type="date" className={inputCls} value={form.date || ''} onChange={(e) => set('date')(e.target.value || null)} />
           </Field>

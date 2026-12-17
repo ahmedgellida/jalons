@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Archive, ArchiveRestore, CalendarOff, Flame, Pencil, Plus, Repeat, Trash2, Trophy } from 'lucide-react';
+import { Archive, ArchiveRestore, CalendarOff, Check, Flame, ListTodo, Pencil, Plus, Repeat, Trash2, Trophy } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, WEEKDAYS } from '../lib/constants';
 import { activePause, doneDates, effectiveHabits, frequencyLabel, habitStats, inPause, isScheduled, pauseEnd, pauseLabel, timeLabel } from '../lib/habits';
@@ -58,6 +58,69 @@ function HabitCalendar({ habit, done }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Tâches rattachées à l'habitude (ex. : tâches à faire pendant le temps « Travail »). */
+function HabitTasks({ habit }) {
+  const { state, actions } = useStore();
+  const { openModal } = useUI();
+  const T = todayISO();
+  const [showDone, setShowDone] = useState(false);
+  const all = state.tasks.filter((t) => t.habitId === habit.id);
+  const open = all.filter((t) => t.status !== 'done').sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.startTime || '').localeCompare(b.startTime || ''));
+  const doneList = all.filter((t) => t.status === 'done');
+  const add = () => {
+    let d = T;
+    for (let i = 0; i < 14 && !isScheduled(habit, d); i++) d = addDays(d, 1);
+    openModal('task', { defaults: { habitId: habit.id, goalId: habit.goalId || '', date: d, startTime: habit.time || null, ...(habit.minutes ? { estimatedMinutes: habit.minutes } : {}) } });
+  };
+  const list = showDone ? [...open, ...doneList] : open;
+  return (
+    <div className="mt-4">
+      <div className="mb-1.5 flex items-center gap-2">
+        <ListTodo className="h-3.5 w-3.5 text-zinc-400" />
+        <span className="text-xs font-semibold text-zinc-600 dark:text-zinc-300">Tâches</span>
+        <span className="text-[11px] text-zinc-400">
+          {open.length} à faire{doneList.length ? ` · ${doneList.length} terminée${doneList.length > 1 ? 's' : ''}` : ''}
+        </span>
+        {doneList.length > 0 && (
+          <button type="button" className="text-[11px] text-zinc-500 underline-offset-2 hover:underline" onClick={() => setShowDone((v) => !v)}>
+            {showDone ? 'masquer les terminées' : 'voir les terminées'}
+          </button>
+        )}
+        <button type="button" onClick={add} className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-500/10">
+          <Plus className="h-3.5 w-3.5" /> Tâche
+        </button>
+      </div>
+      {list.length > 0 && (
+        <ul className="max-h-56 space-y-1 overflow-y-auto">
+          {list.map((t) => {
+            const isDone = t.status === 'done';
+            const late = !isDone && t.date && t.date < T;
+            return (
+              <li key={t.id} className="flex items-center gap-2 rounded-md border border-zinc-200 px-2 py-1.5 text-sm dark:border-zinc-800">
+                <button
+                  type="button"
+                  title={isDone ? 'Rouvrir' : 'Marquer comme terminée'}
+                  onClick={() => actions.setTaskStatus(t.id, isDone ? 'planned' : 'done')}
+                  className={cx('flex h-4 w-4 shrink-0 items-center justify-center rounded-full border', isDone ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-zinc-300 hover:border-emerald-400 dark:border-zinc-600')}
+                >
+                  {isDone && <Check className="h-3 w-3" strokeWidth={3} />}
+                </button>
+                <button type="button" onClick={() => openModal('task', { task: t })} className={cx('min-w-0 flex-1 truncate text-left', isDone && 'text-zinc-400 line-through')}>
+                  {t.title}
+                </button>
+                <span className={cx('shrink-0 text-[11px] tabular-nums', late ? 'text-red-600 dark:text-red-400' : 'text-zinc-400')}>
+                  {t.date ? `${fmtDate(t.date, { day: 'numeric', month: 'short' })}${t.startTime ? ` ${t.startTime}` : ''}` : 'à programmer'}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {!all.length && <p className="text-[11px] text-zinc-400">Aucune tâche : ajoutez celles à faire pendant ce temps (ex. : dossiers, révisions).</p>}
     </div>
   );
 }
@@ -135,10 +198,12 @@ function HabitCard({ habit, done }) {
         </p>
       )}
 
+      {!habit.archived && <HabitTasks habit={habit} />}
+
       <div className="mt-4">
         <HabitCalendar habit={habit} done={done} />
         <p className="mt-1.5 text-[10px] text-zinc-400">
-          {plural(done?.size || 0, 'fois')} au total · cliquez une case pour corriger un jour passé
+          {done?.size || 0} fois au total · cliquez une case pour corriger un jour passé
         </p>
       </div>
     </Card>
