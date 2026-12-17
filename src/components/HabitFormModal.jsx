@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useStore } from '../store/store';
 import { WEEKDAYS } from '../lib/constants';
-import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
-import { spanMinutes } from '../lib/habits';
+import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
+import { leavePeriods, spanMinutes } from '../lib/habits';
+import { allHolidayPeriods, holidaysOf } from '../lib/holidays';
 import PauseEditor, { cleanPauses, pausesError } from './PauseEditor';
 import { Button, Field, Modal, cx, inputCls } from './ui';
 
@@ -27,6 +28,23 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const auto = f.frequency !== 'weekly' ? spanMinutes(f.time, f.endTime) : null; // durée calculée depuis début → fin
   const sharedCount = state.settings?.habitPauses?.length || 0;
+  const T = todayISO();
+  const cfg = holidaysOf(state.settings);
+  const useShared = f.useSharedPauses !== false;
+  const periods = allHolidayPeriods(state.settings).filter((p) => p.to >= T);
+  const holidays = periods.filter((p) => p.kind !== 'school');
+  const school = periods.filter((p) => p.kind === 'school');
+  const leaves = leavePeriods(state.protections).filter((p) => p.yearly || p.to >= T);
+  // Case cochée : choix propre à l'habitude, sinon le réglage général (page Habitudes → périodes communes).
+  const holOn = f.pauseHolidays ?? (useShared && cfg.enabled && cfg.habits !== false);
+  const schoolOn = f.pauseSchool ?? (useShared && cfg.school && Boolean(cfg.schoolHabits));
+  const short = (p) => `${fmtDate(p.from, { day: 'numeric', month: 'short' })}${p.to !== p.from ? `–${fmtDate(p.to, { day: 'numeric', month: 'short' })}` : ''} ${p.label}`;
+  const next = (l) => (l.length ? `Prochains : ${l.slice(0, 3).map(short).join(' · ')}${l.length > 3 ? '…' : ''}` : 'Aucun à venir.');
+  const addFrom = (v) => {
+    const [g, i] = v.split(':');
+    const src = { h: holidays, s: school, c: leaves }[g]?.[Number(i)];
+    if (src) setF((x) => ({ ...x, pauses: [...x.pauses, { from: src.from, to: src.to, label: src.label, yearly: Boolean(src.yearly) }] }));
+  };
   const toggleDay = (d) => setF((x) => ({ ...x, days: x.days?.includes(d) ? x.days.filter((y) => y !== d) : [...(x.days || []), d].sort() }));
 
   const submit = (e) => {
@@ -49,6 +67,9 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       endTime: timed && f.time && f.endTime ? f.endTime : null,
       pauses: cleanPauses(f.pauses),
       useSharedPauses: f.useSharedPauses !== false,
+      ...(f.pauseHolidays !== undefined && { pauseHolidays: f.pauseHolidays }),
+      ...(f.pauseSchool !== undefined && { pauseSchool: f.pauseSchool }),
+      pauseLeaves: Boolean(f.pauseLeaves),
       countsForGoal: f.countsForGoal !== false,
     };
     if (editing) actions.updateHabit(habit.id, data);
@@ -151,17 +172,62 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
           <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Périodes sans cette habitude (facultatif)</span>
           <span className="mb-2 block text-[11px] text-zinc-400">Vacances, voyage, ramadan… : l'habitude n'est ni proposée ni comptée, et la série n'est pas cassée.</span>
           <PauseEditor pauses={f.pauses} onChange={(pauses) => setF((x) => ({ ...x, pauses }))} />
-          {sharedCount > 0 && (
-            <label className="mt-3 flex items-start gap-2 text-sm">
-              <input type="checkbox" className="mt-0.5" checked={f.useSharedPauses !== false} onChange={(e) => setF((x) => ({ ...x, useSharedPauses: e.target.checked }))} />
-              <span>
-                Appliquer aussi les périodes communes
-                <span className="block text-xs text-zinc-500">
-                  {sharedCount === 1 ? '1 période commune' : `${sharedCount} périodes communes`} à toutes les habitudes (page Habitudes → « Périodes communes »).
+          {holidays.length + school.length + leaves.length > 0 && (
+            <select className={cx(inputCls, 'mt-2 text-sm')} value="" onChange={(e) => addFrom(e.target.value)} aria-label="Ajouter une période à partir d'un jour férié, de vacances ou d'un congé">
+              <option value="">+ Période à partir d’un férié, de vacances ou d’un congé…</option>
+              {holidays.length > 0 && (
+                <optgroup label="Jours fériés">
+                  {holidays.map((p, i) => <option key={p.id} value={`h:${i}`}>{short(p)}</option>)}
+                </optgroup>
+              )}
+              {school.length > 0 && (
+                <optgroup label="Vacances scolaires">
+                  {school.map((p, i) => <option key={p.id} value={`s:${i}`}>{short(p)}</option>)}
+                </optgroup>
+              )}
+              {leaves.length > 0 && (
+                <optgroup label="Mes congés (Temps disponible)">
+                  {leaves.map((p, i) => <option key={i} value={`c:${i}`}>{short(p)}{p.yearly ? ' (chaque année)' : ''}</option>)}
+                </optgroup>
+              )}
+            </select>
+          )}
+
+          <span className="mb-1 mt-4 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Pas d’habitude non plus pendant :</span>
+          <div className="space-y-2 rounded-md border border-zinc-200 p-2.5 dark:border-zinc-800">
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={holOn} onChange={(e) => setF((x) => ({ ...x, pauseHolidays: e.target.checked }))} />
+              <span className="min-w-0">
+                Les jours fériés{cfg.bridges ? ' et les ponts' : ''}
+                <span className="block truncate text-xs text-zinc-500">{next(holidays)}</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={schoolOn} onChange={(e) => setF((x) => ({ ...x, pauseSchool: e.target.checked }))} />
+              <span className="min-w-0">
+                Les vacances scolaires ({cfg.schoolSystem === 'aefe' ? 'mission française' : 'enseignement public'})
+                <span className="block truncate text-xs text-zinc-500">{next(school)}</span>
+              </span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={Boolean(f.pauseLeaves)} onChange={(e) => setF((x) => ({ ...x, pauseLeaves: e.target.checked }))} />
+              <span className="min-w-0">
+                Mes congés
+                <span className="block truncate text-xs text-zinc-500">
+                  {leaves.length ? next(leaves) : 'Aucun congé saisi : ajoutez-les dans « Temps disponible » → temps protégés (dates, journée entière).'}
                 </span>
               </span>
             </label>
-          )}
+            <label className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={useShared} onChange={(e) => setF((x) => ({ ...x, useSharedPauses: e.target.checked }))} />
+              <span className="min-w-0">
+                Les périodes communes à toutes les habitudes
+                <span className="block text-xs text-zinc-500">
+                  {sharedCount ? `${sharedCount === 1 ? '1 période' : `${sharedCount} périodes`} (page Habitudes → « Périodes communes »).` : 'Aucune pour l’instant (page Habitudes → « Périodes communes »).'}
+                </span>
+              </span>
+            </label>
+          </div>
         </div>
 
         <Field label="Objectif lié (facultatif)">

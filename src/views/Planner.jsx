@@ -187,8 +187,10 @@ const DAY_BADGE = {
 function DayHabits({ date }) {
   const { state, idx } = useStore();
   const { keep } = useFilter();
+  const sel = useContext(HabitCtx);
   const T = todayISO();
-  const list = dayHabits(state, date, { today: T, keep });
+  if (!sel) return null;
+  const list = dayHabits(state, date, { today: T, keep }).filter((x) => sel === 'all' || x.habit.id === sel);
   if (!list.length) return null;
   const future = date > T;
   const active = list.filter((x) => x.state !== 'paused');
@@ -303,6 +305,47 @@ function DayView({ date }) {
   );
 }
 
+/** Habitudes d'un jour dans la vue semaine : pastilles cochables (pas les jours à venir). */
+function WeekHabits({ date }) {
+  const { state, actions } = useStore();
+  const { keep } = useFilter();
+  const sel = useContext(HabitCtx);
+  const T = todayISO();
+  if (!sel) return null;
+  const list = dayHabits(state, date, { today: T, keep }).filter((x) => (sel === 'all' || x.habit.id === sel) && x.state !== 'paused');
+  if (!list.length) return null;
+  return (
+    <div className="space-y-1 pt-1">
+      {list.map(({ habit: h, done, state: st }) => {
+        const future = date > T && !done;
+        return (
+          <button
+            key={h.id}
+            type="button"
+            disabled={future}
+            onClick={() => actions.toggleHabit(h.id, date, h.minutes)}
+            title={future ? `${h.title} : jour à venir` : done ? `${h.title} : fait — toucher pour décocher` : `${h.title} : marquer comme fait`}
+            className={cx(
+              'flex w-full items-center gap-1.5 rounded-md border border-dashed px-1.5 py-1 text-left text-[11px] transition disabled:cursor-default',
+              done
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200'
+                : st === 'missed'
+                  ? 'border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-300'
+                  : 'border-zinc-300 text-zinc-600 hover:bg-white dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900'
+            )}
+          >
+            <span className={cx('flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border', done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-current opacity-60')}>
+              {done && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
+            </span>
+            <span className={cx('flex-1 truncate', done && 'line-through opacity-70')}>{h.title}</span>
+            {h.time && <span className="shrink-0 tabular-nums opacity-60">{h.time}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function WeekView({ days, onPickDay }) {
   const { state } = useStore();
   const { openModal } = useUI();
@@ -333,6 +376,7 @@ function WeekView({ days, onPickDay }) {
                 {tasks.map((t) => (
                   <WeekCard key={t.id} task={t} />
                 ))}
+                <WeekHabits date={d} />
               </div>
               <div className="mt-2 flex items-center justify-between px-1 text-[11px] text-zinc-400">
                 <span className="tabular-nums">{load ? fmtMinutes(load) : '—'}</span>
@@ -705,7 +749,7 @@ export default function Planner() {
   const goalSel = goalId && goalId !== 'none' && !idx.goalById[goalId] ? '' : goalId;
   const filter = goalFilter(goalSel);
   const goals = state.goals.filter((g) => g.status !== 'done' || g.id === goalSel);
-  const [habitSel, setHabitState] = useState(() => localStorage.getItem('stepstime-planner-habits') || '');
+  const [habitSel, setHabitState] = useState(() => localStorage.getItem('stepstime-planner-habits') ?? 'all');
   const setHabit = (h) => {
     localStorage.setItem('stepstime-planner-habits', h);
     setHabitState(h);
@@ -793,7 +837,7 @@ export default function Planner() {
               </button>
             )}
           </label>
-          {(mode === 'month' || mode === 'year') && habits.length > 0 && (
+          {habits.length > 0 && (
             <label className={cx('inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm', habitCur ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
               <Repeat2 className="h-3.5 w-3.5 shrink-0" />
               <select aria-label="Habitudes affichées" value={habitCur} onChange={(e) => setHabit(e.target.value)} className="max-w-[11rem] truncate bg-transparent text-sm outline-none">

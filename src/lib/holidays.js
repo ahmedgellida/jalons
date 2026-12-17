@@ -227,6 +227,25 @@ export function holidayPauses(settings, target, today = todayISO()) {
 }
 
 /**
+ * Toutes les périodes (jours fériés, ponts selon le réglage, vacances scolaires du système choisi), même si elles ne
+ * sont pas activées pour toutes les habitudes : une habitude peut les demander pour elle seule (pauseHolidays /
+ * pauseSchool). Les éléments exclus à la main (off) restent exclus. Mis en cache.
+ */
+const allCache = new WeakMap();
+const NO_CFG = {};
+export function allHolidayPeriods(settings, today = todayISO()) {
+  const raw = settings?.holidays || NO_CFG;
+  const key = `${today}|${JSON.stringify(settings?.ramadan?.shift || {})}`;
+  const hit = allCache.get(raw);
+  if (hit?.[key]) return hit[key];
+  const forced = { ...settings, holidays: { ...holidaysOf(settings), enabled: true, school: true } };
+  const list = holidayList(forced, today).map((h) => ({ from: h.from, to: h.to, label: h.label, holiday: true, kind: h.kind, id: h.id }));
+  const out = list.length ? list : NONE;
+  allCache.set(raw, { ...(hit || {}), [key]: out });
+  return out;
+}
+
+/**
  * Rappel de la veille : période (jour férié, pont, vacances) qui commence le lendemain de `date`, fusionnée avec
  * celles qui la prolongent ; null si `date` est déjà dans une période. { id, label, from, to, days, habits, tasks }.
  */

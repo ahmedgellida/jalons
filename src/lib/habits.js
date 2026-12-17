@@ -10,7 +10,7 @@
 // Cochage : collection habitLogs { id: `${habitId}@${date}`, habitId, date, minutes } —
 // identifiant déterministe : cocher le même jour sur deux appareils ne crée pas de doublon.
 import { addDays, diffDays, fmtDate, parseISO, startOfWeek, timeToMin, todayISO } from './dates';
-import { holidayPauses } from './holidays';
+import { allHolidayPeriods, holidayPauses } from './holidays';
 
 const weekdayOf = (iso) => (parseISO(iso).getDay() + 6) % 7; // 0 = lundi
 
@@ -42,18 +42,50 @@ export function inPause(p, date) {
   return a <= b ? md >= a && md <= b : md >= a || md <= b;
 }
 
-/** Habitudes avec les périodes communes (et jours fériés activés) attachées (_shared). Résultat mis en cache par état. */
+/** Congés saisis dans « Temps disponible » : temps protégés « dates » sur la journée entière. */
+export const leavePeriods = (protections = []) =>
+  protections.filter((p) => p.kind === 'dates' && p.allDay && p.from).map((p) => ({ from: p.from, to: p.to || p.from, label: p.title, yearly: Boolean(p.yearly), leave: true }));
+
+const holGroup = (p) => (p.kind === 'school' ? 'school' : 'holiday');
+
+/**
+ * Périodes communes applicables à une habitude :
+ *  - périodes communes (settings.habitPauses) si useSharedPauses !== false ;
+ *  - jours fériés / ponts : pauseHolidays true → toujours, false → jamais, absent → réglage général (si périodes communes) ;
+ *  - vacances scolaires : pauseSchool, même logique ;
+ *  - congés (temps protégés journée entière) : si pauseLeaves.
+ */
+export function sharedPausesFor(h, { own = [], hol = [], all = [], leaves = [] } = {}) {
+  const useShared = h.useSharedPauses !== false;
+  const out = useShared ? [...own] : [];
+  for (const [g, pref] of [['holiday', h.pauseHolidays], ['school', h.pauseSchool]]) {
+    if (pref === true) out.push(...all.filter((p) => holGroup(p) === g));
+    else if (pref === undefined && useShared) out.push(...hol.filter((p) => holGroup(p) === g));
+  }
+  if (h.pauseLeaves) out.push(...leaves);
+  return out;
+}
+
+/** Habitudes avec leurs périodes communes attachées (_shared, jamais enregistré). Résultat mis en cache par état. */
 const effCache = new WeakMap();
+const NO_PROT = [];
 export function effectiveHabits(state) {
   const habits = state?.habits || [];
   const own = state?.settings?.habitPauses || [];
   const hol = holidayPauses(state?.settings, 'habits');
-  if (!own.length && !hol.length) return habits;
+  const prot = state?.protections || NO_PROT;
+  const wantsAll = habits.some((h) => h.pauseHolidays || h.pauseSchool);
+  const all = wantsAll ? allHolidayPeriods(state?.settings) : null;
+  const wantsLeaves = habits.some((h) => h.pauseLeaves);
+  if (!own.length && !hol.length && !wantsAll && !wantsLeaves) return habits;
   const hit = effCache.get(habits);
-  if (hit && hit.own === own && hit.hol === hol) return hit.out;
-  const shared = hol.length ? [...own, ...hol] : own;
-  const out = habits.map((h) => (h.useSharedPauses === false ? h : { ...h, _shared: shared }));
-  effCache.set(habits, { own, hol, out });
+  if (hit && hit.own === own && hit.hol === hol && hit.all === all && hit.prot === prot) return hit.out;
+  const ctx = { own, hol, all: all || [], leaves: wantsLeaves ? leavePeriods(prot) : [] };
+  const out = habits.map((h) => {
+    const sh = sharedPausesFor(h, ctx);
+    return sh.length ? { ...h, _shared: sh } : h;
+  });
+  effCache.set(habits, { own, hol, all, prot, out });
   return out;
 }
 
