@@ -4,7 +4,7 @@
   "description": "Objectifs, étapes, tâches programmées, suivi du temps et plan à long terme.",
   "lang": "fr",
   "id": "./",
-  "start_url": "./#/dashboard",
+  "start_url": "./#/today",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
@@ -17,7 +17,8 @@
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
-    { "name": "Planificateur", "url": "./#/planner" },
+    { "name": "Aujourd'hui", "url": "./#/today" },
+    { "name": "Planning", "url": "./#/planner" },
     { "name": "Plan long terme", "url": "./#/plan" }
   ]
 }
