@@ -9,7 +9,7 @@
 // useSharedPauses: false. effectiveHabits(state) les attache (champ calculé _shared, jamais enregistré).
 // Cochage : collection habitLogs { id: `${habitId}@${date}`, habitId, date, minutes } —
 // identifiant déterministe : cocher le même jour sur deux appareils ne crée pas de doublon.
-import { addDays, diffDays, fmtDate, parseISO, startOfWeek, timeToMin, todayISO } from './dates';
+import { addDays, diffDays, fmtDate, fmtMinutes, parseISO, startOfWeek, timeToMin, todayISO } from './dates';
 import { allHolidayPeriods, holidayPauses } from './holidays';
 
 const weekdayOf = (iso) => (parseISO(iso).getDay() + 6) % 7; // 0 = lundi
@@ -336,4 +336,26 @@ export function dayHabits(state, date, { today = todayISO(), keep = () => true }
     out.push({ habit: h, done: isDone, state: st, week });
   }
   return out.sort((a, b) => (a.habit.time || '99').localeCompare(b.habit.time || '99') || a.habit.title.localeCompare(b.habit.title));
+}
+
+/** Tâches non terminées rattachées à l'habitude et prévues ce jour-là, par heure. */
+export function habitTasksOn(state, habitId, date) {
+  return (state.tasks || [])
+    .filter((t) => t.habitId === habitId && t.date === date && t.status !== 'done' && t.status !== 'postponed')
+    .sort((a, b) => (a.startTime || '99').localeCompare(b.startTime || '99') || a.title.localeCompare(b.title));
+}
+
+/**
+ * Texte de l'alerte de début d'habitude, avec ses tâches du jour :
+ * « Travail · 3 tâches » / « Habitude · à 09:00 · 8 h — Dossier A, Rapport B, +1 autre ».
+ */
+export function habitNotice(h, tasks = []) {
+  const head = ['Habitude', h.time ? `à ${h.time}` : null, h.minutes ? fmtMinutes(h.minutes) : null].filter(Boolean).join(' · ');
+  if (!tasks.length) return { title: h.title, body: head };
+  const names = tasks.slice(0, 3).map((t) => t.title);
+  const more = tasks.length - names.length;
+  return {
+    title: `${h.title} · ${tasks.length} tâche${tasks.length > 1 ? 's' : ''} prévue${tasks.length > 1 ? 's' : ''}`,
+    body: `${head} — ${names.join(', ')}${more > 0 ? `, +${more} autre${more > 1 ? 's' : ''}` : ''}`,
+  };
 }

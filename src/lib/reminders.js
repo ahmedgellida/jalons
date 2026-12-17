@@ -3,7 +3,7 @@
 // (onglet, fenêtre ou application installée encore active en arrière-plan).
 // Les réglages et l'historique restent propres à chaque appareil (non synchronisés).
 import { fmtMinutes, timeToMin, todayISO } from './dates';
-import { doneDates, habitsForDay } from './habits';
+import { doneDates, habitNotice, habitTasksOn, habitsForDay } from './habits';
 import { pendingReport, pendingTitle } from './monthlyReport';
 import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
@@ -62,8 +62,13 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
   };
 
   const todays = state.tasks.filter((t) => t.date === today && open(t));
+  // Habitudes à heure fixe non cochées : leur alerte annonce aussi leurs tâches (pas d'alerte en double à la même heure).
+  const hDone = doneDates(state.habitLogs);
+  const habitAt = {};
+  for (const h of habitsForDay(state, today)) if (h.time && !hDone[h.id]?.has(today)) habitAt[h.id] = h.time;
   for (const t of todays) {
     if (!t.startTime || state.activeTimer?.taskId === t.id) continue;
+    if (t.habitId && habitAt[t.habitId] === t.startTime) continue;
     const start = timeToMin(t.startTime);
     const key = `t:${t.id}:${t.startTime}`;
     if (!ready(key, nowMin >= start - cfg.lead && nowMin <= start + GRACE)) continue;
@@ -85,20 +90,13 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
   }
 
   // Habitudes à heure fixe, non cochées aujourd'hui.
-  const hDone = doneDates(state.habitLogs);
   for (const h of habitsForDay(state, today)) {
     if (!h.time || hDone[h.id]?.has(today)) continue;
     const start = timeToMin(h.time);
     const key = `h:${h.id}:${today}`;
     if (!ready(key, nowMin >= start - cfg.lead && nowMin <= start + GRACE)) continue;
-    out.push({
-      key,
-      kind: 'habit',
-      habitId: h.id,
-      minutes: h.minutes,
-      title: h.title,
-      body: ['Habitude', `à ${h.time}`, h.minutes ? fmtMinutes(h.minutes) : null].filter(Boolean).join(' · '),
-    });
+    const n = habitNotice(h, habitTasksOn(state, h.id, today));
+    out.push({ key, kind: 'habit', habitId: h.id, minutes: h.minutes, title: n.title, body: n.body });
   }
 
   if (cfg.morning && todays.length) {

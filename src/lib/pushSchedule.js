@@ -4,7 +4,7 @@
 // locaux (lib/reminders.js) : une notification locale et une notification push d'un même rappel
 // portent la même étiquette, la seconde remplace la première au lieu de s'y ajouter.
 import { addDays, fmtMinutes, toISO } from './dates';
-import { doneDates, habitsForDay } from './habits';
+import { doneDates, habitNotice, habitTasksOn, habitsForDay } from './habits';
 import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
 import { pendingReport, pendingTitle } from './monthlyReport';
@@ -42,8 +42,18 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
     const date = addDays(today, i);
     const tasks = state.tasks.filter((t) => t.date === date && open(t));
 
+    // Habitudes à heure fixe non cochées : leur alerte annonce aussi leurs tâches du jour.
+    const habitAt = {};
+    for (const h of habitsForDay(state, date)) {
+      if (!h.time || hDone[h.id]?.has(date)) continue;
+      habitAt[h.id] = h.time;
+      const n = habitNotice(h, habitTasksOn(state, h.id, date));
+      push(`h:${h.id}:${date}`, at(date, h.time, c.lead), n.title, n.body, './#/habits');
+    }
+
     for (const t of tasks) {
       if (!t.startTime) continue;
+      if (t.habitId && habitAt[t.habitId] === t.startTime) continue; // déjà annoncée avec son habitude
       const goal = idx.goalById[t.goalId];
       push(
         `t:${t.id}:${t.startTime}`,
@@ -53,10 +63,6 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
       );
     }
 
-    for (const h of habitsForDay(state, date)) {
-      if (!h.time || hDone[h.id]?.has(date)) continue;
-      push(`h:${h.id}:${date}`, at(date, h.time, c.lead), h.title, ['Habitude', `à ${h.time}`, h.minutes ? fmtMinutes(h.minutes) : null].filter(Boolean).join(' · '), './#/habits');
-    }
 
     if (c.morning && tasks.length) {
       const total = tasks.reduce((s, t) => s + (t.estimatedMinutes || 0), 0);
