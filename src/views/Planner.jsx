@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, ChevronLeft, ChevronRight, Filter, Inbox, X, Play, Plus, Repeat } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, TASK_STATUS } from '../lib/constants';
@@ -9,10 +9,69 @@ import { Button, Card, EmptyState, IconButton, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
 import { goalColor } from '../lib/chartColors';
 import { setTouchDropHandler, touchDragProps } from '../lib/touchDrag';
+import { habitDayRate, habitDays } from '../lib/habits';
 
 /** Filtre par objectif : '' = tout, 'none' = tâches sans objectif, sinon l'id de l'objectif. */
 const FilterCtx = createContext({ keep: () => true, keepGoal: () => true });
 const useFilter = () => useContext(FilterCtx);
+/** Habitudes affichées dans les vues Mois et Année : '' = aucune, 'all' = toutes, sinon l'id d'une habitude. */
+const HabitCtx = createContext('');
+
+/** Bilan des habitudes pour ces jours, selon le choix « Habitudes » et le filtre par objectif (null si masquées). */
+function useHabitDays(dates) {
+  const { state } = useStore();
+  const sel = useContext(HabitCtx);
+  const { keep } = useFilter();
+  if (!sel) return null;
+  return habitDays(state, dates, { habitId: sel === 'all' ? null : sel, keep });
+}
+
+const H_STATE = {
+  done: ['Faite', 'text-emerald-600 dark:text-emerald-400'],
+  extra: ['Faite (en plus)', 'text-emerald-600 dark:text-emerald-400'],
+  missed: ['Manquée', 'text-rose-600 dark:text-rose-400'],
+  todo: ['À faire', 'text-zinc-400'],
+  paused: ['En pause', 'text-zinc-400'],
+};
+const habitTip = (r) => (r?.items.length ? `Habitudes :\n${r.items.map((x) => `${x.habit.title} : ${H_STATE[x.state][0].toLowerCase()}`).join('\n')}` : '');
+
+/** Marque des habitudes dans une case du mois : « ✓ 3/4 » (toutes) ou l'état d'une seule habitude. */
+function HabitMark({ r, single }) {
+  if (!r?.items.length) return null;
+  if (single) {
+    const st = r.items[0].state;
+    const Icon = st === 'missed' ? X : st === 'paused' ? Pause : st === 'todo' ? Repeat2 : Check;
+    return (
+      <div className={cx('mt-0.5 flex items-center gap-0.5 text-[10px] font-medium', H_STATE[st][1])} title={habitTip(r)}>
+        <Icon className="h-3 w-3 shrink-0" />
+        <span className="hidden truncate sm:inline">{H_STATE[st][0]}</span>
+      </div>
+    );
+  }
+  if (!r.den) return null;
+  const rate = habitDayRate(r);
+  const cls = rate == null ? 'text-zinc-400' : rate >= 1 ? 'text-emerald-600 dark:text-emerald-400' : rate > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-rose-600 dark:text-rose-400';
+  return (
+    <div className={cx('mt-0.5 flex items-center gap-0.5 text-[10px] font-medium tabular-nums', cls)} title={habitTip(r)}>
+      <Repeat2 className="h-3 w-3 shrink-0" />
+      <span>{r.done || r.missed ? `${r.done}/${r.den}` : r.den}</span>
+    </div>
+  );
+}
+
+/** Bilan d'une période (jours passés) : { done, want, rate }. */
+function habitTotal(hd, dates) {
+  let done = 0;
+  let want = 0;
+  for (const d of dates) {
+    const r = hd?.[d];
+    if (!r) continue;
+    done += r.items.filter((x) => (x.state === 'done' || x.state === 'extra')).length;
+    want += r.items.filter((x) => x.state === 'done' || x.state === 'extra' || x.state === 'missed').length;
+  }
+  return { done, want, rate: want ? Math.round((done / want) * 100) : null };
+}
+const habitSummary = (t) => (t.want ? ` · habitudes : ${t.rate} % réussies (${t.done}/${t.want})` : '');
 export function goalFilter(goalId) {
   if (!goalId) return { keep: () => true, keepGoal: () => true };
   if (goalId === 'none') return { keep: (t) => !t.goalId, keepGoal: () => false };
@@ -260,12 +319,15 @@ function MonthView({ anchor, onPickDay }) {
   const byDate = {};
   for (const t of state.tasks) if (t.date && t.date >= days[0] && t.date <= days[days.length - 1] && keep(t)) (byDate[t.date] ||= []).push(t);
   const due = deadlinesByDate(state, idx, keepGoal);
+  const hd = useHabitDays(days);
+  const single = useContext(HabitCtx) !== 'all';
+  const ht = habitTotal(hd, days.filter((d) => d.startsWith(ym)));
   const monthTasks = Object.entries(byDate).filter(([d]) => d.startsWith(ym)).flatMap(([, l]) => l);
   const monthLoad = monthTasks.filter((t) => t.status !== 'done').reduce((s2, t) => s2 + (t.estimatedMinutes || 0), 0);
   return (
     <div>
       <p className="mb-2 text-xs text-zinc-500">
-        {monthTasks.length} tâche{monthTasks.length > 1 ? 's' : ''} ce mois-ci · {fmtMinutes(monthLoad) || '0 min'} restantes · touchez un jour pour l’ouvrir, glissez une tâche pour la déplacer.
+        {monthTasks.length} tâche{monthTasks.length > 1 ? 's' : ''} ce mois-ci · {fmtMinutes(monthLoad) || '0 min'} restantes{habitSummary(ht)} · touchez un jour pour l’ouvrir, glissez une tâche pour la déplacer.
       </p>
       <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-zinc-200 bg-zinc-200 text-xs dark:border-zinc-800 dark:bg-zinc-800">
         {['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'].map((d) => (
@@ -305,6 +367,7 @@ function MonthView({ anchor, onPickDay }) {
                     <span className="truncate">{dl.length > 1 ? `${dl.length} échéances` : dl[0].title}</span>
                   </div>
                 )}
+                {hd && <HabitMark r={hd[d]} single={single} />}
                 {/* Téléphone : points colorés ; grand écran : titres */}
                 <div className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
                   {tasks.slice(0, 6).map((t) => (
@@ -365,6 +428,12 @@ export function deadlinesByDate(state, idx, keepGoal = () => true) {
 
 /** Intensité de la charge d'un jour (0 à 3), en minutes prévues non terminées. */
 export const loadLevel = (min) => (min <= 0 ? 0 : min <= 60 ? 1 : min <= 180 ? 2 : 3);
+/** Réussite des habitudes d'un jour passé : 0 rien d'attendu, 1 aucune faite, 2 une partie, 3 la moitié ou plus, 4 toutes. */
+export const habitLevel = (r) => {
+  const rate = habitDayRate(r);
+  return rate == null ? 0 : rate >= 1 ? 4 : rate >= 0.5 ? 3 : rate > 0 ? 2 : 1;
+};
+const HABIT_BG = ['', 'bg-rose-200 dark:bg-rose-500/35', 'bg-emerald-100 dark:bg-emerald-500/20', 'bg-emerald-300 dark:bg-emerald-500/45', 'bg-emerald-500 text-white dark:bg-emerald-400 dark:text-zinc-950'];
 const LOAD_BG = ['', 'bg-indigo-100 dark:bg-indigo-500/20', 'bg-indigo-300 dark:bg-indigo-500/45', 'bg-indigo-500 text-white dark:bg-indigo-400 dark:text-zinc-950'];
 
 /** Vue année : 12 petits calendriers avec charge, échéances, jours fériés, congés et vacances. */
@@ -375,6 +444,10 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
   const y = anchor.slice(0, 4);
   const prot = effectiveProtections(state);
   const due = deadlinesByDate(state, idx, keepGoal);
+  const allDays = [];
+  for (let d = `${y}-01-01`; d <= `${y}-12-31`; d = addDays(d, 1)) allDays.push(d);
+  const hd = useHabitDays(allDays);
+  const yh = habitTotal(hd, allDays);
   const load = {};
   const count = {};
   for (const t of state.tasks) {
@@ -388,7 +461,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
   return (
     <div>
       <p className="mb-3 text-xs text-zinc-500">
-        {yearTasks} tâche{yearTasks > 1 ? 's' : ''} en {y} · {fmtMinutes(yearLoad) || '0 min'} restantes · {yearDue} échéance{yearDue > 1 ? 's' : ''} · touchez un jour pour l’ouvrir, un mois pour le voir en entier.
+        {yearTasks} tâche{yearTasks > 1 ? 's' : ''} en {y} · {fmtMinutes(yearLoad) || '0 min'} restantes · {yearDue} échéance{yearDue > 1 ? 's' : ''}{habitSummary(yh)} · touchez un jour pour l’ouvrir, un mois pour le voir en entier.
       </p>
       <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 md:grid-cols-3 2xl:grid-cols-4">
         {Array.from({ length: 12 }, (_, i) => {
@@ -400,11 +473,12 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
             mTasks += count[d] || 0;
             mLoad += load[d] || 0;
           }
+          const mh = hd && habitTotal(hd, days.filter((d) => d.startsWith(m)));
           return (
             <Card key={m} className="p-2.5">
               <button type="button" onClick={() => onPickMonth(`${m}-01`)} className="mb-1.5 flex w-full items-baseline justify-between gap-2 px-0.5 text-left hover:text-indigo-600">
                 <span className="text-sm font-semibold capitalize">{fmtDate(`${m}-01`, { month: 'long' })}</span>
-                <span className="truncate text-[10px] tabular-nums text-zinc-400">{mTasks ? `${mTasks} t. · ${fmtMinutes(mLoad) || '0 min'}` : '—'}</span>
+                <span className="truncate text-[10px] tabular-nums text-zinc-400">{hd ? (mh.want ? `habitudes ${mh.rate} %` : '—') : mTasks ? `${mTasks} t. · ${fmtMinutes(mLoad) || '0 min'}` : '—'}</span>
               </button>
               <div className="grid grid-cols-7 gap-0.5 text-center text-[10px]">
                 {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, k) => (
@@ -415,11 +489,14 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
                   const p = protectedIntervals(prot, d).find(([a, b]) => b - a >= 1440);
                   const dl = due[d] || [];
                   const lv = loadLevel(load[d] || 0);
+                  const hr = hd?.[d];
+                  const hl = hd ? habitLevel(hr) : 0;
                   const tip = [
                     fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' }),
                     count[d] ? `${count[d]} tâche${count[d] > 1 ? 's' : ''}${load[d] ? ` · ${fmtMinutes(load[d])} restantes` : ''}` : null,
                     p ? p[2].title : null,
                     ...dl.map((x) => `${x.kind} : ${x.title}`),
+                    habitTip(hr),
                   ].filter(Boolean).join('\n');
                   return (
                     <button
@@ -436,13 +513,13 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
                       }}
                       className={cx(
                         'relative flex aspect-square items-center justify-center rounded tabular-nums transition hover:ring-1 hover:ring-indigo-400',
-                        LOAD_BG[lv],
-                        !lv && (p ? 'text-emerald-700 dark:text-emerald-400' : 'text-zinc-600 dark:text-zinc-300'),
+                        hd ? HABIT_BG[hl] : LOAD_BG[lv],
+                        !(hd ? hl : lv) && (p ? 'text-sky-700 dark:text-sky-400' : 'text-zinc-600 dark:text-zinc-300'),
                         d === T && 'font-bold ring-2 ring-indigo-600 dark:ring-indigo-400'
                       )}
                     >
                       {Number(d.slice(8))}
-                      {p && <span className="absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-emerald-500" />}
+                      {p && <span className="absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-sky-500" />}
                       {dl.length > 0 && <span className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-amber-500 ring-1 ring-white dark:ring-zinc-900" />}
                     </button>
                   );
@@ -453,14 +530,24 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
         })}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-zinc-500">
-        <span className="flex items-center gap-1">
-          Charge :
-          {[1, 2, 3].map((l) => (
-            <span key={l} className={cx('inline-block h-3 w-3 rounded-sm', LOAD_BG[l])} />
-          ))}
-          <span>≤ 1 h · ≤ 3 h · plus</span>
-        </span>
-        <span className="flex items-center gap-1"><span className="inline-block h-[2px] w-3 rounded-full bg-emerald-500" /> Férié, congé ou vacances</span>
+        {hd ? (
+          <span className="flex flex-wrap items-center gap-1">
+            Habitudes :
+            {[1, 2, 3, 4].map((l) => (
+              <span key={l} className={cx('inline-block h-3 w-3 rounded-sm', HABIT_BG[l])} />
+            ))}
+            <span>aucune faite · une partie · la moitié ou plus · toutes</span>
+          </span>
+        ) : (
+          <span className="flex items-center gap-1">
+            Charge :
+            {[1, 2, 3].map((l) => (
+              <span key={l} className={cx('inline-block h-3 w-3 rounded-sm', LOAD_BG[l])} />
+            ))}
+            <span>≤ 1 h · ≤ 3 h · plus</span>
+          </span>
+        )}
+        <span className="flex items-center gap-1"><span className="inline-block h-[2px] w-3 rounded-full bg-sky-500" /> Férié, congé ou vacances</span>
         <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-500" /> Échéance</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm ring-2 ring-indigo-600" /> Aujourd’hui</span>
       </div>
@@ -559,6 +646,13 @@ export default function Planner() {
   const goalSel = goalId && goalId !== 'none' && !idx.goalById[goalId] ? '' : goalId;
   const filter = goalFilter(goalSel);
   const goals = state.goals.filter((g) => g.status !== 'done' || g.id === goalSel);
+  const [habitSel, setHabitState] = useState(() => localStorage.getItem('stepstime-planner-habits') || '');
+  const setHabit = (h) => {
+    localStorage.setItem('stepstime-planner-habits', h);
+    setHabitState(h);
+  };
+  const habits = (state.habits || []).filter((h) => !h.archived);
+  const habitCur = habitSel && habitSel !== 'all' && !habits.some((h) => h.id === habitSel) ? '' : habitSel;
   const [anchor, setAnchor] = useState(todayISO());
   const days = weekDays(anchor);
   const move = (n) =>
@@ -640,6 +734,18 @@ export default function Planner() {
               </button>
             )}
           </label>
+          {(mode === 'month' || mode === 'year') && habits.length > 0 && (
+            <label className={cx('inline-flex items-center gap-1.5 rounded-md border px-2 py-1 text-sm', habitCur ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
+              <Repeat2 className="h-3.5 w-3.5 shrink-0" />
+              <select aria-label="Habitudes affichées" value={habitCur} onChange={(e) => setHabit(e.target.value)} className="max-w-[11rem] truncate bg-transparent text-sm outline-none">
+                <option value="">Habitudes masquées</option>
+                <option value="all">Toutes les habitudes</option>
+                {habits.map((h) => (
+                  <option key={h.id} value={h.id}>{h.title}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <Button
             variant="primary"
             onClick={() => openModal('task', { defaults: { date: anchor, startTime: '09:00' } })}
@@ -655,6 +761,7 @@ export default function Planner() {
       )}
 
       <FilterCtx.Provider value={filter}>
+      <HabitCtx.Provider value={habitCur}>
         <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
           <div className="min-w-0">
             {mode === 'day' ? (
@@ -676,6 +783,7 @@ export default function Planner() {
           </div>
           <Backlog anchor={anchor} />
         </div>
+      </HabitCtx.Provider>
       </FilterCtx.Provider>
     </div>
   );

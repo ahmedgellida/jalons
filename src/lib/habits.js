@@ -234,3 +234,40 @@ export function weekHabits(state, weekStart, today = todayISO()) {
       return { habit: h, hit, target, minutes, rate: target ? Math.min(100, Math.round((hit / target) * 100)) : null };
     });
 }
+
+/**
+ * Bilan des habitudes jour par jour (vues Mois et Année du planning).
+ * Renvoie { date: { items: [{ habit, state }], done, missed, todo, den } } avec state :
+ *  - 'done'   : cochée un jour où elle était attendue ;
+ *  - 'extra'  : cochée un jour non imposé (habitude « N fois par semaine », ou jour hors programme) ;
+ *  - 'missed' : attendue, jour passé, non cochée ;
+ *  - 'todo'   : attendue aujourd'hui ou plus tard ;
+ *  - 'paused' : jour en pause (propre ou période commune).
+ * done compte 'done' + 'extra' ; den = done + missed + todo (jours où l'habitude comptait).
+ * Options : habitId (une seule habitude), keep(h) (filtre, ex. par objectif), today.
+ */
+export function habitDays(state, dates, { today = todayISO(), habitId = null, keep = () => true } = {}) {
+  const done = doneDates(state.habitLogs);
+  const hs = effectiveHabits(state).filter((h) => !h.archived && (!habitId || h.id === habitId) && keep(h));
+  const out = {};
+  for (const d of dates) {
+    const items = [];
+    for (const h of hs) {
+      if (d < (h.startDate || '0000')) continue;
+      const isDone = done[h.id]?.has(d);
+      let st = null;
+      if (isDone) st = h.frequency !== 'weekly' && isScheduled(h, d) ? 'done' : 'extra';
+      else if (isPaused(h, d)) st = 'paused';
+      else if (h.frequency !== 'weekly' && isScheduled(h, d)) st = d < today ? 'missed' : 'todo';
+      if (st) items.push({ habit: h, state: st });
+    }
+    const n = (s) => items.filter((x) => x.state === s).length;
+    const r = { items, done: n('done') + n('extra'), missed: n('missed'), todo: n('todo') };
+    r.den = r.done + r.missed + r.todo;
+    out[d] = r;
+  }
+  return out;
+}
+
+/** Réussite d'un jour passé (0 à 1), ou null s'il n'y avait rien d'attendu ou si le jour n'est pas fini. */
+export const habitDayRate = (r) => (r && r.done + r.missed > 0 && !r.todo ? r.done / (r.done + r.missed) : null);
