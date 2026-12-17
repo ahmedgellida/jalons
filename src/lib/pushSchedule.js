@@ -9,7 +9,7 @@ import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
 import { pendingReport, pendingTitle } from './monthlyReport';
 import { departureLabel, departureRisks } from './departures';
-import { DEFAULT_REMINDERS, GRACE } from './reminders';
+import { DEFAULT_REMINDERS, EXACT_SUFFIX, GRACE, wantsExact } from './reminders';
 import { holidayEveNotification, holidaysOf } from './holidays';
 import { checkNotification, datesToCheck } from './dateChecks';
 
@@ -49,6 +49,7 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
       habitAt[h.id] = h.time;
       const n = habitNotice(h, habitTasksOn(state, h.id, date));
       push(`h:${h.id}:${date}`, at(date, h.time, c.lead), n.title, n.body, './#/habits');
+      if (wantsExact(c)) push(`h:${h.id}:${date}${EXACT_SUFFIX}`, at(date, h.time, 0), n.title, `C'est l'heure · ${n.body}`, './#/habits');
     }
 
     for (const t of tasks) {
@@ -61,6 +62,13 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
         t.title,
         [c.lead ? `À ${t.startTime} (dans ${c.lead} min)` : `Maintenant (${t.startTime})`, fmtMinutes(t.estimatedMinutes), goal?.title].filter(Boolean).join(' · ')
       );
+      if (wantsExact(c) && state.activeTimer?.taskId !== t.id)
+        push(
+          `t:${t.id}:${t.startTime}${EXACT_SUFFIX}`,
+          at(date, t.startTime, 0),
+          t.title,
+          [`C'est l'heure (${t.startTime})`, fmtMinutes(t.estimatedMinutes), goal?.title].filter(Boolean).join(' · ')
+        );
     }
 
 
@@ -137,7 +145,9 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
 
 function discreetBody(key, fireAt) {
   const hm = new Date(fireAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-  if (key.startsWith('t:')) return `Une tâche commence bientôt (rappel de ${hm}).`;
+  const pile = key.endsWith(EXACT_SUFFIX);
+  if (key.startsWith('t:')) return pile ? `Une tâche commence maintenant (${hm}).` : `Une tâche commence bientôt (rappel de ${hm}).`;
+  if (key.startsWith('h:') && pile) return `Une habitude commence maintenant (${hm}).`;
   if (key.startsWith('h:')) return `Une habitude est prévue (rappel de ${hm}).`;
   if (key.startsWith('m:')) return 'Votre programme du jour est prêt.';
   if (key.startsWith('dl:')) return 'Des échéances approchent.';

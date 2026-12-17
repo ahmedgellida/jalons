@@ -136,6 +136,13 @@ export default function ReminderSection() {
                 </div>
               </Field>
             </div>
+            <label className="flex items-start gap-2">
+              <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.exact !== false} disabled={!cfg.lead} onChange={(e) => save({ exact: e.target.checked })} />
+              <span className="text-zinc-500">
+                <span className="font-medium text-zinc-700 dark:text-zinc-200">Deuxième alerte à l'heure exacte</span> : en plus de l'alerte {cfg.lead ? `${cfg.lead} min avant` : 'à l’heure'}, une
+                nouvelle alerte quand la tâche ou l'habitude commence (même application fermée).
+              </span>
+            </label>
             <AlertStyle cfg={cfg} save={save} />
             <div className="flex flex-wrap gap-2">
               <Button

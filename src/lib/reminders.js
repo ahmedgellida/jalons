@@ -15,7 +15,11 @@ const LOG_KEY = 'stepstime-reminders-log';
 
 // alarm : alerte insistante (vibration longue, nouvelle alerte même si elle en remplace une autre) ;
 // keep : la notification reste affichée jusqu'à ce qu'on la touche (tâches et habitudes).
-export const DEFAULT_REMINDERS = { enabled: false, lead: 5, morning: true, morningTime: '08:00', alarm: true, keep: true };
+export const DEFAULT_REMINDERS = { enabled: false, lead: 5, exact: true, morning: true, morningTime: '08:00', alarm: true, keep: true };
+
+/** Seconde alerte à l'heure exacte (en plus de celle « X min avant ») : clé suffixée « :pile ». */
+export const EXACT_SUFFIX = ':pile';
+export const wantsExact = (cfg) => Boolean(cfg.exact !== false && cfg.lead > 0);
 
 /** Vibrations (ms : vibre, pause, vibre…). */
 export const VIBRATE_ALARM = [600, 200, 600, 200, 600, 200, 1000];
@@ -136,8 +140,21 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
     if (t.habitId && habitAt[t.habitId] === t.startTime) continue;
     const start = timeToMin(t.startTime);
     const key = `t:${t.id}:${t.startTime}`;
-    if (!ready(key, nowMin >= start - cfg.lead && nowMin <= start + GRACE)) continue;
     const goal = idx.goalById[t.goalId];
+    const exact = wantsExact(cfg);
+    // Alerte à l'heure pile : remplace l'alerte « avant » si celle-ci n'a pas pu partir à temps.
+    if (exact && ready(key + EXACT_SUFFIX, nowMin >= start && nowMin <= start + GRACE)) {
+      if (!log[key]) log[key] = 'sent';
+      out.push({
+        key: key + EXACT_SUFFIX,
+        kind: 'task',
+        taskId: t.id,
+        title: t.title,
+        body: [`C'est l'heure (${t.startTime})`, fmtMinutes(t.estimatedMinutes), goal?.title].filter(Boolean).join(' · '),
+      });
+      continue;
+    }
+    if (!ready(key, nowMin >= start - cfg.lead && (exact ? nowMin < start : nowMin <= start + GRACE))) continue;
     const delta = start - nowMin;
     out.push({
       key,
@@ -159,8 +176,14 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
     if (!h.time || hDone[h.id]?.has(today)) continue;
     const start = timeToMin(h.time);
     const key = `h:${h.id}:${today}`;
-    if (!ready(key, nowMin >= start - cfg.lead && nowMin <= start + GRACE)) continue;
     const n = habitNotice(h, habitTasksOn(state, h.id, today));
+    const exact = wantsExact(cfg);
+    if (exact && ready(key + EXACT_SUFFIX, nowMin >= start && nowMin <= start + GRACE)) {
+      if (!log[key]) log[key] = 'sent';
+      out.push({ key: key + EXACT_SUFFIX, kind: 'habit', habitId: h.id, minutes: h.minutes, title: n.title, body: `C'est l'heure · ${n.body}` });
+      continue;
+    }
+    if (!ready(key, nowMin >= start - cfg.lead && (exact ? nowMin < start : nowMin <= start + GRACE))) continue;
     out.push({ key, kind: 'habit', habitId: h.id, minutes: h.minutes, title: n.title, body: n.body });
   }
 

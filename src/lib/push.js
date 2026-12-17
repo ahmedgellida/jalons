@@ -73,6 +73,7 @@ function deviceLabel() {
 /** Réglages de rappel transmis au serveur (pas d'historique ni de données personnelles). */
 const deviceConfig = (c = getReminderConfig()) => ({
   lead: c.lead,
+  exact: c.exact !== false,
   morning: c.morning,
   morningTime: c.morningTime,
   pushDiscreet: Boolean(c.pushDiscreet),

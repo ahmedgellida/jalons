@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { CheckCircle2, RefreshCw, Stethoscope, XCircle, AlertTriangle } from 'lucide-react';
 import { useStore } from '../store/store';
 import { addDays, todayISO } from '../lib/dates';
-import { getReminderConfig, notifPermission } from '../lib/reminders';
+import { EXACT_SUFFIX, getReminderConfig, notifPermission, wantsExact } from '../lib/reminders';
 import { currentSubscription, lastScheduleSync, pushDiagnostic, pushSupported, supabaseReady, syncPushSchedule } from '../lib/push';
 import { Button } from './ui';
 
@@ -70,8 +70,10 @@ export default function AlertDiagnostic() {
       if (!days.includes(t.date) || !t.startTime) continue;
       const keys = [`t:${t.id}:${t.startTime}`];
       if (t.habitId && habitTime[t.habitId] === t.startTime) keys.push(`h:${t.habitId}:${t.date}`);
-      const row = items.find((r) => keys.includes(r.key));
-      out.push({ id: t.id, date: t.date, time: t.startTime, title: t.title, done: t.status === 'done', row, expected: minusLead(t.date, t.startTime, res.cfg.lead) });
+      const base = { id: t.id, date: t.date, time: t.startTime, title: t.title, done: t.status === 'done' };
+      const pre = { ...base, row: items.find((r) => keys.includes(r.key)), expected: minusLead(t.date, t.startTime, res.cfg.lead) };
+      const exact = wantsExact(res.cfg) ? { ...base, row: items.find((r) => keys.some((k) => k + EXACT_SUFFIX === r.key)), expected: minusLead(t.date, t.startTime, 0) } : null;
+      out.push({ ...pre, exact });
     }
     return out.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   };
@@ -104,8 +106,10 @@ export default function AlertDiagnostic() {
                 Notifications {res.perm === 'granted' ? 'autorisées' : res.perm === 'denied' ? 'bloquées dans les réglages du navigateur/téléphone' : 'pas encore autorisées'} sur cet appareil
               </Line>
               <Line ok={res.cfg.enabled}>Rappels {res.cfg.enabled ? 'activés' : 'non activés'} sur cet appareil (application ouverte)</Line>
-              <Line ok={!res.cfg.lead} warn>
-                Les alertes arrivent <b>{res.cfg.lead || 0} min avant</b> l'heure de la tâche (une tâche à 20:30 sonne à {minusLead(todayISO(), '20:30', res.cfg.lead).toTimeString().slice(0, 5)})
+              <Line ok={!res.cfg.lead || wantsExact(res.cfg)} warn>
+                Les alertes arrivent <b>{res.cfg.lead || 0} min avant</b> l'heure de la tâche{wantsExact(res.cfg) ? ', puis à l’heure exacte' : ''} (une tâche à 20:30 sonne à{' '}
+                {minusLead(todayISO(), '20:30', res.cfg.lead).toTimeString().slice(0, 5)}
+                {wantsExact(res.cfg) ? ' et à 20:30' : ''})
               </Line>
               <Line ok={res.ready}>{res.ready ? 'Synchronisation Supabase connectée' : 'Synchronisation Supabase non connectée : pas d’alerte quand l’application est fermée'}</Line>
               {res.ready && (
@@ -146,13 +150,14 @@ export default function AlertDiagnostic() {
                   <ul className="space-y-1">
                     {list.map((r) => {
                       const st = status(r);
+                      const sx = r.exact && status(r.exact);
                       return (
-                        <Line key={r.id} ok={st.ok} warn={st.warn}>
+                        <Line key={r.id} ok={st.ok && (!sx || sx.ok)} warn={(st.ok || st.warn) && (!sx || sx.ok || sx.warn)}>
                           <span className="font-medium">
                             {r.date === todayISO() ? '' : 'Hier '}
                             {r.time} · {r.title}
                           </span>{' '}
-                          — {st.text}
+                          — {sx ? `avant : ${st.text} · à l'heure : ${sx.text}` : st.text}
                         </Line>
                       );
                     })}
