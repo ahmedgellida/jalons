@@ -70,13 +70,17 @@ function getConfigSafe() {
 export function snapshot(state) {
   const { backup, ...settings } = state.settings || {};
   const snap = { version: state.version, commitmentsVersion: state.commitmentsVersion, settings, settingsUpdatedAt: state.settingsUpdatedAt || 0, tombstones: state.tombstones || {} };
+  if (state.settingsStamps) {
+    const { backup: _b, ...stamps } = state.settingsStamps;
+    snap.settingsStamps = stamps;
+  }
   for (const k of SYNCED_COLLECTIONS) snap[k] = state[k] || [];
   return snap;
 }
 
 /** Sérialisation stable (indépendante de l'ordre des tableaux) pour détecter les différences. */
 export function fingerprint(snap) {
-  const norm = { settings: snap.settings, settingsUpdatedAt: snap.settingsUpdatedAt || 0 };
+  const norm = { settings: snap.settings, settingsUpdatedAt: snap.settingsUpdatedAt || 0, settingsStamps: snap.settingsStamps || {} };
   for (const k of SYNCED_COLLECTIONS) norm[k] = [...(snap[k] || [])].sort((a, b) => String(a.id).localeCompare(String(b.id)));
   norm.tombstones = Object.fromEntries(Object.entries(snap.tombstones || {}).sort(([a], [b]) => a.localeCompare(b)));
   return JSON.stringify(norm);
@@ -101,18 +105,42 @@ function mergeCollection(local = [], remote = [], tombstones) {
   return ordered;
 }
 
+/**
+ * Réglages : le plus récent gagne, réglage par réglage (settingsStamps). Un instantané d'une ancienne version,
+ * sans horodatage par réglage, compte pour chacun la date de sa dernière modification des réglages.
+ * À égalité, la version locale est gardée.
+ */
+export function mergeSettings(local, remote) {
+  const ls = local.settings || {};
+  const rs = remote.settings || {};
+  // Sans horodatage par réglage (ancienne version) : la date de la dernière modification des réglages.
+  // Avec : un réglage jamais modifié sur cet appareil (valeur par défaut) compte pour 0.
+  const stampOf = (snap, k) => (snap.settingsStamps ? snap.settingsStamps[k] ?? 0 : snap.settingsUpdatedAt ?? 0);
+  const settings = {};
+  const settingsStamps = {};
+  for (const k of new Set([...Object.keys(ls), ...Object.keys(rs)])) {
+    const lt = k in ls ? stampOf(local, k) : -1;
+    const rt = k in rs ? stampOf(remote, k) : -1;
+    if (rt > lt) settings[k] = rs[k];
+    else settings[k] = ls[k];
+    settingsStamps[k] = Math.max(lt, rt, 0);
+  }
+  return { settings, settingsStamps };
+}
+
 /** Fusionne deux instantanés (le plus récent gagne, entité par entité). */
 export function mergeSnapshots(local, remote, now = Date.now()) {
   const tombstones = {};
   for (const src of [local.tombstones || {}, remote.tombstones || {}]) {
     for (const [id, t] of Object.entries(src)) if (now - t < TOMBSTONE_TTL && t > (tombstones[id] || 0)) tombstones[id] = t;
   }
-  const remoteSettingsWin = (remote.settingsUpdatedAt || 0) > (local.settingsUpdatedAt || 0);
+  const { settings, settingsStamps } = mergeSettings(local, remote);
   const merged = {
     version: local.version,
     commitmentsVersion: local.commitmentsVersion,
-    settings: remoteSettingsWin ? remote.settings : local.settings,
+    settings,
     settingsUpdatedAt: Math.max(local.settingsUpdatedAt || 0, remote.settingsUpdatedAt || 0),
+    settingsStamps,
     tombstones,
   };
   for (const k of SYNCED_COLLECTIONS) merged[k] = mergeCollection(local[k], remote[k], tombstones);
@@ -121,7 +149,7 @@ export function mergeSnapshots(local, remote, now = Date.now()) {
 
 /** Applique un instantané à l'état complet (réglages de sauvegarde et thème restent locaux). */
 export function applySnapshot(state, snap) {
-  const next = { ...state, tombstones: snap.tombstones, settingsUpdatedAt: snap.settingsUpdatedAt };
+  const next = { ...state, tombstones: snap.tombstones, settingsUpdatedAt: snap.settingsUpdatedAt, settingsStamps: snap.settingsStamps || state.settingsStamps };
   for (const k of SYNCED_COLLECTIONS) next[k] = snap[k] || [];
   next.settings = { ...state.settings, ...snap.settings, backup: state.settings.backup };
   if (next.activeTimer && !next.tasks.some((t) => t.id === next.activeTimer.taskId)) next.activeTimer = null;

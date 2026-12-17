@@ -510,7 +510,17 @@ export function withSyncStamps(base) {
       }
     }
     if (tombChanged) out = { ...out, tombstones };
-    if (next.settings !== state.settings) out = { ...out, settingsUpdatedAt: now };
+    if (next.settings !== state.settings) {
+      // Horodatage par réglage : deux appareils qui changent des réglages différents gardent les deux changements.
+      // Premier horodatage sur cet appareil : chaque réglage existant reçoit la date de la dernière modification.
+      const stamps = state.settingsStamps
+        ? { ...state.settingsStamps }
+        : Object.fromEntries(Object.keys(state.settings || {}).filter((k) => k !== 'backup').map((k) => [k, state.settingsUpdatedAt || 0]));
+      for (const k of new Set([...Object.keys(state.settings || {}), ...Object.keys(next.settings || {})])) {
+        if (k !== 'backup' && next.settings?.[k] !== state.settings?.[k]) stamps[k] = now;
+      }
+      out = { ...out, settingsUpdatedAt: now, settingsStamps: stamps };
+    }
     return out;
   };
 }
