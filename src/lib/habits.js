@@ -10,6 +10,7 @@
 // Cochage : collection habitLogs { id: `${habitId}@${date}`, habitId, date, minutes } —
 // identifiant déterministe : cocher le même jour sur deux appareils ne crée pas de doublon.
 import { addDays, diffDays, fmtDate, parseISO, startOfWeek, timeToMin, todayISO } from './dates';
+import { holidayPauses } from './holidays';
 
 const weekdayOf = (iso) => (parseISO(iso).getDay() + 6) % 7; // 0 = lundi
 
@@ -41,16 +42,18 @@ export function inPause(p, date) {
   return a <= b ? md >= a && md <= b : md >= a || md <= b;
 }
 
-/** Habitudes avec les périodes communes attachées (_shared). Résultat mis en cache par état. */
+/** Habitudes avec les périodes communes (et jours fériés activés) attachées (_shared). Résultat mis en cache par état. */
 const effCache = new WeakMap();
 export function effectiveHabits(state) {
   const habits = state?.habits || [];
-  const shared = state?.settings?.habitPauses || [];
-  if (!shared.length) return habits;
+  const own = state?.settings?.habitPauses || [];
+  const hol = holidayPauses(state?.settings, 'habits');
+  if (!own.length && !hol.length) return habits;
   const hit = effCache.get(habits);
-  if (hit && hit.shared === shared) return hit.out;
+  if (hit && hit.own === own && hit.hol === hol) return hit.out;
+  const shared = hol.length ? [...own, ...hol] : own;
   const out = habits.map((h) => (h.useSharedPauses === false ? h : { ...h, _shared: shared }));
-  effCache.set(habits, { shared, out });
+  effCache.set(habits, { own, hol, out });
   return out;
 }
 

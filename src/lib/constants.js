@@ -43,6 +43,7 @@ export const HEALTH = {
 
 export const DEFAULT_SETTINGS = {
   habitPauses: [], // périodes communes sans habitudes (vacances, voyage…) : { from, to, label, yearly }
+  holidays: { enabled: false, habits: true, tasks: true, off: [], shift: {} }, // jours fériés du Maroc (voir lib/holidays.js)
   focusMin: 25, breakMin: 5, longBreakMin: 15,
   // Capacité & plan
   dayStart: '06:00', // plage horaire où des sessions peuvent être placées

@@ -150,7 +150,8 @@ export default function Capacity() {
   const { openModal, navigate } = useUI();
   const { commitments, settings } = state;
   const protections = state.protections || [];
-  const sharedProt = effectiveProtections(state).filter((p) => p.shared);
+  const sharedProt = effectiveProtections(state).filter((p) => p.shared && !p.holiday);
+  const nextHoliday = effectiveProtections(state).filter((p) => p.holiday && p.to >= todayISO()).sort((a, b) => a.from.localeCompare(b.from))[0];
   const cap = weeklyCapacity(commitments, settings, undefined, effectiveProtections(state), effectiveHabits(state));
   const T = todayISO();
   const setSetting = (k, num) => (e) => actions.updateSettings({ [k]: num ? Math.max(0, Number(e.target.value) || 0) : e.target.value });
@@ -282,7 +283,7 @@ export default function Capacity() {
             <p className="-mt-1 mb-3 text-xs text-zinc-500">
               Temps libre que vous réservez (repos, famille, congés) : ni le plan ni la replanification n'y placent de tâche.
             </p>
-            {sharedProt.length > 0 && (
+            {(sharedProt.length > 0 || nextHoliday) && (
               <p className="mb-2 flex flex-wrap items-center gap-1 text-xs text-zinc-500">
                 <span className="font-medium text-zinc-600 dark:text-zinc-300">Périodes communes :</span>
                 {sharedProt.map((p) => (
@@ -290,6 +291,11 @@ export default function Capacity() {
                     {pauseLabel({ ...p, label: p.title })}
                   </span>
                 ))}
+                {nextHoliday && (
+                  <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                    Jours fériés du Maroc (prochain : {nextHoliday.title}, {fmtDate(nextHoliday.from, { day: 'numeric', month: 'short' })})
+                  </span>
+                )}
                 <a href="#/habits" className="text-indigo-600 hover:underline dark:text-indigo-400">
                   modifier (page Habitudes)
                 </a>

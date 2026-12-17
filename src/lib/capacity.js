@@ -3,6 +3,7 @@
 import { addDays, parseISO, timeToMin, todayISO, weekDays } from './dates';
 import { prayerIntervals } from './prayer';
 import { habitIntervals, inPause } from './habits';
+import { holidayPauses } from './holidays';
 
 /** 0 = lundi … 6 = dimanche */
 export const weekdayOf = (iso) => (parseISO(iso).getDay() + 6) % 7;
@@ -117,14 +118,15 @@ export function protectedIntervals(protections = [], iso) {
 const protCache = new WeakMap();
 export function effectiveProtections(state) {
   const own = state?.protections || [];
+  const hol = holidayPauses(state?.settings, 'tasks');
   const shared = (state?.settings?.habitPauses || []).filter((p) => p.tasks !== false && p.from && p.to);
-  if (!shared.length) return own;
+  if (!shared.length && !hol.length) return own;
   const hit = protCache.get(own);
-  if (hit && hit.src === state.settings.habitPauses) return hit.out;
+  if (hit && hit.src === state.settings.habitPauses && hit.hol === hol) return hit.out;
   const out = [
     ...own,
-    ...shared.map((p, i) => ({
-      id: `shared:${i}:${p.from}`,
+    ...[...shared, ...hol].map((p, i) => ({
+      id: p.holiday ? `holiday:${p.id}` : `shared:${i}:${p.from}`,
       title: p.label || 'Période commune',
       kind: 'dates',
       allDay: true,
@@ -132,9 +134,10 @@ export function effectiveProtections(state) {
       to: p.to,
       yearly: Boolean(p.yearly),
       shared: true,
+      ...(p.holiday ? { holiday: true } : {}),
     })),
   ];
-  protCache.set(own, { src: state.settings.habitPauses, out });
+  protCache.set(own, { src: state.settings.habitPauses, hol, out });
   return out;
 }
 

@@ -7,6 +7,7 @@ import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/date
 import { CheckButton } from '../components/HabitCheck';
 import { HABIT_PRESETS } from '../components/HabitFormModal';
 import PauseEditor, { cleanPauses, pausesError } from '../components/PauseEditor';
+import { holidayList, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
 import { Button, Card, EmptyState, IconButton, Modal, SectionTitle, cx } from '../components/ui';
 
 const WEEKS = 12;
@@ -144,16 +145,88 @@ function HabitCard({ habit, done }) {
   );
 }
 
+/** Jours fériés du Maroc : activation, effet (habitudes / tâches), exclusions et décalage des fêtes religieuses. */
+function HolidaysEditor({ value, onChange }) {
+  const T = todayISO();
+  const off = new Set(value.off || []);
+  const list = holidayList({ holidays: value }, T, true).filter((h) => h.to >= T && h.from <= addDays(T, 365));
+  const set = (patch) => onChange({ ...value, ...patch });
+  const toggle = (key) => set({ off: off.has(key) ? [...off].filter((k) => k !== key) : [...off, key] });
+  const shift = (id, d) => {
+    const n = Math.max(-2, Math.min(2, (value.shift?.[id] || 0) + d));
+    const next = { ...(value.shift || {}) };
+    if (n) next[id] = n;
+    else delete next[id];
+    set({ shift: next });
+  };
+  const day = (iso) => fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  return (
+    <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+      <label className="flex items-center gap-2 text-sm font-medium">
+        <input type="checkbox" checked={Boolean(value.enabled)} onChange={(e) => set({ enabled: e.target.checked })} />
+        Jours fériés du Maroc
+      </label>
+      <p className="mt-1 text-xs text-zinc-500">Fêtes nationales et religieuses, ajoutées automatiquement chaque année.</p>
+      {value.enabled && (
+        <div className="mt-2 space-y-2">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={value.habits !== false} onChange={(e) => set({ habits: e.target.checked })} />
+              Habitudes en pause
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={value.tasks !== false} onChange={(e) => set({ tasks: e.target.checked })} />
+              Bloquer aussi les tâches
+            </label>
+          </div>
+          <p className="text-xs text-zinc-500">Les 12 prochains mois (décochez une fête pour l'ignorer chaque année) :</p>
+          <ul className="max-h-64 divide-y divide-zinc-100 overflow-y-auto rounded border border-zinc-100 text-sm dark:divide-zinc-800 dark:border-zinc-800">
+            {list.map((h) => (
+              <li key={h.id} className={cx('flex items-center gap-2 px-2 py-1.5', off.has(h.key) && 'opacity-50')}>
+                <input type="checkbox" checked={!off.has(h.key)} onChange={() => toggle(h.key)} aria-label={`Inclure ${h.label}`} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{h.label}</span>
+                  <span className="text-xs text-zinc-500">
+                    {day(h.from)}
+                    {h.to !== h.from && ` → ${fmtDate(h.to, { weekday: 'short', day: 'numeric', month: 'short' })}`}
+                    {h.religious && (h.shift ? ` · décalée de ${h.shift > 0 ? '+' : ''}${h.shift} j` : ' · date estimée')}
+                  </span>
+                </span>
+                {h.religious && !off.has(h.key) && (
+                  <span className="flex shrink-0 gap-1">
+                    <button type="button" className="rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700" onClick={() => shift(h.id, -1)} title="Un jour plus tôt">
+                      −1 j
+                    </button>
+                    <button type="button" className="rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700" onClick={() => shift(h.id, 1)} title="Un jour plus tard">
+                      +1 j
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-zinc-500">
+            {religiousSupported()
+              ? 'Fêtes religieuses : dates calculées sur le calendrier hégirien, à ± 1 jour près ; ajustez-les dès l’annonce officielle (observation du croissant).'
+              : 'Ce navigateur ne sait pas calculer le calendrier hégirien : seules les fêtes nationales sont ajoutées.'}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Périodes communes à toutes les habitudes (vacances, voyage…), enregistrées dans les paramètres (synchronisés). */
 function SharedPausesModal({ onClose }) {
   const { state, actions } = useStore();
   const [pauses, setPauses] = useState(() => (state.settings.habitPauses || []).map((p) => ({ ...p })));
   const [error, setError] = useState('');
+  const [hol, setHol] = useState(() => holidaysOf(state.settings));
   const optedOut = (state.habits || []).filter((h) => !h.archived && h.useSharedPauses === false);
   const save = () => {
     const bad = pausesError(pauses);
     if (bad) return setError(bad);
-    actions.updateSettings({ habitPauses: cleanPauses(pauses).sort((a, b) => a.from.localeCompare(b.from)) });
+    actions.updateSettings({ habitPauses: cleanPauses(pauses).sort((a, b) => a.from.localeCompare(b.from)), holidays: hol });
     onClose();
   };
   return (
@@ -172,9 +245,10 @@ function SharedPausesModal({ onClose }) {
     >
       <div className="space-y-3">
         <p className="text-sm text-zinc-500">
-          Vacances, voyage, hospitalisation… : pendant ces périodes, aucune habitude n'est proposée ni rappelée et les séries ne sont pas cassées. Si « tâches aussi » est coché, ces journées deviennent du temps protégé : le plan n'y place aucune tâche et celles déjà prévues vous sont proposées ailleurs.
+          Vacances, voyage, jours fériés… : pendant ces périodes, aucune habitude n'est proposée ni rappelée et les séries ne sont pas cassées. Si « tâches aussi » est coché, ces journées deviennent du temps protégé : le plan n'y place aucune tâche et celles déjà prévues vous sont proposées ailleurs.
         </p>
         <PauseEditor pauses={pauses} onChange={setPauses} placeholder="Ex. : Voyage, Congé annuel" taskOption />
+        <HolidaysEditor value={hol} onChange={setHol} />
         {optedOut.length > 0 && (
           <p className="text-xs text-zinc-500">Non concernées (réglage dans leur fiche) : {optedOut.map((h) => h.title).join(', ')}.</p>
         )}
@@ -189,10 +263,13 @@ export default function Habits() {
   const { openModal } = useUI();
   const [showArchived, setShowArchived] = useState(false);
   const [sharedOpen, setSharedOpen] = useState(false);
-  const shared = state.settings.habitPauses || [];
+  const own = state.settings.habitPauses || [];
   const T0 = todayISO();
+  const holidays = holidayPauses(state.settings, 'habits', T0);
+  const shared = holidays.length ? [...own, ...holidays] : own;
   const sharedNow = shared.find((p) => inPause(p, T0));
-  const sharedNext = shared.filter((p) => !p.yearly && p.from > T0).sort((a, b) => a.from.localeCompare(b.from))[0];
+  const sharedNext = own.filter((p) => !p.yearly && p.from > T0).sort((a, b) => a.from.localeCompare(b.from))[0];
+  const nextHoliday = holidays.find((p) => p.from > T0);
   const done = useMemo(() => doneDates(state.habitLogs), [state.habitLogs]);
   const habits = effectiveHabits(state);
   const active = habits.filter((h) => !h.archived);
@@ -209,7 +286,7 @@ export default function Habits() {
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => setSharedOpen(true)} title="Périodes sans habitudes, pour toutes les habitudes">
-            <CalendarOff className="h-4 w-4" /> Périodes communes{shared.length ? ` (${shared.length})` : ''}
+            <CalendarOff className="h-4 w-4" /> Périodes communes{own.length ? ` (${own.length})` : ''}
           </Button>
           <Button variant="primary" onClick={() => openModal('habit')}>
             <Plus className="h-4 w-4" /> Nouvelle habitude
@@ -222,11 +299,16 @@ export default function Habits() {
           <CalendarOff className="h-4 w-4 shrink-0" />
           <span>
             Habitudes en pause{sharedNow.label ? ` (${sharedNow.label})` : ''} jusqu'au {fmtDate(pauseEnd({ pauses: [], _shared: shared }, T0), { day: 'numeric', month: 'long' })} : rien à cocher, les séries sont préservées
-            {sharedNow.tasks !== false ? ', et aucune tâche n’est planifiée.' : '.'}
+            {(sharedNow.holiday ? sharedNow.tasks : sharedNow.tasks !== false) ? ', et aucune tâche n’est planifiée.' : '.'}
           </span>
         </div>
       ) : (
-        sharedNext && <p className="text-xs text-zinc-500">Prochaine période commune : {pauseLabel(sharedNext)}.</p>
+        (sharedNext || nextHoliday) && (
+          <p className="text-xs text-zinc-500">
+            {sharedNext && `Prochaine période commune : ${pauseLabel(sharedNext)}. `}
+            {nextHoliday && `Prochain jour férié : ${nextHoliday.label}, ${fmtDate(nextHoliday.from, { weekday: 'long', day: 'numeric', month: 'long' })}.`}
+          </p>
+        )
       )}
       {sharedOpen && <SharedPausesModal onClose={() => setSharedOpen(false)} />}
 
