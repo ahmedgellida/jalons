@@ -4,7 +4,7 @@
 // Les heures sont converties en UTC depuis l'heure locale de l'appareil.
 import { addDays, parseISO, todayISO } from './dates';
 
-const APP_URL = 'https://ahmedgellida.github.io/jalons/';
+const APP_URL = 'https://ahmedgellida.github.io/stepstime/';
 const p2 = (n) => String(n).padStart(2, '0');
 
 export const utcStamp = (d) =>

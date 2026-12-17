@@ -1,4 +1,4 @@
-# Publie la dernière version sur GitHub Pages : https://ahmedgellida.github.io/jalons/
+# Publie la dernière version sur GitHub Pages : https://ahmedgellida.github.io/stepstime/
 # 1. reconstruit dist\ (via lancer.ps1 -Build)
 # 2. met à jour le dépôt source (branche main) et la version en ligne (branche gh-pages)
 # Les dépôts git sont gardés hors de Google Drive (%LOCALAPPDATA%), git y étant peu fiable.
@@ -29,4 +29,4 @@ git add -A
 git diff --cached --quiet; if (-not $?) { git commit -q -m "$Message (build)$trailer"; git push -q origin gh-pages }
 Pop-Location
 
-Write-Host "Publié : https://ahmedgellida.github.io/jalons/ (mise en ligne sous 1 à 2 minutes)"
+Write-Host "Publié : https://ahmedgellida.github.io/stepstime/ (mise en ligne sous 1 à 2 minutes)"

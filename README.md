@@ -1,12 +1,12 @@
 # StepsTime — Objectifs, étapes et suivi du temps
 
-> Anciennement « Jalons ». Les clés de stockage (`jalons-*`), l'adresse du site, la description du gist de synchronisation et les UID d'agenda (`@jalons`) gardent l'ancien nom pour ne perdre ni données ni synchronisation.
+> Anciennement « Jalons ». Les clés de stockage (`jalons-*`), la description du gist de synchronisation et les UID d'agenda (`@jalons`) gardent l'ancien nom pour ne perdre ni données ni synchronisation.
 
 Application web (React + Tailwind) pour gérer des **objectifs personnels et professionnels**, les découper en **étapes (jalons)** et en **tâches programmées**, et suivre précisément **le temps passé** et **la progression**.
 
 ## Version en ligne et installation sur téléphone
 
-**https://ahmedgellida.github.io/jalons/** (GitHub Pages, branche `gh-pages` ; sources sur la branche `main`).
+**https://ahmedgellida.github.io/stepstime/** (GitHub Pages, branche `gh-pages` ; sources sur la branche `main`).
 
 - **Android (Chrome)** : ouvrir l'adresse → menu « Installer l'application » (ou bouton dans le menu de l'app).
 - **iPhone (Safari)** : ouvrir l'adresse → Partager → « Sur l'écran d'accueil ».

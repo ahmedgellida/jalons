@@ -10,7 +10,7 @@ const PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY') ?? '';
 const PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY') ?? '';
 const CRON_SECRET = Deno.env.get('CRON_SECRET') ?? '';
 
-webpush.setVapidDetails('https://ahmedgellida.github.io/jalons/', PUBLIC_KEY, PRIVATE_KEY);
+webpush.setVapidDetails('https://ahmedgellida.github.io/stepstime/', PUBLIC_KEY, PRIVATE_KEY);
 
 type Item = { tag: string; title: string; body?: string; url?: string; subscription: webpush.PushSubscription };
 

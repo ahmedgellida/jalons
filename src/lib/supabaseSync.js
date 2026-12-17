@@ -72,7 +72,7 @@ export async function signInPassword(cfg, email, password) {
  */
 export async function signUpPassword(cfg, email, password) {
   const sb = await getClient(cfg);
-  const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: 'https://ahmedgellida.github.io/jalons/' } });
+  const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: 'https://ahmedgellida.github.io/stepstime/' } });
   if (error) throw new Error(frError(error));
   if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error(frError('already registered'));
   return data.session ? data.user : null;

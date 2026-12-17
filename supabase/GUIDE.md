@@ -17,7 +17,7 @@ Vos données restent **chiffrées dans le navigateur** avec votre phrase secrèt
 2. Collez tout le contenu de `supabase/schema.sql` et cliquez sur **Run**. Le résultat attendu est « Success. No rows returned ».
 
 ## 3. Régler l'authentification
-1. Ouvrez **Authentication → URL Configuration** et mettez `https://ahmedgellida.github.io/jalons/` comme **Site URL**. Le lien de confirmation de l'e-mail ramènera alors vers StepsTime.
+1. Ouvrez **Authentication → URL Configuration** et mettez `https://ahmedgellida.github.io/stepstime/` comme **Site URL**. Le lien de confirmation de l'e-mail ramènera alors vers StepsTime.
 2. Ne touchez pas aux modèles d'e-mail. Supabase ne permet de les modifier qu'avec un serveur SMTP personnel, et la connexion **e-mail + mot de passe** fonctionne avec les modèles par défaut.
 3. *Facultatif* : pour éviter l'e-mail de confirmation, ouvrez **Authentication → Sign In / Providers → Email** et désactivez **Confirm email**.
 
