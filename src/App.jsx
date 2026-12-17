@@ -25,6 +25,7 @@ import ReportModal from './components/ReportModal';
 import PrioritiesModal from './components/Priorities';
 import NewDateModal from './components/NewDateModal';
 import DepartureModal from './components/DepartureModal';
+import AiGoalModal from './components/AiGoalModal';
 import DepartureBanner from './components/DepartureBanner';
 import Dashboard from './views/Dashboard';
 import Today from './views/Today';
@@ -58,6 +59,7 @@ const MODALS = {
   priorities: PrioritiesModal,
   newDates: NewDateModal,
   departure: DepartureModal,
+  aiGoal: AiGoalModal,
 };
 
 // Retour du lien de confirmation Supabase (#access_token=… ou #error=…) : on nettoie l'adresse.

@@ -82,7 +82,7 @@ Règles :
  */
 export async function suggestGoalPlan(goal, context = {}, { apiKey = getAiKey(), model = getAiModel() } = {}) {
   if (!apiKey) throw new AiError('nokey', 'Ajoutez votre clé API Anthropic pour utiliser l’assistant.');
-  const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 });
+  const client = clientFor(apiKey);
   const lines = [
     `Objectif : ${goal.title}`,
     goal.description ? `Description : ${goal.description}` : null,
@@ -94,15 +94,23 @@ export async function suggestGoalPlan(goal, context = {}, { apiKey = getAiKey(),
     context.existingSteps?.length ? `Étapes déjà envisagées par l'utilisateur (à reprendre ou améliorer) : ${context.existingSteps.join(' ; ')}` : null,
   ].filter(Boolean);
 
+  const { data, cost, model: used } = await callJson({ client, model, system: SYSTEM, user: lines.join('\n'), schema: SCHEMA });
+  return { ...normalizePlan(data, goal), cost, model: used };
+}
+
+const clientFor = (apiKey) => new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 1 });
+
+/** Appel avec sortie JSON imposée (structured outputs) ; repli serveur en cas de refus sur Opus / Sonnet. */
+async function callJson({ client, model, system, user, schema }) {
   let res;
   try {
     res = await client.beta.messages.create({
       model,
       max_tokens: 16000,
       ...(AI_MODELS[model]?.fallback ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } : {}),
-      output_config: { effort: 'medium', format: { type: 'json_schema', schema: SCHEMA } },
-      system: SYSTEM,
-      messages: [{ role: 'user', content: lines.join('\n') }],
+      output_config: { effort: 'medium', format: { type: 'json_schema', schema } },
+      system,
+      messages: [{ role: 'user', content: user }],
     });
   } catch (e) {
     throw toAiError(e);
@@ -110,13 +118,11 @@ export async function suggestGoalPlan(goal, context = {}, { apiKey = getAiKey(),
   if (res.stop_reason === 'refusal') throw new AiError('refusal', 'Le modèle a refusé de traiter cette demande. Reformulez l’objectif.');
   if (res.stop_reason === 'max_tokens') throw new AiError('truncated', 'Réponse incomplète : relancez, ou simplifiez la description.');
   const text = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-  let data;
   try {
-    data = JSON.parse(text);
+    return { data: JSON.parse(text), cost: costOf(res.usage, model), model: res.model || model };
   } catch {
     throw new AiError('format', 'Réponse illisible : relancez la proposition.');
   }
-  return { ...normalizePlan(data, goal), cost: costOf(res.usage, model), model: res.model || model };
 }
 
 /** Remet la proposition d'aplomb : dates dans la période et croissantes, durées raisonnables, tailles bornées. */
@@ -176,4 +182,149 @@ export async function testAiKey(apiKey, model = getAiModel()) {
   } catch (e) {
     return { ok: false, error: toAiError(e).message };
   }
+}
+
+// ── Objectif existant ────────────────────────────────────────────────────────
+
+const TASK_ITEM = SCHEMA.properties.milestones.items.properties.tasks.items;
+const STATUS_FR = { todo: 'à faire', in_progress: 'en cours', done: 'terminée' };
+
+/**
+ * Description d'un objectif existant pour le modèle : étapes (référencées E1, E2…), avancement,
+ * tâches faites / restantes, tâches directes. refs : { E1: milestoneId, … }.
+ */
+export function describeGoal(goal, idx, today = todayISO()) {
+  const ms = idx.milestonesByGoal[goal.id] || [];
+  const gs = idx.goalStats[goal.id] || {};
+  const refs = {};
+  const taskLine = (t) => `${t.title}${t.estimatedMinutes ? ` (${t.estimatedMinutes} min)` : ''}${t.recurrence !== 'none' ? ` [${t.recurrence === 'daily' ? 'chaque jour' : 'chaque semaine'}]` : ''}`;
+  const lines = [
+    `Objectif : ${goal.title}`,
+    goal.description ? `Description : ${goal.description}` : null,
+    `Aujourd'hui : ${today}`,
+    `Période : du ${goal.startDate} au ${goal.deadline} (échéance)`,
+    `Avancement global : ${gs.progress ?? 0} %`,
+    ms.length ? 'Étapes existantes :' : 'Aucune étape pour le moment.',
+  ];
+  ms.forEach((m, i) => {
+    const ref = `E${i + 1}`;
+    refs[ref] = m.id;
+    const ts = idx.tasksByMilestone[m.id] || [];
+    const done = ts.filter((t) => t.status === 'done');
+    const left = ts.filter((t) => t.status !== 'done');
+    lines.push(
+      `- ${ref} · ${m.title} · date cible ${m.targetDate}${m.targetDate < today && m.status !== 'done' ? ' (DÉPASSÉE)' : ''} · ${STATUS_FR[m.status] || m.status} · ${idx.milestoneStats[m.id]?.progress ?? 0} %`,
+      done.length ? `  faites : ${done.slice(0, 15).map((t) => t.title).join(' ; ')}` : '  faites : aucune',
+      left.length ? `  restantes : ${left.slice(0, 15).map(taskLine).join(' ; ')}` : '  restantes : aucune'
+    );
+  });
+  const direct = (idx.directTasksByGoal?.[goal.id] || []).filter((t) => t.status !== 'done');
+  if (direct.length) lines.push(`Tâches sans étape restantes : ${direct.slice(0, 15).map(taskLine).join(' ; ')}`);
+  return { text: lines.filter(Boolean).join('\n'), refs };
+}
+
+const SYSTEM_GOAL = `Tu es un coach de planification pour l'application StepsTime. On te donne un objectif EN COURS, avec ses étapes (référencées E1, E2…), leur avancement et leurs tâches.
+Ta mission : compléter le plan pour atteindre l'objectif d'ici l'échéance, sans refaire ce qui existe.
+Règles :
+- Réponds en français.
+- Pour une étape existante qui manque de tâches (ou dont les tâches restantes ne suffisent pas), renvoie-la avec sa référence (ref = "E2"…) et UNIQUEMENT les tâches à AJOUTER. Si sa date cible est dépassée ou irréaliste, propose une nouvelle date cible ; sinon recopie sa date actuelle.
+- N'inclus pas une étape existante qui n'a besoin de rien.
+- Pour le travail qui manque, crée de nouvelles étapes avec ref = "new".
+- Ne propose jamais de tâche déjà faite ou déjà prévue.
+- Dates au format AAAA-MM-JJ, entre aujourd'hui et l'échéance, croissantes. Durées de séance réalistes (15 à 240 minutes, multiples de 5). "daily"/"weekly" seulement pour une pratique répétée.
+- Tiens compte du temps disponible par semaine ; si l'échéance est intenable, dis-le dans le résumé.`;
+
+/** Propositions pour un objectif existant : { summary, milestones: [{ ref, milestoneId|null, title, targetDate, tasks }] } */
+export async function suggestGoalUpdate(goal, idx, context = {}, { apiKey = getAiKey(), model = getAiModel() } = {}) {
+  if (!apiKey) throw new AiError('nokey', 'Ajoutez votre clé API Anthropic pour utiliser l’assistant.');
+  const today = todayISO();
+  const { text, refs } = describeGoal(goal, idx, today);
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['summary', 'milestones'],
+    properties: {
+      summary: SCHEMA.properties.summary,
+      milestones: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['ref', 'title', 'targetDate', 'tasks'],
+          properties: {
+            ref: { type: 'string', enum: [...Object.keys(refs), 'new'], description: 'Référence de l’étape existante, ou "new" pour une nouvelle étape.' },
+            title: { type: 'string' },
+            targetDate: { type: 'string', description: 'AAAA-MM-JJ' },
+            tasks: { type: 'array', items: TASK_ITEM },
+          },
+        },
+      },
+    },
+  };
+  const user = [
+    text,
+    context.weeklyMinutes ? `Temps disponible pour les objectifs : environ ${Math.round(context.weeklyMinutes / 60)} h par semaine (à partager avec les autres objectifs).` : null,
+    context.instructions ? `Précisions de l'utilisateur : ${context.instructions}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const { data, cost, model: used } = await callJson({ client: clientFor(apiKey), model, system: SYSTEM_GOAL, user, schema });
+  const from = goal.startDate > today ? goal.startDate : today;
+  const base = normalizePlan(data, { ...goal, startDate: from > goal.deadline ? goal.deadline : from });
+  // normalizePlan ne garde pas « ref » : on le recolle dans l'ordre (mêmes filtres de titre).
+  const raw = (Array.isArray(data?.milestones) ? data.milestones.slice(0, 12) : []).filter((m) => m && typeof m.title === 'string' && m.title.trim());
+  const milestones = base.milestones.map((m, i) => {
+    const ref = raw[i]?.ref;
+    const milestoneId = ref && ref !== 'new' ? refs[ref] || null : null;
+    return { ...m, ref: milestoneId ? ref : 'new', milestoneId, targetDate: ok(raw[i]?.targetDate) ? clampDate(raw[i].targetDate, from, goal.deadline) : m.targetDate };
+  });
+  return { summary: base.summary, milestones, cost, model: used };
+}
+
+const ok = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+const clampDate = (d, a, b) => (d < a ? a : d > b ? b : d);
+
+const SYSTEM_MILESTONE = `Tu es un coach de planification pour l'application StepsTime. On te donne UNE étape d'un objectif, avec ses tâches faites et restantes.
+Propose les tâches à AJOUTER pour terminer cette étape (ou, si l'utilisateur demande un redécoupage, la liste complète des tâches qui remplaceront les tâches restantes non commencées), avec une durée réaliste par séance (15 à 240 minutes, multiples de 5). Ne répète pas une tâche déjà faite.
+Si la date cible est dépassée ou intenable, propose une nouvelle date (AAAA-MM-JJ, entre aujourd'hui et l'échéance de l'objectif) ; sinon recopie la date actuelle. Réponds en français.`;
+
+/** Propositions pour une étape : { summary, targetDate, tasks } ; replace = redécoupage des tâches restantes. */
+export async function suggestMilestoneTasks(goal, milestone, idx, context = {}, { apiKey = getAiKey(), model = getAiModel() } = {}) {
+  if (!apiKey) throw new AiError('nokey', 'Ajoutez votre clé API Anthropic pour utiliser l’assistant.');
+  const today = todayISO();
+  const ts = idx.tasksByMilestone[milestone.id] || [];
+  const actual = idx.actualByTask || {};
+  const user = [
+    `Objectif : ${goal.title}${goal.description ? ` (${goal.description})` : ''}`,
+    `Aujourd'hui : ${today} · échéance de l'objectif : ${goal.deadline}`,
+    `Étape : ${milestone.title}${milestone.description ? ` (${milestone.description})` : ''} · date cible ${milestone.targetDate}${milestone.targetDate < today ? ' (DÉPASSÉE)' : ''}`,
+    `Tâches faites : ${ts.filter((t) => t.status === 'done').map((t) => t.title).join(' ; ') || 'aucune'}`,
+    `Tâches restantes : ${
+      ts
+        .filter((t) => t.status !== 'done')
+        .map((t) => `${t.title} (${t.estimatedMinutes || 0} min${actual[t.id] ? `, ${actual[t.id]} min déjà passées` : ''})`)
+        .join(' ; ') || 'aucune'
+    }`,
+    context.replace ? "Demande : REDÉCOUPER — propose la liste complète des tâches qui remplaceront les tâches restantes non commencées (celles avec du temps déjà passé sont conservées)." : 'Demande : compléter avec les tâches manquantes.',
+    context.weeklyMinutes ? `Temps disponible pour les objectifs : environ ${Math.round(context.weeklyMinutes / 60)} h par semaine.` : null,
+    context.instructions ? `Précisions de l'utilisateur : ${context.instructions}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const schema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['summary', 'targetDate', 'tasks'],
+    properties: { summary: SCHEMA.properties.summary, targetDate: { type: 'string', description: 'AAAA-MM-JJ' }, tasks: { type: 'array', items: TASK_ITEM } },
+  };
+  const { data, cost, model: used } = await callJson({ client: clientFor(apiKey), model, system: SYSTEM_MILESTONE, user, schema });
+  const from = today < goal.deadline ? today : goal.deadline;
+  const n = normalizePlan({ summary: data?.summary, milestones: [{ title: milestone.title, targetDate: data?.targetDate, tasks: data?.tasks }] }, { ...goal, startDate: from });
+  return {
+    summary: n.summary,
+    targetDate: ok(data?.targetDate) ? clampDate(data.targetDate, from, goal.deadline) : milestone.targetDate,
+    tasks: n.milestones[0]?.tasks || [],
+    cost,
+    model: used,
+  };
 }

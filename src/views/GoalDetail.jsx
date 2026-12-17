@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import {
   ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronDown, ChevronRight, ChevronUp, Clock, Flag, GripVertical,
-  Flame, ListTodo, Pencil, Plus, Repeat, RotateCcw, Trash2,
+  Flame, ListTodo, Pencil, Plus, Repeat, RotateCcw, Trash2, Sparkles
 } from 'lucide-react';
 import { doneDates, effectiveHabits, frequencyLabel, habitStats } from '../lib/habits';
 import { CheckButton } from '../components/HabitCheck';
@@ -184,6 +184,15 @@ function MilestoneCard({ m, index, count, expanded, onToggle, dnd, onMove }) {
               <RotateCcw />
             </IconButton>
           )}
+          {m.status !== 'done' && (
+            <IconButton
+              title={m.targetDate < todayISO() ? "IA : redécouper l'étape en retard" : "IA : proposer les tâches de l'étape"}
+              className={cx('hover:!text-violet-600', (!tasks.length || m.targetDate < todayISO()) && 'text-violet-500')}
+              onClick={() => openModal('aiGoal', { goalId: m.goalId, milestoneId: m.id })}
+            >
+              <Sparkles />
+            </IconButton>
+          )}
           <IconButton title="Modifier l'étape" onClick={() => openModal('milestone', { milestone: m })}>
             <Pencil />
           </IconButton>
@@ -276,7 +285,12 @@ export default function GoalDetail({ goalId }) {
           <h1 className="text-2xl font-semibold tracking-tight">{goal.title}</h1>
           {goal.description && <p className="mt-1.5 text-sm text-zinc-500">{goal.description}</p>}
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {s.health !== 'done' && (
+            <Button onClick={() => openModal('aiGoal', { goalId: goal.id })} title="Proposer ce qui manque : tâches, nouvelles étapes, dates à revoir">
+              <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" /> Compléter avec l'IA
+            </Button>
+          )}
           <Button onClick={() => openModal('goal', { goal })}>
             <Pencil className="h-4 w-4" /> Modifier
           </Button>
