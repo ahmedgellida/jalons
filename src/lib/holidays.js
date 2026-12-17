@@ -110,6 +110,35 @@ export const SCHOOL_HOLIDAYS = SCHOOL_CALENDARS.public.items;
 export const SCHOOL_YEAR_LABEL = SCHOOL_CALENDARS.public.year;
 export const schoolCalendarOf = (cfg) => SCHOOL_CALENDARS[cfg?.schoolSystem] || SCHOOL_CALENDARS.public;
 
+/**
+ * Décalage effectif d'une fête religieuse : le sien, plus pour l'Aïd al-Fitr celui du début du Ramadan de la même
+ * année hégirienne (un Ramadan commencé un jour plus tard décale l'estimation de l'Aïd d'autant). Un Aïd confirmé
+ * garde sa date : il ne suit plus le Ramadan.
+ */
+export function holidayShift(settings, id) {
+  const cfg = holidaysOf(settings);
+  const own = cfg.shift?.[id] || 0;
+  if (!id?.startsWith('fitr-')) return own;
+  const pin = cfg.fitrPin?.[id];
+  if (pin != null && (cfg.confirmed || []).includes(id)) return pin;
+  return own + (settings?.ramadan?.shift?.[`ramadan-${id.slice(5)}`] || 0);
+}
+
+/** Réglage des jours fériés après confirmation (on) ou annulation : un Aïd al-Fitr confirmé fige son décalage. */
+export function confirmHoliday(settings, id, on = true) {
+  const cfg = holidaysOf(settings);
+  const set = new Set(cfg.confirmed || []);
+  const pin = { ...(cfg.fitrPin || {}) };
+  if (on) {
+    if (id.startsWith('fitr-')) pin[id] = holidayShift(settings, id);
+    set.add(id);
+  } else {
+    set.delete(id);
+    delete pin[id];
+  }
+  return { ...cfg, confirmed: [...set], fitrPin: pin };
+}
+
 const dow = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay(); // 0 = dimanche
 
 /**
@@ -125,7 +154,7 @@ export function holidayList(settings, today = todayISO(), all = false) {
   const out = [];
   if (cfg.enabled) {
     const hol = [Y - 1, Y, Y + 1].flatMap(holidaysForYear).map((h) => {
-      const s = (h.religious && cfg.shift?.[h.id]) || 0;
+      const s = h.religious ? holidayShift(settings, h.id) : 0;
       return {
         ...h,
         kind: 'holiday',
@@ -155,7 +184,7 @@ export function holidayList(settings, today = todayISO(), all = false) {
     for (const v of schoolCalendarOf(cfg).items) {
       const e = edits[v.id];
       const ok = e?.from && e?.to && e.to >= e.from;
-      const ls = !ok && v.linked ? cfg.shift?.[v.linked] || 0 : 0;
+      const ls = !ok && v.linked ? holidayShift(settings, v.linked) : 0;
       out.push({
         ...v,
         ...(ok ? { from: e.from, to: e.to, edited: true } : {}),
@@ -186,7 +215,7 @@ export function holidayPauses(settings, target, today = todayISO()) {
   if (!raw?.enabled && !raw?.school) return NONE;
   const cfg = holidaysOf(settings);
   const hit = pauseCache.get(raw);
-  const key = `${target}|${today}`;
+  const key = `${target}|${today}|${JSON.stringify(settings?.ramadan?.shift || {})}`;
   if (hit?.[key]) return hit[key];
   const list = holidayList(settings, today)
     .map((h) => ({ h, e: holidayEffect(cfg, h) }))

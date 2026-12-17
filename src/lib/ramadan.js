@@ -5,7 +5,7 @@
 // { enabled, shift: { 'ramadan-1448': 1 }, work, workStart, workEnd, suhoor, ftour, tarawih } (minutes, 0 = aucun).
 import { addDays, timeToMin, todayISO } from './dates';
 import { prayerTimes } from './prayer';
-import { hijriParts, holidaysForYear, holidaysOf } from './holidays';
+import { hijriParts, holidayShift, holidaysForYear, holidaysOf } from './holidays';
 
 export const DEFAULT_RAMADAN = {
   enabled: false, shift: {}, confirmed: [],
@@ -38,18 +38,23 @@ const periodCache = new WeakMap();
 export function ramadanPeriods(settings, today = todayISO()) {
   const cfg = ramadanOf(settings);
   const Y = Number(today.slice(0, 4));
-  const key = `${Y}|${JSON.stringify(cfg.shift)}|${JSON.stringify(cfg.confirmed)}|${JSON.stringify(holidaysOf(settings).shift)}`;
+  const hc = holidaysOf(settings);
+  const key = `${Y}|${JSON.stringify(cfg.shift)}|${JSON.stringify(cfg.confirmed)}|${JSON.stringify(hc.shift)}|${JSON.stringify(hc.confirmed)}|${JSON.stringify(hc.fitrPin || {})}`;
   const holder = settings?.ramadan || DEFAULT_RAMADAN;
   const hit = periodCache.get(holder);
   if (hit?.key === key) return hit.out;
-  const fitrShift = holidaysOf(settings).shift || {};
   const fitr = [Y - 1, Y, Y + 1, Y + 2].flatMap(holidaysForYear).filter((h) => h.key === 'fitr');
   const out = [Y - 1, Y, Y + 1].flatMap(startsInYear).map((r) => {
     const s = cfg.shift?.[r.id] || 0;
     const f = fitr.find((x) => x.id === `fitr-${r.hy}`);
     const from = addDays(r.from, s);
-    const to = f ? addDays(f.from, (fitrShift[f.id] || 0) - 1) : addDays(from, 28);
-    return { id: r.id, hy: r.hy, from, to: to < from ? from : to, shift: s, confirmed: (cfg.confirmed || []).includes(r.id) };
+    const to = f ? addDays(f.from, holidayShift(settings, f.id) - 1) : addDays(from, 28);
+    return {
+      id: r.id, hy: r.hy, from, to: to < from ? from : to, shift: s,
+      confirmed: (cfg.confirmed || []).includes(r.id),
+      fitrId: `fitr-${r.hy}`,
+      endConfirmed: (hc.confirmed || []).includes(`fitr-${r.hy}`), // fin = veille de l'Aïd al-Fitr confirmé
+    };
   });
   periodCache.set(holder, { key, out });
   return out;

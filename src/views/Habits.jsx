@@ -7,7 +7,7 @@ import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/date
 import { CheckButton } from '../components/HabitCheck';
 import { HABIT_PRESETS } from '../components/HabitFormModal';
 import PauseEditor, { cleanPauses, pausesError } from '../components/PauseEditor';
-import { HOLIDAY_LABELS, SCHOOL_CALENDARS, holidayList, schoolCalendarOf, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
+import { HOLIDAY_LABELS, SCHOOL_CALENDARS, confirmHoliday, holidayList, schoolCalendarOf, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
 import { Button, Card, EmptyState, IconButton, Modal, SectionTitle, cx, inputCls } from '../components/ui';
 
 const WEEKS = 12;
@@ -146,10 +146,10 @@ function HabitCard({ habit, done }) {
 }
 
 /** Jours fériés du Maroc, ponts et vacances scolaires : activation, effets, exclusions, décalages, rappel de la veille. */
-function HolidaysEditor({ value, onChange }) {
+function HolidaysEditor({ value, onChange, settings }) {
   const T = todayISO();
   const off = new Set(value.off || []);
-  const list = holidayList({ holidays: value }, T, true).filter((h) => h.to >= T && h.from <= addDays(T, 365));
+  const list = holidayList({ ...settings, holidays: value }, T, true).filter((h) => h.to >= T && h.from <= addDays(T, 365));
   const set = (patch) => onChange({ ...value, ...patch });
   const toggle = (key) => set({ off: off.has(key) ? [...off].filter((k) => k !== key) : [...off, key] });
   const shift = (id, d) => {
@@ -162,7 +162,7 @@ function HolidaysEditor({ value, onChange }) {
   const day = (iso) => fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const [editing, setEditing] = useState(null);
   const confirmed = new Set(value.confirmed || []);
-  const confirm = (id) => set({ confirmed: confirmed.has(id) ? [...confirmed].filter((k) => k !== id) : [...confirmed, id] });
+  const confirm = (id) => onChange(confirmHoliday({ ...settings, holidays: value }, id, !confirmed.has(id)));
   const editDates = (h, patch) => {
     const next = { ...(value.schoolEdits || {}) };
     if (!patch) delete next[h.id];
@@ -242,6 +242,9 @@ function HolidaysEditor({ value, onChange }) {
                       {day(h.from)}
                       {h.to !== h.from && ` → ${fmtDate(h.to, { weekday: 'short', day: 'numeric', month: 'short' })}`}
                       {h.religious && (h.confirmed ? ' · date confirmée' : h.shift ? ` · décalée de ${h.shift > 0 ? '+' : ''}${h.shift} j, à confirmer` : ' · date estimée')}
+                      {h.key === 'fitr' && !h.confirmed && settings?.ramadan?.shift?.[`ramadan-${h.id.slice(5)}`] ? (
+                        <span className="block text-[11px] text-zinc-400">Suit le début du Ramadan (réglé page Temps disponible)</span>
+                      ) : null}
                       {h.kind === 'school' &&
                         (h.edited
                           ? ' · dates modifiées'
@@ -364,7 +367,7 @@ function SharedPausesModal({ onClose }) {
           Vacances, voyage, jours fériés… : pendant ces périodes, aucune habitude n'est proposée ni rappelée et les séries ne sont pas cassées. Si « tâches aussi » est coché, ces journées deviennent du temps protégé : le plan n'y place aucune tâche et celles déjà prévues vous sont proposées ailleurs.
         </p>
         <PauseEditor pauses={pauses} onChange={setPauses} placeholder="Ex. : Voyage, Congé annuel" taskOption />
-        <HolidaysEditor value={hol} onChange={setHol} />
+        <HolidaysEditor value={hol} onChange={setHol} settings={state.settings} />
         {optedOut.length > 0 && (
           <p className="text-xs text-zinc-500">Non concernées (réglage dans leur fiche) : {optedOut.map((h) => h.title).join(', ')}.</p>
         )}

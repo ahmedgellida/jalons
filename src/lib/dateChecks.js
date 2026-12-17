@@ -3,7 +3,7 @@
 // l'observation du croissant, annoncée la veille ou l'avant-veille : l'alerte propose de décaler
 // d'un jour ou de confirmer, sans passer par les réglages.
 import { diffDays, fmtDate, todayISO } from './dates';
-import { holidayList, holidaysOf } from './holidays';
+import { confirmHoliday, holidayList, holidaysOf } from './holidays';
 import { nextRamadan, ramadanOf } from './ramadan';
 
 export const CHECK_DAYS = 3;
@@ -45,7 +45,10 @@ export function datesToCheck(settings, today = todayISO(), days = CHECK_DAYS) {
 /** Réglages à enregistrer pour décaler (d = ±1) ou confirmer (d = 0) une date à vérifier. */
 export function checkPatch(settings, item, d) {
   const cur = item.target === 'ramadan' ? ramadanOf(settings) : holidaysOf(settings);
-  if (!d) return { [item.target]: { ...cur, confirmed: [...new Set([...(cur.confirmed || []), item.id])] } };
+  if (!d) {
+    if (item.target === 'holidays') return { holidays: confirmHoliday(settings, item.id, true) };
+    return { ramadan: { ...cur, confirmed: [...new Set([...(cur.confirmed || []), item.id])] } };
+  }
   const n = Math.max(-2, Math.min(2, (cur.shift?.[item.id] || 0) + d));
   const shift = { ...(cur.shift || {}) };
   if (n) shift[item.id] = n;

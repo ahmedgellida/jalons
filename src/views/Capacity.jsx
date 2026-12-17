@@ -3,7 +3,7 @@ import { PROTECTION_PRESETS } from '../components/ProtectionFormModal';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
-import { fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
+import { addDays, fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
 import { effectiveHabits, pauseLabel } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
 import { nextRamadan, ramadanOf } from '../lib/ramadan';
@@ -137,6 +137,13 @@ function RamadanCard({ settings, onChange }) {
         </div>
       ) : (
         <p className="text-xs text-zinc-500">Ce navigateur ne sait pas calculer le calendrier hégirien.</p>
+      )}
+      {next && (
+        <p className="-mt-1 text-[11px] text-zinc-500">
+          {next.endConfirmed
+            ? `Fin confirmée : Aïd al-Fitr confirmé le ${fmtDate(addDays(next.to, 1), { weekday: 'long', day: 'numeric', month: 'long' })}.`
+            : `Aïd al-Fitr estimé le ${fmtDate(addDays(next.to, 1), { weekday: 'long', day: 'numeric', month: 'long' })} : il suit le décalage du début du Ramadan ; confirmez-le dans les jours fériés à l'annonce.`}
+        </p>
       )}
       {r.enabled && (
         <>
