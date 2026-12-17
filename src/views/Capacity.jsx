@@ -107,14 +107,31 @@ function RamadanCard({ settings, onChange }) {
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="min-w-0 flex-1">
             {T >= next.from ? 'En cours' : 'Prochain'} : du <b>{day(next.from)}</b> au <b>{day(next.to)}</b>
-            <span className="text-xs text-zinc-500"> · {next.shift ? `décalé de ${next.shift > 0 ? '+' : ''}${next.shift} j` : 'date estimée'}</span>
+            <span className="text-xs text-zinc-500"> · {next.confirmed ? 'début confirmé' : next.shift ? `décalé de ${next.shift > 0 ? '+' : ''}${next.shift} j, à confirmer` : 'date estimée'}</span>
           </span>
           <span className="flex gap-1">
-            <button type="button" className="rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700" onClick={() => shift(-1)} title="Début un jour plus tôt">
-              −1 j
-            </button>
-            <button type="button" className="rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700" onClick={() => shift(1)} title="Début un jour plus tard">
-              +1 j
+            {!next.confirmed && (
+              <>
+                <button type="button" className="rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700" onClick={() => shift(-1)} title="Début un jour plus tôt">
+                  −1 j
+                </button>
+                <button type="button" className="rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700" onClick={() => shift(1)} title="Début un jour plus tard">
+                  +1 j
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className={cx('rounded border px-1.5 text-xs', next.confirmed ? 'border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300' : 'border-zinc-200 dark:border-zinc-700')}
+              onClick={() => {
+                const c = new Set(r.confirmed || []);
+                if (c.has(next.id)) c.delete(next.id);
+                else c.add(next.id);
+                onChange({ confirmed: [...c] });
+              }}
+              title={next.confirmed ? 'Revenir à une date estimée' : 'Le début annoncé officiellement est celui-ci'}
+            >
+              {next.confirmed ? '✓ Confirmé' : 'Date confirmée'}
             </button>
           </span>
         </div>
@@ -148,8 +165,15 @@ function RamadanCard({ settings, onChange }) {
             –
             <input type="time" className={inputCls} style={{ width: '7rem' }} value={r.workEnd} disabled={!r.work} onChange={(e) => onChange({ workEnd: e.target.value })} />
           </label>
+          <label className="flex flex-wrap items-center gap-2 text-sm">
+            <input type="checkbox" checked={Boolean(r.sleep)} onChange={(e) => onChange({ sleep: e.target.checked })} />
+            Sommeil
+            <input type="time" className={inputCls} style={{ width: '7rem' }} value={r.sleepStart} disabled={!r.sleep} onChange={(e) => onChange({ sleepStart: e.target.value })} />
+            –
+            <input type="time" className={inputCls} style={{ width: '7rem' }} value={r.sleepEnd} disabled={!r.sleep} onChange={(e) => onChange({ sleepEnd: e.target.value })} />
+          </label>
           <p className="text-[11px] text-zinc-400">
-            Remplace les horaires de vos activités « Travail / études » pendant le mois (administration : 9 h – 15 h). La fin du mois suit la date de l'Aïd al-Fitr réglée dans les jours fériés.
+            Le sommeil remplace les horaires de vos activités « Sommeil » (réveil du shour compris dans le créneau shour). Le travail remplace ceux des activités « Travail / études » pendant le mois (administration : 9 h – 15 h). La fin du mois suit la date de l'Aïd al-Fitr réglée dans les jours fériés.
           </p>
         </>
       )}

@@ -31,7 +31,8 @@ export const HOLIDAY_LABELS = Object.fromEntries([...FIXED_HOLIDAYS, ...RELIGIOU
 export const DEFAULT_HOLIDAYS = {
   enabled: false, habits: true, tasks: true, off: [], shift: {},
   bridges: false, // ponts : vendredi après un jeudi férié, lundi avant un mardi férié
-  school: false, schoolHabits: false, schoolTasks: true, // vacances scolaires (enseignement public)
+  school: false, schoolSystem: 'public', schoolHabits: false, schoolTasks: true, schoolEdits: {}, // vacances scolaires
+  confirmed: [], // fêtes religieuses et vacances « à confirmer » dont la date a été confirmée
   eve: true, eveTime: '19:00', // rappel la veille
 };
 export const holidaysOf = (settings) => ({ ...DEFAULT_HOLIDAYS, ...(settings?.holidays || {}) });
@@ -71,16 +72,38 @@ export function holidaysForYear(year) {
   return out;
 }
 
-// Vacances scolaires de l'enseignement public (décision du ministère de l'Éducation nationale n° 047.26
-// du 3 juillet 2026) : à compléter chaque année à la publication du nouveau calendrier.
-export const SCHOOL_HOLIDAYS = [
-  { id: 'school-2026-1', from: '2026-10-18', to: '2026-10-25', label: 'Vacances scolaires (1re pause)' },
-  { id: 'school-2026-2', from: '2026-12-06', to: '2026-12-13', label: 'Vacances scolaires (2e pause)' },
-  { id: 'school-2027-mid', from: '2027-01-24', to: '2027-01-31', label: 'Vacances de mi-année' },
-  { id: 'school-2027-3', from: '2027-03-21', to: '2027-03-28', label: 'Vacances scolaires (3e pause)' },
-  { id: 'school-2027-4', from: '2027-05-09', to: '2027-05-16', label: 'Vacances scolaires (4e pause)' },
-];
-export const SCHOOL_YEAR_LABEL = '2026-2027';
+// Vacances scolaires 2026-2027, à compléter chaque année à la publication des nouveaux calendriers.
+// Enseignement public : décision du ministère de l'Éducation nationale n° 047.26 du 3 juillet 2026.
+// Mission française (AEFE) : dates les plus citées, à vérifier auprès de l'établissement.
+// tentative : date non officielle (affichée « à confirmer », modifiable, confirmable).
+export const SCHOOL_CALENDARS = {
+  public: {
+    label: 'Enseignement public',
+    year: '2026-2027',
+    items: [
+      { id: 'school-2026-1', from: '2026-10-18', to: '2026-10-25', label: 'Vacances scolaires (1re pause)' },
+      { id: 'school-2026-2', from: '2026-12-06', to: '2026-12-13', label: 'Vacances scolaires (2e pause)' },
+      { id: 'school-2027-mid', from: '2027-01-24', to: '2027-01-31', label: 'Vacances de mi-année' },
+      { id: 'school-2027-3', from: '2027-03-21', to: '2027-03-28', label: 'Vacances scolaires (3e pause)' },
+      { id: 'school-2027-4', from: '2027-05-09', to: '2027-05-16', label: 'Vacances scolaires (4e pause)' },
+      { id: 'school-2027-summer', from: '2027-07-03', to: '2027-09-05', label: "Grandes vacances d'été", tentative: true },
+    ],
+  },
+  aefe: {
+    label: 'Mission française (AEFE)',
+    year: '2026-2027',
+    items: [
+      { id: 'aefe-2026-toussaint', from: '2026-10-17', to: '2026-11-01', label: 'Vacances de la Toussaint' },
+      { id: 'aefe-2026-noel', from: '2026-12-19', to: '2027-01-03', label: 'Vacances de Noël' },
+      { id: 'aefe-2027-hiver', from: '2027-02-20', to: '2027-03-07', label: "Vacances d'hiver", tentative: true },
+      { id: 'aefe-2027-printemps', from: '2027-04-24', to: '2027-05-09', label: 'Vacances de printemps', tentative: true },
+      { id: 'aefe-2027-ete', from: '2027-07-03', to: '2027-08-31', label: "Grandes vacances d'été", tentative: true },
+    ],
+  },
+};
+export const SCHOOL_HOLIDAYS = SCHOOL_CALENDARS.public.items;
+export const SCHOOL_YEAR_LABEL = SCHOOL_CALENDARS.public.year;
+export const schoolCalendarOf = (cfg) => SCHOOL_CALENDARS[cfg?.schoolSystem] || SCHOOL_CALENDARS.public;
 
 const dow = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay(); // 0 = dimanche
 
@@ -93,11 +116,18 @@ export function holidayList(settings, today = todayISO(), all = false) {
   const cfg = holidaysOf(settings);
   const Y = Number(today.slice(0, 4));
   const off = new Set(cfg.off || []);
+  const confirmed = new Set(cfg.confirmed || []);
   const out = [];
   if (cfg.enabled) {
     const hol = [Y - 1, Y, Y + 1].flatMap(holidaysForYear).map((h) => {
       const s = (h.religious && cfg.shift?.[h.id]) || 0;
-      return { ...h, kind: 'holiday', ...(s ? { from: addDays(h.from, s), to: addDays(h.to, s), shift: s } : {}), ...(off.has(h.key) ? { off: true } : {}) };
+      return {
+        ...h,
+        kind: 'holiday',
+        ...(s ? { from: addDays(h.from, s), to: addDays(h.to, s), shift: s } : {}),
+        ...(h.religious && confirmed.has(h.id) ? { confirmed: true } : {}),
+        ...(off.has(h.key) ? { off: true } : {}),
+      };
     });
     out.push(...hol);
     if (cfg.bridges) {
@@ -116,7 +146,19 @@ export function holidayList(settings, today = todayISO(), all = false) {
     }
   }
   if (cfg.school) {
-    for (const v of SCHOOL_HOLIDAYS) out.push({ ...v, key: v.id, kind: 'school', ...(off.has(v.id) ? { off: true } : {}) });
+    const edits = cfg.schoolEdits || {};
+    for (const v of schoolCalendarOf(cfg).items) {
+      const e = edits[v.id];
+      const ok = e?.from && e?.to && e.to >= e.from;
+      out.push({
+        ...v,
+        ...(ok ? { from: e.from, to: e.to, edited: true } : {}),
+        tentative: Boolean(v.tentative && !ok && !confirmed.has(v.id)),
+        key: v.id,
+        kind: 'school',
+        ...(off.has(v.id) ? { off: true } : {}),
+      });
+    }
   }
   return out.filter((h) => all || !h.off).sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
 }

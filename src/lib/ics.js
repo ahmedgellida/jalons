@@ -80,9 +80,9 @@ export function exportablePeriods(state, { days = 30 } = {}) {
     if (a <= to && b >= from) out.push({ uid, title, from: a, to: b, note });
   };
   for (const h of holidayList(s, from)) {
-    add(`${h.id}`, h.label, h.from, h.to, h.kind === 'school' ? 'Vacances scolaires' : h.religious ? 'Jour férié (date estimée)' : h.kind === 'bridge' ? 'Pont' : 'Jour férié');
+    add(`${h.id}`, h.label, h.from, h.to, h.kind === 'school' ? `Vacances scolaires${h.tentative ? ' (date à confirmer)' : ''}` : h.religious && !h.confirmed ? 'Jour férié (date estimée)' : h.kind === 'bridge' ? 'Pont' : 'Jour férié');
   }
-  if (s.ramadan?.enabled) for (const r of ramadanPeriods(s, from)) add(r.id, 'Ramadan', r.from, r.to, 'Dates estimées');
+  if (s.ramadan?.enabled) for (const r of ramadanPeriods(s, from)) add(r.id, 'Ramadan', r.from, r.to, r.confirmed ? 'Ramadan' : 'Dates estimées');
   const Y = Number(from.slice(0, 4));
   (s.habitPauses || []).forEach((p, i) => {
     if (!p.from || !p.to) return;

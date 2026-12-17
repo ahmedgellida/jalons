@@ -140,6 +140,35 @@ export function periodStats(state, idx, first, last, today = todayISO()) {
   };
 }
 
+/**
+ * Bilan d'un mois de Ramadan { from, to } comparé à la même durée juste avant :
+ * { cur, before, perDay, perDayBefore, insights: [texte] }.
+ */
+export function ramadanReport(state, idx, period, today = todayISO()) {
+  const cur = periodStats(state, idx, period.from, period.to, today);
+  const len = diffDays(period.from, period.to) + 1;
+  const before = periodStats(state, idx, addDays(period.from, -len), addDays(period.from, -1), today);
+  const perDay = cur.elapsedDays ? Math.round(cur.total / cur.elapsedDays) : 0;
+  const perDayBefore = before.days ? Math.round(before.total / before.days) : 0;
+  const insights = [];
+  if (perDay && perDayBefore) {
+    const d = Math.round(((perDay - perDayBefore) / perDayBefore) * 100);
+    insights.push(
+      d <= -10
+        ? `Rythme réduit de ${-d} % pendant le Ramadan : pensez à alléger les échéances de la même période l'an prochain.`
+        : d >= 10
+          ? `Rythme en hausse de ${d} % pendant le Ramadan : un mois propice à vos objectifs.`
+          : 'Rythme stable pendant le Ramadan.'
+    );
+  }
+  if (cur.habitRate != null && before.habitRate != null && Math.abs(cur.habitRate - before.habitRate) >= 10) {
+    insights.push(`Habitudes : ${cur.habitRate} % de réussite, contre ${before.habitRate} % le mois précédent.`);
+  }
+  const best = cur.byWeekday.indexOf(Math.max(...cur.byWeekday));
+  if (cur.total && best >= 0) insights.push(`Jour le plus productif : le ${WEEKDAY_NAMES[best]}.`);
+  return { cur, before, perDay, perDayBefore, insights };
+}
+
 /** Tendance sur n mois se terminant par endYm. */
 export function monthTrend(state, idx, endYm, n = 6, today = todayISO()) {
   return Array.from({ length: n }, (_, i) => {

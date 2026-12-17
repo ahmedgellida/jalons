@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import {
-  BarChart3, CalendarDays, CheckCircle2, FileDown, ChevronLeft, ChevronRight, Clock, Flame, Gauge, Info, Lightbulb, Repeat, Table2, Target, TrendingDown, TrendingUp,
+  BarChart3, CalendarDays, CheckCircle2, FileDown, ChevronLeft, ChevronRight, Clock, Flame, Gauge, Info, Lightbulb, Moon, Repeat, Table2, Target, TrendingDown, TrendingUp,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore, useUI } from '../store/store';
 import { WEEKDAYS } from '../lib/constants';
 import { addDays, fmtDate, fmtMinutes, parseISO, todayISO } from '../lib/dates';
 import { OTHER_COLOR, chartTheme, goalColor, seriesColor } from '../lib/chartColors';
-import { addMonths, monthInsights, monthLabel, monthOf, monthStats, monthTrend } from '../lib/stats';
+import { addMonths, monthInsights, monthLabel, monthOf, monthStats, monthTrend, ramadanReport } from '../lib/stats';
+import { ramadanPeriods } from '../lib/ramadan';
 import { Button, Card, IconButton, ProgressBar, SectionTitle, cx } from '../components/ui';
 
 function Kpi({ icon: Icon, label, value, sub, trend }) {
@@ -103,6 +104,50 @@ function MonthHeatmap({ m }) {
   );
 }
 
+/** Bilan du dernier Ramadan (en cours ou passé depuis moins d'un an), comparé au mois qui le précède. */
+function RamadanStats({ state, idx, T }) {
+  const period = ramadanPeriods(state.settings, T)
+    .filter((p) => p.from <= T && p.to >= addDays(T, -365))
+    .pop();
+  const rep = useMemo(() => (period ? ramadanReport(state, idx, period, T) : null), [state, idx, period?.from, period?.to, T]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!rep) return null;
+  const { cur, before } = rep;
+  if (!cur.total && !cur.tasksDone && cur.habitRate == null && !before.total && !before.tasksDone) return null; // aucune donnée
+  const ongoing = T <= period.to;
+  const cmp = (a, b, fmt) => (b == null ? null : `avant : ${fmt(b)}`);
+  const tiles = [
+    { label: 'Temps investi par jour', value: fmtMinutes(rep.perDay) || '0 min', sub: cmp(rep.perDay, rep.perDayBefore, (x) => fmtMinutes(x) || '0 min') },
+    { label: 'Tâches terminées', value: cur.tasksDone, sub: cmp(cur.tasksDone, before.tasksDone, String) },
+    { label: 'Réussite des habitudes', value: cur.habitRate == null ? '—' : `${cur.habitRate} %`, sub: before.habitRate == null ? null : `avant : ${before.habitRate} %` },
+    { label: 'Jours actifs', value: `${cur.activeDays} / ${cur.elapsedDays}`, sub: `avant : ${before.activeDays} / ${before.days}` },
+  ];
+  return (
+    <Card className="p-4">
+      <SectionTitle icon={Moon}>
+        Bilan du Ramadan {period.hy} · {fmtDate(period.from, { day: 'numeric', month: 'short' })} → {fmtDate(period.to, { day: 'numeric', month: 'short', year: 'numeric' })}
+        {ongoing && ' (en cours)'}
+      </SectionTitle>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map((t) => (
+          <div key={t.label} className="rounded-lg bg-zinc-50 p-3 dark:bg-zinc-800/60">
+            <div className="text-xs text-zinc-500">{t.label}</div>
+            <div className="mt-1 text-xl font-semibold tabular-nums">{t.value}</div>
+            {t.sub && <div className="text-[11px] text-zinc-500">{t.sub}</div>}
+          </div>
+        ))}
+      </div>
+      {rep.insights.length > 0 && (
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-zinc-600 dark:text-zinc-300">
+          {rep.insights.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2 text-[11px] text-zinc-400">Comparaison avec la même durée juste avant le Ramadan. Dates : réglage Ramadan de la page Temps disponible.</p>
+    </Card>
+  );
+}
+
 export default function Stats() {
   const { state, idx } = useStore();
   const { openModal } = useUI();
@@ -183,6 +228,8 @@ export default function Stats() {
           </ul>
         </Card>
       )}
+
+      <RamadanStats state={state} idx={idx} T={T} />
 
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="p-4 xl:col-span-2">

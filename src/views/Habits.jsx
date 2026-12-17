@@ -7,7 +7,7 @@ import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/date
 import { CheckButton } from '../components/HabitCheck';
 import { HABIT_PRESETS } from '../components/HabitFormModal';
 import PauseEditor, { cleanPauses, pausesError } from '../components/PauseEditor';
-import { SCHOOL_YEAR_LABEL, holidayList, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
+import { SCHOOL_CALENDARS, holidayList, schoolCalendarOf, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
 import { Button, Card, EmptyState, IconButton, Modal, SectionTitle, cx, inputCls } from '../components/ui';
 
 const WEEKS = 12;
@@ -160,6 +160,20 @@ function HolidaysEditor({ value, onChange }) {
     set({ shift: next });
   };
   const day = (iso) => fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  const [editing, setEditing] = useState(null);
+  const confirmed = new Set(value.confirmed || []);
+  const confirm = (id) => set({ confirmed: confirmed.has(id) ? [...confirmed].filter((k) => k !== id) : [...confirmed, id] });
+  const editDates = (h, patch) => {
+    const next = { ...(value.schoolEdits || {}) };
+    if (!patch) delete next[h.id];
+    else {
+      const e = { from: h.from, to: h.to, ...patch };
+      if (e.from && e.to && e.to >= e.from) next[h.id] = e;
+    }
+    set({ schoolEdits: next });
+  };
+  const mini = 'rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700';
+  const cal = schoolCalendarOf(value);
   const chk = (k, label, def = true) => (
     <label className="flex items-center gap-2">
       <input type="checkbox" checked={def ? value[k] !== false : Boolean(value[k])} onChange={(e) => set({ [k]: e.target.checked })} />
@@ -189,10 +203,17 @@ function HolidaysEditor({ value, onChange }) {
       <div>
         <label className="flex items-center gap-2 font-medium">
           <input type="checkbox" checked={Boolean(value.school)} onChange={(e) => set({ school: e.target.checked })} />
-          Vacances scolaires (enseignement public, {SCHOOL_YEAR_LABEL})
+          Vacances scolaires ({cal.year})
         </label>
         {value.school && (
-          <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 pl-6">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 pl-6">
+            <select className={inputCls} style={{ width: 'auto' }} value={value.schoolSystem || 'public'} onChange={(e) => set({ schoolSystem: e.target.value })}>
+              {Object.entries(SCHOOL_CALENDARS).map(([k, c]) => (
+                <option key={k} value={k}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
             {chk('schoolHabits', 'Habitudes en pause', false)}
             {chk('schoolTasks', 'Bloquer aussi les tâches')}
           </div>
@@ -207,30 +228,65 @@ function HolidaysEditor({ value, onChange }) {
             <span className="text-xs text-zinc-500">(si les rappels sont activés)</span>
           </label>
           <p className="text-xs text-zinc-500">Les 12 prochains mois (décochez pour ignorer) :</p>
-          <ul className="max-h-64 divide-y divide-zinc-100 overflow-y-auto rounded border border-zinc-100 dark:divide-zinc-800 dark:border-zinc-800">
+          <ul className="max-h-72 divide-y divide-zinc-100 overflow-y-auto rounded border border-zinc-100 dark:divide-zinc-800 dark:border-zinc-800">
             {list.map((h) => (
-              <li key={h.id} className={cx('flex items-center gap-2 px-2 py-1.5', off.has(h.key) && 'opacity-50')}>
-                <input type="checkbox" checked={!off.has(h.key)} onChange={() => toggle(h.key)} aria-label={`Inclure ${h.label}`} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">
-                    {h.label}
-                    {KIND[h.kind] && <span className={cx('ml-1.5 rounded px-1 text-[10px]', KIND[h.kind])}>{h.kind === 'bridge' ? 'pont' : 'vacances'}</span>}
+              <li key={h.id} className={cx('px-2 py-1.5', off.has(h.key) && 'opacity-50')}>
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" checked={!off.has(h.key)} onChange={() => toggle(h.key)} aria-label={`Inclure ${h.label}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">
+                      {h.label}
+                      {KIND[h.kind] && <span className={cx('ml-1.5 rounded px-1 text-[10px]', KIND[h.kind])}>{h.kind === 'bridge' ? 'pont' : 'vacances'}</span>}
+                    </span>
+                    <span className="text-xs text-zinc-500">
+                      {day(h.from)}
+                      {h.to !== h.from && ` → ${fmtDate(h.to, { weekday: 'short', day: 'numeric', month: 'short' })}`}
+                      {h.religious && (h.confirmed ? ' · date confirmée' : h.shift ? ` · décalée de ${h.shift > 0 ? '+' : ''}${h.shift} j, à confirmer` : ' · date estimée')}
+                      {h.kind === 'school' && (h.edited ? ' · dates modifiées' : h.tentative ? ' · à confirmer' : '')}
+                    </span>
                   </span>
-                  <span className="text-xs text-zinc-500">
-                    {day(h.from)}
-                    {h.to !== h.from && ` → ${fmtDate(h.to, { weekday: 'short', day: 'numeric', month: 'short' })}`}
-                    {h.religious && (h.shift ? ` · décalée de ${h.shift > 0 ? '+' : ''}${h.shift} j` : ' · date estimée')}
-                  </span>
-                </span>
-                {h.religious && !off.has(h.key) && (
-                  <span className="flex shrink-0 gap-1">
-                    <button type="button" className="rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700" onClick={() => shift(h.id, -1)} title="Un jour plus tôt">
-                      −1 j
-                    </button>
-                    <button type="button" className="rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700" onClick={() => shift(h.id, 1)} title="Un jour plus tard">
-                      +1 j
-                    </button>
-                  </span>
+                  {!off.has(h.key) && (
+                    <span className="flex shrink-0 flex-wrap justify-end gap-1">
+                      {h.religious && !h.confirmed && (
+                        <>
+                          <button type="button" className={mini} onClick={() => shift(h.id, -1)} title="Un jour plus tôt">
+                            −1 j
+                          </button>
+                          <button type="button" className={mini} onClick={() => shift(h.id, 1)} title="Un jour plus tard">
+                            +1 j
+                          </button>
+                        </>
+                      )}
+                      {h.kind === 'school' && (
+                        <button type="button" className={mini} onClick={() => setEditing(editing === h.id ? null : h.id)} title="Modifier les dates">
+                          Dates
+                        </button>
+                      )}
+                      {(h.religious || h.tentative || (h.kind === 'school' && confirmed.has(h.id))) && (
+                        <button
+                          type="button"
+                          className={cx(mini, confirmed.has(h.id) && 'border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300')}
+                          onClick={() => confirm(h.id)}
+                          title={confirmed.has(h.id) ? 'Revenir à une date estimée' : 'La date annoncée officiellement est celle-ci'}
+                        >
+                          {confirmed.has(h.id) ? '✓ Confirmée' : 'Date confirmée'}
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </div>
+                {editing === h.id && (
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-6 text-xs">
+                    du
+                    <input type="date" className={inputCls} style={{ width: '9.5rem' }} value={h.from} onChange={(e) => editDates(h, { from: e.target.value })} />
+                    au
+                    <input type="date" className={inputCls} style={{ width: '9.5rem' }} value={h.to} onChange={(e) => editDates(h, { to: e.target.value })} />
+                    {h.edited && (
+                      <button type="button" className={mini} onClick={() => editDates(h, null)}>
+                        Rétablir
+                      </button>
+                    )}
+                  </div>
                 )}
               </li>
             ))}
@@ -239,7 +295,10 @@ function HolidaysEditor({ value, onChange }) {
             {religiousSupported()
               ? 'Fêtes religieuses : dates calculées sur le calendrier hégirien, à ± 1 jour près ; ajustez-les dès l’annonce officielle (observation du croissant).'
               : 'Ce navigateur ne sait pas calculer le calendrier hégirien : seules les fêtes nationales sont ajoutées.'}
-            {value.school && ' Vacances scolaires : calendrier du ministère (décision du 3 juillet 2026), hors grandes vacances d’été.'}
+            {value.school &&
+              (value.schoolSystem === 'aefe'
+                ? ' Mission française : dates les plus citées, à vérifier auprès de votre établissement (« Dates » pour les corriger).'
+                : ' Enseignement public : décision du ministère du 3 juillet 2026 ; les grandes vacances sont à confirmer.')}
           </p>
         </>
       )}

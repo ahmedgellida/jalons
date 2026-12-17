@@ -7,7 +7,12 @@ import { addDays, timeToMin, todayISO } from './dates';
 import { prayerTimes } from './prayer';
 import { hijriParts, holidaysForYear, holidaysOf } from './holidays';
 
-export const DEFAULT_RAMADAN = { enabled: false, shift: {}, work: false, workStart: '09:00', workEnd: '15:00', suhoor: 30, ftour: 45, tarawih: 60 };
+export const DEFAULT_RAMADAN = {
+  enabled: false, shift: {}, confirmed: [],
+  work: false, workStart: '09:00', workEnd: '15:00',
+  sleep: false, sleepStart: '23:30', sleepEnd: '08:00',
+  suhoor: 30, ftour: 45, tarawih: 60,
+};
 export const ramadanOf = (settings) => ({ ...DEFAULT_RAMADAN, ...(settings?.ramadan || {}) });
 
 const baseCache = new Map();
@@ -33,7 +38,7 @@ const periodCache = new WeakMap();
 export function ramadanPeriods(settings, today = todayISO()) {
   const cfg = ramadanOf(settings);
   const Y = Number(today.slice(0, 4));
-  const key = `${Y}|${JSON.stringify(cfg.shift)}|${JSON.stringify(holidaysOf(settings).shift)}`;
+  const key = `${Y}|${JSON.stringify(cfg.shift)}|${JSON.stringify(cfg.confirmed)}|${JSON.stringify(holidaysOf(settings).shift)}`;
   const holder = settings?.ramadan || DEFAULT_RAMADAN;
   const hit = periodCache.get(holder);
   if (hit?.key === key) return hit.out;
@@ -44,7 +49,7 @@ export function ramadanPeriods(settings, today = todayISO()) {
     const f = fitr.find((x) => x.id === `fitr-${r.hy}`);
     const from = addDays(r.from, s);
     const to = f ? addDays(f.from, (fitrShift[f.id] || 0) - 1) : addDays(from, 28);
-    return { id: r.id, hy: r.hy, from, to: to < from ? from : to, shift: s };
+    return { id: r.id, hy: r.hy, from, to: to < from ? from : to, shift: s, confirmed: (cfg.confirmed || []).includes(r.id) };
   });
   periodCache.set(holder, { key, out });
   return out;
@@ -88,16 +93,23 @@ export function ramadanIntervals(iso, settings) {
 
 const workCache = new WeakMap();
 /**
- * Activités d'un jour : pendant le Ramadan, avec l'horaire de travail continu si l'option est cochée
- * (activités de type « travail » sur une seule journée). Hors Ramadan : la liste d'origine, inchangée.
+ * Activités d'un jour : pendant le Ramadan, avec l'horaire de travail continu (activités « travail » sur une
+ * seule journée) et l'horaire de sommeil décalé (activités « sommeil »), si ces options sont cochées.
+ * Hors Ramadan : la liste d'origine, inchangée.
  */
 export function commitmentsOn(commitments = [], iso, settings) {
   const cfg = settings?.ramadan;
-  if (!cfg?.enabled || !cfg.work || !cfg.workStart || !cfg.workEnd || !ramadanAt(settings, iso)) return commitments;
+  const work = cfg?.work && cfg.workStart && cfg.workEnd;
+  const sleep = cfg?.sleep && cfg.sleepStart && cfg.sleepEnd && cfg.sleepStart !== cfg.sleepEnd;
+  if (!cfg?.enabled || (!work && !sleep) || !ramadanAt(settings, iso)) return commitments;
   const hit = workCache.get(commitments);
   if (hit && hit.cfg === cfg) return hit.out;
   const out = commitments.map((c) =>
-    c.type === 'work' && timeToMin(c.end) > timeToMin(c.start) ? { ...c, start: cfg.workStart, end: cfg.workEnd, title: `${c.title} (horaire Ramadan)` } : c
+    work && c.type === 'work' && timeToMin(c.end) > timeToMin(c.start)
+      ? { ...c, start: cfg.workStart, end: cfg.workEnd, title: `${c.title} (horaire Ramadan)` }
+      : sleep && c.type === 'sleep'
+        ? { ...c, start: cfg.sleepStart, end: cfg.sleepEnd, title: `${c.title} (horaire Ramadan)` }
+        : c
   );
   workCache.set(commitments, { cfg, out });
   return out;

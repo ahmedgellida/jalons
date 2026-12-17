@@ -180,10 +180,12 @@ export function weeklyCapacity(commitments, settings, refDate = todayISO(), prot
   if (prayerMin) byType.prayer = (byType.prayer || 0) + prayerMin;
   const ramadanMin = minOf('ramadan');
   if (ramadanMin) byType.ramadan = ramadanMin;
-  // Horaire de travail du Ramadan : temps de travail recalculé jour par jour.
+  // Horaires du Ramadan : temps de travail et de sommeil recalculés jour par jour.
   if (days.some((x) => x.commitments !== commitments)) {
-    const work = days.reduce((s, x) => s + total(commitmentIntervals(x.commitments.filter((c) => c.type === 'work'), x.weekday).map(([a, b]) => [a, b])), 0);
-    if (work) byType.work = work;
+    for (const type of ['work', 'sleep']) {
+      const m = days.reduce((s, x) => s + total(commitmentIntervals(x.commitments.filter((c) => c.type === type), x.weekday).map(([a, b]) => [a, b])), 0);
+      if (m) byType[type] = m;
+    }
   }
   const plannableMin = sum('plannableMin');
   return {
