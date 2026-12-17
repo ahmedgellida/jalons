@@ -3,7 +3,7 @@ import {
   ArrowLeft, CalendarClock, Check, CheckCircle2, ChevronDown, ChevronRight, ChevronUp, Clock, Flag, GripVertical,
   Flame, ListTodo, Pencil, Plus, Repeat, RotateCcw, Trash2,
 } from 'lucide-react';
-import { doneDates, frequencyLabel, habitStats } from '../lib/habits';
+import { doneDates, effectiveHabits, frequencyLabel, habitStats } from '../lib/habits';
 import { CheckButton } from '../components/HabitCheck';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, HEALTH, MILESTONE_STATUS, PRIORITIES } from '../lib/constants';
@@ -218,7 +218,7 @@ export default function GoalDetail({ goalId }) {
   const goal = idx.goalById[goalId];
   const s = idx.goalStats[goalId];
   const T = todayISO();
-  const linkedHabits = (state.habits || []).filter((h) => h.goalId === goalId);
+  const linkedHabits = effectiveHabits(state).filter((h) => h.goalId === goalId);
   const habitDone = doneDates(state.habitLogs);
   const milestones = idx.milestonesByGoal[goalId];
   const directTasks = idx.directTasksByGoal[goalId];

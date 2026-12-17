@@ -1,6 +1,6 @@
 // Statistiques mensuelles : temps investi, réalisation, précision des estimations, habitudes, tendances.
 import { addDays, diffDays, parseISO, todayISO } from './dates';
-import { doneDates, isPaused, isScheduled } from './habits';
+import { doneDates, effectiveHabits, isPaused, isScheduled } from './habits';
 import { habitTimeEntries } from './calc';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -95,7 +95,7 @@ export function periodStats(state, idx, first, last, today = todayISO()) {
 
   // Habitudes
   const hd = doneDates(state.habitLogs);
-  const habits = (state.habits || [])
+  const habits = effectiveHabits(state)
     .filter((h) => (h.startDate || '0000') <= until && (!h.archived || [...(hd[h.id] || [])].some(inMonth)))
     .map((h) => {
       const set = hd[h.id] || new Set();

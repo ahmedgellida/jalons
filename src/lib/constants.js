@@ -42,6 +42,7 @@ export const HEALTH = {
 };
 
 export const DEFAULT_SETTINGS = {
+  habitPauses: [], // périodes communes sans habitudes (vacances, voyage…) : { from, to, label, yearly }
   focusMin: 25, breakMin: 5, longBreakMin: 15,
   // Capacité & plan
   dayStart: '06:00', // plage horaire où des sessions peuvent être placées

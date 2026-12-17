@@ -4,6 +4,7 @@ import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentWeeklyMinutes, weeklyCapacity } from '../lib/capacity';
 import { fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
+import { effectiveHabits } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
 import { Badge, Button, Card, EmptyState, Field, IconButton, ProgressBar, SectionTitle, cx, inputCls } from '../components/ui';
 
@@ -149,7 +150,7 @@ export default function Capacity() {
   const { openModal, navigate } = useUI();
   const { commitments, settings } = state;
   const protections = state.protections || [];
-  const cap = weeklyCapacity(commitments, settings, undefined, protections, state.habits);
+  const cap = weeklyCapacity(commitments, settings, undefined, protections, effectiveHabits(state));
   const T = todayISO();
   const setSetting = (k, num) => (e) => actions.updateSettings({ [k]: num ? Math.max(0, Number(e.target.value) || 0) : e.target.value });
 

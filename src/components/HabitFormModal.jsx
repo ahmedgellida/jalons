@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Plus, X } from 'lucide-react';
 import { useStore } from '../store/store';
 import { WEEKDAYS } from '../lib/constants';
-import { fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
+import { fmtMinutes, minToTime, timeToMin } from '../lib/dates';
 import { spanMinutes } from '../lib/habits';
+import PauseEditor, { cleanPauses, pausesError } from './PauseEditor';
 import { Button, Field, Modal, cx, inputCls } from './ui';
 
 export const HABIT_PRESETS = [
@@ -18,7 +18,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
   const { state, actions } = useStore();
   const editing = Boolean(habit);
   const [f, setF] = useState(() => {
-    const x = { title: '', goalId: '', frequency: 'daily', days: [0, 1, 2, 3, 4], timesPerWeek: 3, minutes: 20, time: '', endTime: '', pauses: [], ...defaults, ...habit };
+    const x = { title: '', goalId: '', frequency: 'daily', days: [0, 1, 2, 3, 4], timesPerWeek: 3, minutes: 20, time: '', endTime: '', pauses: [], ...defaults, ...habit, _shared: undefined };
     // Anciennes habitudes : heure de début + durée → heure de fin déduite.
     if (x.time && !x.endTime && x.minutes) x.endTime = minToTime(timeToMin(x.time) + Number(x.minutes));
     return { ...x, pauses: (x.pauses || []).map((p) => ({ ...p })) };
@@ -26,12 +26,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
   const [error, setError] = useState('');
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const auto = f.frequency !== 'weekly' ? spanMinutes(f.time, f.endTime) : null; // durée calculée depuis début → fin
-  const setPause = (i, k, v) => setF((x) => ({ ...x, pauses: x.pauses.map((p, j) => (j === i ? { ...p, [k]: v } : p)) }));
-  const addPause = () => {
-    const y = todayISO().slice(0, 4);
-    setF((x) => ({ ...x, pauses: [...x.pauses, { from: `${y}-08-01`, to: `${y}-08-31`, label: '', yearly: false }] }));
-  };
-  const removePause = (i) => setF((x) => ({ ...x, pauses: x.pauses.filter((_, j) => j !== i) }));
+  const sharedCount = state.settings?.habitPauses?.length || 0;
   const toggleDay = (d) => setF((x) => ({ ...x, days: x.days?.includes(d) ? x.days.filter((y) => y !== d) : [...(x.days || []), d].sort() }));
 
   const submit = (e) => {
@@ -41,10 +36,8 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
     const timed = f.frequency !== 'weekly';
     if (timed && f.endTime && !f.time) return setError("Indiquez l'heure de début.");
     if (timed && f.time && f.endTime && !auto) return setError("L'heure de fin doit être différente de l'heure de début.");
-    for (const p of f.pauses) {
-      if (!p.from || !p.to) return setError('Chaque période sans habitude doit avoir une date de début et de fin.');
-      if (!p.yearly && p.to < p.from) return setError('Période sans habitude : la date de fin précède la date de début.');
-    }
+    const bad = pausesError(f.pauses);
+    if (bad) return setError(bad);
     const data = {
       title: f.title.trim(),
       goalId: f.goalId || null,
@@ -54,7 +47,8 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       minutes: auto ?? Math.max(0, Number(f.minutes) || 0),
       time: timed && f.time ? f.time : null,
       endTime: timed && f.time && f.endTime ? f.endTime : null,
-      pauses: f.pauses.map((p) => ({ from: p.from, to: p.to, label: (p.label || '').trim(), yearly: Boolean(p.yearly) })),
+      pauses: cleanPauses(f.pauses),
+      useSharedPauses: f.useSharedPauses !== false,
       countsForGoal: f.countsForGoal !== false,
     };
     if (editing) actions.updateHabit(habit.id, data);
@@ -156,35 +150,18 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
         <div>
           <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Périodes sans cette habitude (facultatif)</span>
           <span className="mb-2 block text-[11px] text-zinc-400">Vacances, voyage, ramadan… : l'habitude n'est ni proposée ni comptée, et la série n'est pas cassée.</span>
-          <div className="space-y-2">
-            {f.pauses.map((p, i) => (
-              <div key={i} className="space-y-2 rounded-md border border-zinc-200 p-2 dark:border-zinc-800">
-                <div className="flex items-center gap-2">
-                  <input className={cx(inputCls, 'flex-1')} value={p.label} onChange={(e) => setPause(i, 'label', e.target.value)} placeholder="Ex. : Vacances d'été" />
-                  <button type="button" title="Retirer cette période" onClick={() => removePause(i)} className="rounded p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-red-600 dark:hover:bg-zinc-800">
-                    <X className="h-4 w-4" />
-                  </button>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="text-xs text-zinc-500">
-                    Du
-                    <input type="date" className={inputCls} value={p.from} onChange={(e) => setPause(i, 'from', e.target.value)} />
-                  </label>
-                  <label className="text-xs text-zinc-500">
-                    Au
-                    <input type="date" className={inputCls} value={p.to} onChange={(e) => setPause(i, 'to', e.target.value)} />
-                  </label>
-                </div>
-                <label className="flex items-center gap-2 text-xs">
-                  <input type="checkbox" checked={Boolean(p.yearly)} onChange={(e) => setPause(i, 'yearly', e.target.checked)} />
-                  Répéter chaque année (mêmes dates)
-                </label>
-              </div>
-            ))}
-            <Button type="button" onClick={addPause}>
-              <Plus className="h-4 w-4" /> Ajouter une période
-            </Button>
-          </div>
+          <PauseEditor pauses={f.pauses} onChange={(pauses) => setF((x) => ({ ...x, pauses }))} />
+          {sharedCount > 0 && (
+            <label className="mt-3 flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-0.5" checked={f.useSharedPauses !== false} onChange={(e) => setF((x) => ({ ...x, useSharedPauses: e.target.checked }))} />
+              <span>
+                Appliquer aussi les périodes communes
+                <span className="block text-xs text-zinc-500">
+                  {sharedCount === 1 ? '1 période commune' : `${sharedCount} périodes communes`} à toutes les habitudes (page Habitudes → « Périodes communes »).
+                </span>
+              </span>
+            </label>
+          )}
         </div>
 
         <Field label="Objectif lié (facultatif)">

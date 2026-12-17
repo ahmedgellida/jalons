@@ -5,6 +5,8 @@
 //              pauses: [{ from, to, label, yearly }], startDate, archived }
 // Pause : période sans l'habitude (dates ISO). yearly = répétée chaque année (comparaison sur MM-JJ,
 // une période peut chevaucher le 31 décembre, ex. 20/12 → 05/01).
+// Périodes communes : settings.habitPauses, appliquées à toutes les habitudes sauf celles marquées
+// useSharedPauses: false. effectiveHabits(state) les attache (champ calculé _shared, jamais enregistré).
 // Cochage : collection habitLogs { id: `${habitId}@${date}`, habitId, date, minutes } —
 // identifiant déterministe : cocher le même jour sur deux appareils ne crée pas de doublon.
 import { addDays, diffDays, fmtDate, parseISO, startOfWeek, timeToMin, todayISO } from './dates';
@@ -39,8 +41,22 @@ export function inPause(p, date) {
   return a <= b ? md >= a && md <= b : md >= a || md <= b;
 }
 
-/** Période de pause en cours à cette date (ou null). */
-export const activePause = (h, date) => (h.pauses || []).find((p) => inPause(p, date)) || null;
+/** Habitudes avec les périodes communes attachées (_shared). Résultat mis en cache par état. */
+const effCache = new WeakMap();
+export function effectiveHabits(state) {
+  const habits = state?.habits || [];
+  const shared = state?.settings?.habitPauses || [];
+  if (!shared.length) return habits;
+  const hit = effCache.get(habits);
+  if (hit && hit.shared === shared) return hit.out;
+  const out = habits.map((h) => (h.useSharedPauses === false ? h : { ...h, _shared: shared }));
+  effCache.set(habits, { shared, out });
+  return out;
+}
+
+/** Période de pause en cours à cette date (ou null) : propre à l'habitude ou commune. */
+export const activePause = (h, date) =>
+  (h.pauses || []).find((p) => inPause(p, date)) || (h._shared || []).find((p) => inPause(p, date)) || null;
 export const isPaused = (h, date) => Boolean(activePause(h, date));
 
 /** Fin de la pause en cours (dernier jour), pour l'affichage « en pause jusqu'au … ». */
@@ -74,7 +90,7 @@ export const isScheduled = (h, date) =>
 /** Objectif d'une semaine « N fois » réduit au prorata des jours hors pause (0 = semaine entièrement en pause). */
 function weekNeed(h, ws) {
   const n = Math.max(1, h.timesPerWeek || 1);
-  if (!h.pauses?.length) return n;
+  if (!h.pauses?.length && !h._shared?.length) return n;
   let a = 0;
   for (let i = 0; i < 7; i++) if (!isPaused(h, addDays(ws, i))) a++;
   return a === 7 ? n : Math.min(a, Math.ceil((n * a) / 7));
@@ -167,7 +183,7 @@ export function habitStats(h, done = new Set(), today = todayISO()) {
 /** Habitudes à faire aujourd'hui (actives, attendues ce jour, objectif hebdo pas encore atteint). */
 export function habitsForDay(state, date = todayISO()) {
   const done = doneDates(state.habitLogs);
-  return (state.habits || [])
+  return effectiveHabits(state)
     .filter((h) => !h.archived && isScheduled(h, date))
     .filter((h) => {
       if (h.frequency !== 'weekly') return true;
@@ -192,7 +208,7 @@ export function habitIntervals(habits = [], date) {
 export function weekHabits(state, weekStart, today = todayISO()) {
   const done = doneDates(state.habitLogs);
   const end = addDays(weekStart, 6);
-  return (state.habits || [])
+  return effectiveHabits(state)
     .filter((h) => !h.archived && (h.startDate || '0000') <= end)
     .map((h) => {
       const set = done[h.id] || new Set();

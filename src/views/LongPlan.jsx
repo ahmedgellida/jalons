@@ -5,6 +5,7 @@ import { CATEGORIES } from '../lib/constants';
 import { weeklyCapacity } from '../lib/capacity';
 import { HORIZONS, generatePlan, horizonOf, planToChanges } from '../lib/planner';
 import { diffDays, fmtDate, fmtHours, fmtMinutes, minToTime, startOfWeek, timeToMin, todayISO } from '../lib/dates';
+import { effectiveHabits } from '../lib/habits';
 import { Badge, Button, Card, EmptyState, Field, SectionTitle, cx, inputCls } from '../components/ui';
 
 const Dot = ({ goal }) => <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[goal?.category]?.color }} />;
@@ -183,7 +184,7 @@ export default function LongPlan() {
   const [applied, setApplied] = useState(null);
 
   const plan = useMemo(() => generatePlan(state, idx, opts), [state, idx, opts]);
-  const cap = weeklyCapacity(state.commitments, { ...state.settings, ...opts }, undefined, state.protections, state.habits);
+  const cap = weeklyCapacity(state.commitments, { ...state.settings, ...opts }, undefined, state.protections, effectiveHabits(state));
 
   // Numérotation des sessions d'une même tâche (1/n, 2/n…).
   const placements = useMemo(() => {

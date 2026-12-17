@@ -15,6 +15,7 @@
 //    Les tâches sont découpées en sessions élémentaires (≤ sessionMax).
 import { addDays, diffDays, minToTime, timeToMin, todayISO } from './dates';
 import { blockedIntervals, freeSlots, total, weekdayOf } from './capacity';
+import { effectiveHabits } from './habits';
 
 const WEIGHT = { low: 1, medium: 1.25, high: 1.6, critical: 2 };
 const up5 = (m) => Math.max(15, Math.ceil(m / 5) * 5);
@@ -144,7 +145,7 @@ export function generatePlan(state, idx, options = {}) {
   const active = () => goals.filter((g) => queues[g.id].length);
 
   for (let date = start, k = 0; active().length && date <= limit; date = addDays(date, 1), k++) {
-    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, state.protections, state.habits)]);
+    let slots = freeSlots(state.commitments, weekdayOf(date), settings, [...(occupied[date] || []), ...blockedIntervals(date, settings, state.protections, effectiveHabits(state))]);
     if (date === today) {
       slots = slots.map(([a, b]) => [Math.max(a, nowMin), b]).filter(([a, b]) => b - a >= settings.minSlot);
     }

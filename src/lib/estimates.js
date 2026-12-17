@@ -13,6 +13,7 @@
 import { addDays, timeToMin, todayISO } from './dates';
 import { blockedIntervals, busyIntervals, weekdayOf } from './capacity';
 import { reschedule } from './reschedule';
+import { effectiveHabits } from './habits';
 
 export const WINDOW_DAYS = 90;
 export const MIN_SAMPLES = 5;
@@ -93,7 +94,7 @@ function doesNotFit(state, t) {
   if (e > timeToMin(state.settings.dayEnd)) return true;
   const busy = [
     ...busyIntervals(state.commitments, weekdayOf(t.date)),
-    ...blockedIntervals(t.date, state.settings, t.keepProtected ? [] : state.protections, state.habits),
+    ...blockedIntervals(t.date, state.settings, t.keepProtected ? [] : state.protections, effectiveHabits(state)),
     ...state.tasks
       .filter((o) => o.id !== t.id && o.date === t.date && o.startTime && o.status !== 'done')
       .map((o) => [timeToMin(o.startTime), timeToMin(o.startTime) + (o.estimatedMinutes || 0)]),

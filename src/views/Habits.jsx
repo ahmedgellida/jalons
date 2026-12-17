@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Archive, ArchiveRestore, Flame, Pencil, Plus, Repeat, Trash2, Trophy } from 'lucide-react';
+import { Archive, ArchiveRestore, CalendarOff, Flame, Pencil, Plus, Repeat, Trash2, Trophy } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, WEEKDAYS } from '../lib/constants';
-import { activePause, doneDates, frequencyLabel, habitStats, isScheduled, pauseEnd, timeLabel } from '../lib/habits';
+import { activePause, doneDates, effectiveHabits, frequencyLabel, habitStats, inPause, isScheduled, pauseEnd, pauseLabel, timeLabel } from '../lib/habits';
 import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/dates';
 import { CheckButton } from '../components/HabitCheck';
 import { HABIT_PRESETS } from '../components/HabitFormModal';
-import { Button, Card, EmptyState, IconButton, SectionTitle, cx } from '../components/ui';
+import PauseEditor, { cleanPauses, pausesError } from '../components/PauseEditor';
+import { Button, Card, EmptyState, IconButton, Modal, SectionTitle, cx } from '../components/ui';
 
 const WEEKS = 12;
 
@@ -143,12 +144,57 @@ function HabitCard({ habit, done }) {
   );
 }
 
+/** Périodes communes à toutes les habitudes (vacances, voyage…), enregistrées dans les paramètres (synchronisés). */
+function SharedPausesModal({ onClose }) {
+  const { state, actions } = useStore();
+  const [pauses, setPauses] = useState(() => (state.settings.habitPauses || []).map((p) => ({ ...p })));
+  const [error, setError] = useState('');
+  const optedOut = (state.habits || []).filter((h) => !h.archived && h.useSharedPauses === false);
+  const save = () => {
+    const bad = pausesError(pauses);
+    if (bad) return setError(bad);
+    actions.updateSettings({ habitPauses: cleanPauses(pauses).sort((a, b) => a.from.localeCompare(b.from)) });
+    onClose();
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title="Périodes communes à toutes les habitudes"
+      footer={
+        <>
+          <Button onClick={onClose}>Annuler</Button>
+          <Button variant="primary" onClick={save}>
+            Enregistrer
+          </Button>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-sm text-zinc-500">
+          Vacances, voyage, hospitalisation… : pendant ces périodes, aucune habitude n'est proposée ni rappelée, leurs créneaux sont libérés dans le plan et les séries ne sont pas cassées.
+        </p>
+        <PauseEditor pauses={pauses} onChange={setPauses} placeholder="Ex. : Voyage, Congé annuel" />
+        {optedOut.length > 0 && (
+          <p className="text-xs text-zinc-500">Non concernées (réglage dans leur fiche) : {optedOut.map((h) => h.title).join(', ')}.</p>
+        )}
+        {error && <p className="text-sm text-red-600">{error}</p>}
+      </div>
+    </Modal>
+  );
+}
+
 export default function Habits() {
   const { state } = useStore();
   const { openModal } = useUI();
   const [showArchived, setShowArchived] = useState(false);
+  const [sharedOpen, setSharedOpen] = useState(false);
+  const shared = state.settings.habitPauses || [];
+  const T0 = todayISO();
+  const sharedNow = shared.find((p) => inPause(p, T0));
+  const sharedNext = shared.filter((p) => !p.yearly && p.from > T0).sort((a, b) => a.from.localeCompare(b.from))[0];
   const done = useMemo(() => doneDates(state.habitLogs), [state.habitLogs]);
-  const habits = state.habits || [];
+  const habits = effectiveHabits(state);
   const active = habits.filter((h) => !h.archived);
   const archived = habits.filter((h) => h.archived);
 
@@ -161,10 +207,27 @@ export default function Habits() {
             Les petites actions répétées qui font avancer vos objectifs. Une habitude avec une heure réserve son créneau : le plan n'y place pas de tâche.
           </p>
         </div>
-        <Button variant="primary" onClick={() => openModal('habit')}>
-          <Plus className="h-4 w-4" /> Nouvelle habitude
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => setSharedOpen(true)} title="Périodes sans habitudes, pour toutes les habitudes">
+            <CalendarOff className="h-4 w-4" /> Périodes communes{shared.length ? ` (${shared.length})` : ''}
+          </Button>
+          <Button variant="primary" onClick={() => openModal('habit')}>
+            <Plus className="h-4 w-4" /> Nouvelle habitude
+          </Button>
+        </div>
       </div>
+
+      {sharedNow ? (
+        <div className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+          <CalendarOff className="h-4 w-4 shrink-0" />
+          <span>
+            Habitudes en pause{sharedNow.label ? ` (${sharedNow.label})` : ''} jusqu'au {fmtDate(pauseEnd({ pauses: [], _shared: shared }, T0), { day: 'numeric', month: 'long' })} : rien à cocher, les séries sont préservées.
+          </span>
+        </div>
+      ) : (
+        sharedNext && <p className="text-xs text-zinc-500">Prochaine période commune : {pauseLabel(sharedNext)}.</p>
+      )}
+      {sharedOpen && <SharedPausesModal onClose={() => setSharedOpen(false)} />}
 
       {active.length ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
