@@ -8,6 +8,7 @@ import { pendingReport, pendingTitle } from './monthlyReport';
 import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
 import { holidayEveNotification, holidaysOf } from './holidays';
+import { checkNotification, datesToCheck } from './dateChecks';
 
 const CFG_KEY = 'stepstime-reminders';
 const LOG_KEY = 'stepstime-reminders-log';
@@ -127,6 +128,14 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
     const n = deadlineNotification(fresh);
     if (n && ready(`dl:${today}`, true)) {
       out.push({ key: `dl:${today}`, kind: 'deadline', deadlineKeys: fresh.map((d) => d.key), goalId: fresh.length === 1 ? fresh[0].goalId : null, url: fresh.length === 1 ? `./#/goal/${fresh[0].goalId}` : './#/today', ...n });
+    }
+  }
+
+  // Date estimée à vérifier : à partir du résumé du matin, 2 jours avant (ou plus tard si l'appli était fermée).
+  if (nowMin >= timeToMin(cfg.morningTime || '08:00')) {
+    for (const x of datesToCheck(state.settings, today).filter((y) => y.daysUntil <= 2)) {
+      const n = checkNotification(x);
+      if (ready(n.key, true)) out.push({ ...n, kind: 'holiday' });
     }
   }
 

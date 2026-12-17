@@ -11,6 +11,7 @@ import { pendingReport, pendingTitle } from './monthlyReport';
 import { departureLabel, departureRisks } from './departures';
 import { DEFAULT_REMINDERS, GRACE } from './reminders';
 import { holidayEveNotification, holidaysOf } from './holidays';
+import { checkNotification, datesToCheck } from './dateChecks';
 
 export const PUSH_DAYS = 3;
 const open = (t) => t.status !== 'done' && t.status !== 'postponed';
@@ -95,6 +96,12 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
       }
     }
 
+    // Date estimée à vérifier (fête religieuse, Ramadan, congés) : le matin, 2 jours avant.
+    for (const x of datesToCheck(state.settings, date).filter((y) => y.daysUntil === 2)) {
+      const n = checkNotification(x);
+      push(n.key, at(date, morning), n.title, n.body, n.url);
+    }
+
     // Veille d'un jour férié, d'un pont ou de vacances scolaires.
     const he = holidayEveNotification(state, date);
     if (he) push(he.key, at(date, holidaysOf(state.settings).eveTime || '19:00'), he.title, he.body, he.url);
@@ -130,6 +137,7 @@ function discreetBody(key, fireAt) {
   if (key.startsWith('dl:')) return 'Des échéances approchent.';
   if (key.startsWith('r:')) return 'Votre bilan est disponible.';
   if (key.startsWith('dep:')) return 'Des échéances tombent pendant une absence prévue.';
+  if (key.startsWith('chk:')) return 'Une date de fête est à vérifier.';
   if (key.startsWith('hol:')) return 'Un jour férié ou des vacances commencent demain.';
   if (key.startsWith('v:')) return "C'est l'heure de votre revue hebdomadaire.";
   return 'Vous avez un rappel.';
