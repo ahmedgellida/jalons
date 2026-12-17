@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, CalendarDays, Check, ClipboardCheck, Clock, Flag, Play, Repeat, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
-import { dueReminders, getLog, getReminderConfig, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
+import { dueReminders, getLog, getReminderConfig, parseReminderKey, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
 import { todayISO } from '../lib/dates';
 import { Button, IconButton } from './ui';
 
@@ -87,6 +87,45 @@ export default function ReminderManager() {
     saveLog(log);
     dismiss(key);
   };
+
+  // Boutons des notifications (public/sw.js) : message de l'application déjà ouverte, ou adresse
+  // « ?act=start|done&key=… » quand la notification a ouvert l'application.
+  const handleRef = useRef(null);
+  handleRef.current = ({ act, key, minutes }) => {
+    if (!key) return;
+    if (act === 'snooze') {
+      snooze(key, minutes || 10);
+      return;
+    }
+    const r = parseReminderKey(key);
+    if (!r) return;
+    const st = ref.current.state;
+    if (act === 'start' && r.kind === 'task') {
+      const t = st.tasks.find((x) => x.id === r.id);
+      if (t && t.status !== 'done' && st.activeTimer?.taskId !== t.id) actions.startTimer(t.id);
+      navigate('planner');
+    }
+    if (act === 'done' && r.kind === 'habit') {
+      const h = (st.habits || []).find((x) => x.id === r.id);
+      const date = r.date || todayISO();
+      const already = (st.habitLogs || []).some((l) => l.habitId === r.id && l.date === date);
+      if (h && !already) actions.toggleHabit(h.id, date, h.minutes);
+      navigate('habits');
+    }
+    dismiss(key.split('|snooze|')[0]);
+  };
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const act = params.get('act');
+    if (act) {
+      handleRef.current({ act, key: params.get('key') });
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
+    }
+    const onMsg = (e) => e.data?.type === 'stepstime-notif' && handleRef.current(e.data);
+    navigator.serviceWorker?.addEventListener('message', onMsg);
+    return () => navigator.serviceWorker?.removeEventListener('message', onMsg);
+  }, []);
 
   if (!toasts.length) return null;
   return (

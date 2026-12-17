@@ -148,14 +148,30 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
   return out;
 }
 
+/** Boutons d'une notification (tâche : Démarrer / +10 min ; habitude : Fait / +10 min). Voir public/sw.js. */
+export function notifActions(key = '') {
+  if (key.startsWith('t:')) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'snooze', title: '+10 min' }];
+  if (key.startsWith('h:')) return [{ action: 'done', title: '✓ Fait' }, { action: 'snooze', title: '+10 min' }];
+  return [];
+}
+
+/** Action demandée depuis une notification → { kind, id, date? } (null si la clé n'est pas reconnue). */
+export function parseReminderKey(key = '') {
+  const base = String(key).split('|snooze|')[0];
+  const [p, id, rest] = base.split(':');
+  if (p === 't' && id) return { kind: 'task', id };
+  if (p === 'h' && id) return { kind: 'habit', id, date: rest || null };
+  return null;
+}
+
 /** Notification système (via le service worker si possible : obligatoire sur Android). */
 export async function systemNotify({ key, title, body, url }) {
   if (notifPermission() !== 'granted') return false;
-  const opts = { body, tag: key, icon: './icon-192.png', badge: './icon-192.png', data: { url: url || './#/planner' } };
+  const opts = { body, tag: key, icon: './icon-192.png', badge: './icon-192.png', data: { url: url || './#/planner', key } };
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {
-      await reg.showNotification(title, opts);
+      await reg.showNotification(title, { ...opts, actions: notifActions(key) });
       return true;
     }
     new Notification(title, opts);

@@ -5,6 +5,7 @@
 
 create extension if not exists pg_cron with schema pg_catalog;
 create extension if not exists pg_net with schema extensions;
+create extension if not exists pgcrypto with schema extensions;
 
 -- Appareils abonnés aux notifications : abonnement push du navigateur + réglages de rappel de l'appareil.
 create table if not exists public.push_devices (
@@ -54,6 +55,7 @@ begin
   end if;
   delete from push_reminders r
   where r.device_id = p_device and r.sent_at is null
+    and r.key not like 'test:%' and r.key not like '%|snooze|%'  -- tests et rappels reportés : gardés
     and not exists (select 1 from jsonb_array_elements(p_items) i where i->>'key' = r.key);
   insert into push_reminders (device_id, user_id, key, fire_at, title, body, url)
   select p_device, auth.uid(), i->>'key', (i->>'fireAt')::timestamptz, i->>'title', i->>'body', i->>'url'
@@ -66,20 +68,27 @@ revoke execute on function public.push_replace(uuid, jsonb) from public, anon;
 grant execute on function public.push_replace(uuid, jsonb) to authenticated;
 
 -- Chaque minute : envoie les rappels arrivés à l'heure (au plus 15 min de retard), puis fait le ménage.
+-- L'adresse de chaque rappel porte une signature (HMAC du secret) qui permet au téléphone de demander
+-- « +10 min » directement depuis la notification, sans être connecté (voir push_snooze).
 create or replace function public.push_dispatch()
-returns void language plpgsql security definer set search_path = public as $$
+returns void language plpgsql security definer set search_path = public, extensions as $$
 declare
   items jsonb;
   secret text;
 begin
+  select decrypted_secret into secret from vault.decrypted_secrets where name = 'stepstime_push_secret';
   with due as (
     update push_reminders r set sent_at = now()
     from push_devices d
     where r.device_id = d.id and r.sent_at is null
       and r.fire_at <= now() and r.fire_at > now() - interval '15 minutes'
-    returning r.key, r.title, r.body, r.url, d.subscription
+    returning r.device_id, r.key, r.title, r.body, r.url, d.subscription
   )
-  select jsonb_agg(jsonb_build_object('tag', key, 'title', title, 'body', body, 'url', url, 'subscription', subscription))
+  select jsonb_agg(jsonb_build_object(
+    'tag', key, 'title', title, 'body', body,
+    'url', './?n=' || device_id::text || '.' || encode(hmac(device_id::text || ':' || key, coalesce(secret, ''), 'sha256'), 'hex')
+           || substr(coalesce(url, './#/planner'), 3),
+    'subscription', subscription))
   into items from due;
 
   delete from push_reminders where sent_at is null and fire_at <= now() - interval '15 minutes';
@@ -87,7 +96,6 @@ begin
   delete from push_devices where updated_at < now() - interval '90 days';
 
   if items is null then return; end if;
-  select decrypted_secret into secret from vault.decrypted_secrets where name = 'stepstime_push_secret';
   perform net.http_post(
     url := 'https://tnurudebdhfxnaeiwdfx.supabase.co/functions/v1/send-reminders',
     body := jsonb_build_object('items', items),
@@ -96,6 +104,32 @@ begin
   );
 end $$;
 revoke execute on function public.push_dispatch() from public, anon, authenticated;
+
+-- « +10 min » depuis une notification : reprogramme le rappel si la signature est valide.
+-- Appelable sans connexion (le téléphone n'a pas de session dans la notification) : la signature,
+-- calculée avec le secret du serveur, n'autorise que ce report-là.
+create or replace function public.push_snooze(p_device uuid, p_key text, p_sig text, p_minutes int default 10)
+returns boolean language plpgsql security definer set search_path = public, extensions as $$
+declare
+  secret text;
+  r push_reminders;
+begin
+  if p_minutes is null or p_minutes < 1 or p_minutes > 120 then return false; end if;
+  select decrypted_secret into secret from vault.decrypted_secrets where name = 'stepstime_push_secret';
+  if secret is null or p_sig is distinct from encode(hmac(p_device::text || ':' || p_key, secret, 'sha256'), 'hex') then
+    return false;
+  end if;
+  select * into r from push_reminders where device_id = p_device and key = p_key;
+  if not found then return false; end if;
+  insert into push_reminders (device_id, user_id, key, fire_at, title, body, url)
+  values (p_device, r.user_id,
+          split_part(p_key, '|snooze|', 1) || '|snooze|' || floor(extract(epoch from now()))::bigint,
+          now() + make_interval(mins => p_minutes), r.title, r.body, r.url)
+  on conflict (device_id, key) do nothing;
+  return true;
+end $$;
+revoke execute on function public.push_snooze(uuid, text, text, int) from public;
+grant execute on function public.push_snooze(uuid, text, text, int) to anon, authenticated;
 
 -- Planification : toutes les minutes.
 select cron.unschedule(jobid) from cron.job where jobname = 'stepstime-push';
