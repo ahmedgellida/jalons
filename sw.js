@@ -1,7 +1,7 @@
 // Service worker : l'application fonctionne hors connexion.
 // Stratégie « réseau d'abord » pour la page (les mises à jour arrivent dès qu'on est en ligne),
 // avec repli sur le cache hors connexion ; « cache d'abord » pour les icônes et le manifeste.
-const CACHE = 'stepstime-v5';
+const CACHE = 'stepstime-v6';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -10,7 +10,7 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== 'stepstime-prefs').map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 
@@ -56,6 +56,27 @@ function splitUrl(raw) {
   return { url: u.href, device: device || null, sig: sig || null };
 }
 
+// Style des alertes choisi dans StepsTime (Réglages → Rappels), copié par la page dans le cache :
+// alarm = vibration longue et nouvelle alerte à chaque rappel ; keep = reste affichée jusqu'au toucher.
+async function notifPrefs() {
+  try {
+    const res = await (await caches.open('stepstime-prefs')).match('./__notif-prefs');
+    if (res) return { alarm: true, keep: true, ...(await res.json()) };
+  } catch {
+    /* style par défaut */
+  }
+  return { alarm: true, keep: true };
+}
+function notifStyle(key, p) {
+  const timed = key.startsWith('t:') || key.startsWith('h:') || key.startsWith('test');
+  return {
+    vibrate: p.alarm ? [600, 200, 600, 200, 600, 200, 1000] : [200, 100, 200],
+    renotify: Boolean(p.alarm && key),
+    requireInteraction: Boolean(p.keep && timed),
+    silent: false,
+  };
+}
+
 // Rappel envoyé par le serveur (application fermée). Si StepsTime est affiché à l'écran, le rappel
 // apparaît déjà dans l'application : pas de notification en double (sauf rappel de test).
 self.addEventListener('push', (e) => {
@@ -69,7 +90,7 @@ self.addEventListener('push', (e) => {
   const key = baseKey(rowKey);
   const { url, device, sig } = splitUrl(d.url);
   e.waitUntil(
-    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+    Promise.all([self.clients.matchAll({ type: 'window', includeUncontrolled: true }), notifPrefs()]).then(([list, prefs]) => {
       const visible = list.some((c) => c.visibilityState === 'visible');
       if (visible && !key.startsWith('test:')) return undefined;
       return self.registration.showNotification(d.title || 'StepsTime', {
@@ -78,6 +99,8 @@ self.addEventListener('push', (e) => {
         icon: './icon-192.png',
         badge: './icon-192.png',
         actions: actionsFor(key),
+        timestamp: Date.now(),
+        ...notifStyle(key, prefs),
         data: { url, key, rowKey, device, sig },
       });
     })
