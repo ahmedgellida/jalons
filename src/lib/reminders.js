@@ -13,7 +13,34 @@ import { checkNotification, datesToCheck } from './dateChecks';
 const CFG_KEY = 'stepstime-reminders';
 const LOG_KEY = 'stepstime-reminders-log';
 
-export const DEFAULT_REMINDERS = { enabled: false, lead: 5, morning: true, morningTime: '08:00' };
+// alarm : alerte insistante (vibration longue, nouvelle alerte même si elle en remplace une autre) ;
+// keep : la notification reste affichée jusqu'à ce qu'on la touche (tâches et habitudes).
+export const DEFAULT_REMINDERS = { enabled: false, lead: 5, morning: true, morningTime: '08:00', alarm: true, keep: true };
+
+/** Vibrations (ms : vibre, pause, vibre…). */
+export const VIBRATE_ALARM = [600, 200, 600, 200, 600, 200, 1000];
+export const VIBRATE_SOFT = [200, 100, 200];
+
+/** Options d'affichage d'une notification selon le style choisi (mêmes règles que public/sw.js). */
+export function notifStyle(key = '', cfg = getReminderConfig()) {
+  const timed = key.startsWith('t:') || key.startsWith('h:') || key.startsWith('test');
+  return {
+    vibrate: cfg.alarm ? VIBRATE_ALARM : VIBRATE_SOFT,
+    renotify: Boolean(cfg.alarm && key),
+    requireInteraction: Boolean(cfg.keep && timed),
+    silent: false,
+  };
+}
+
+/** Le service worker (notifications application fermée) ne lit pas localStorage : copie du style dans le cache. */
+export async function shareNotifPrefs(cfg = getReminderConfig()) {
+  try {
+    const c = await caches.open('stepstime-prefs');
+    await c.put('./__notif-prefs', new Response(JSON.stringify({ alarm: Boolean(cfg.alarm), keep: Boolean(cfg.keep) }), { headers: { 'Content-Type': 'application/json' } }));
+  } catch {
+    /* navigateur sans Cache Storage : le service worker garde son style par défaut (insistant) */
+  }
+}
 /** Un rappel manqué de plus de GRACE minutes (appli fermée) n'est plus envoyé. */
 export const GRACE = 15;
 
@@ -26,7 +53,10 @@ const read = (k, d) => {
 };
 
 export const getReminderConfig = () => ({ ...DEFAULT_REMINDERS, ...read(CFG_KEY, {}) });
-export const setReminderConfig = (cfg) => localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+export const setReminderConfig = (cfg) => {
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  shareNotifPrefs({ ...DEFAULT_REMINDERS, ...cfg });
+};
 
 /** Historique : { clé: 'sent' | horodatage de report (ms) }, uniquement pour aujourd'hui. */
 export function getLog(today = todayISO()) {
@@ -182,7 +212,7 @@ export function parseReminderKey(key = '') {
 /** Notification système (via le service worker si possible : obligatoire sur Android). */
 export async function systemNotify({ key, title, body, url }) {
   if (notifPermission() !== 'granted') return false;
-  const opts = { body, tag: key, icon: './icon-192.png', badge: './icon-192.png', data: { url: url || './#/planner', key } };
+  const opts = { body, tag: key, icon: './icon-192.png', badge: './icon-192.png', data: { url: url || './#/planner', key }, timestamp: Date.now(), ...notifStyle(key) };
   try {
     const reg = await navigator.serviceWorker?.getRegistration();
     if (reg) {

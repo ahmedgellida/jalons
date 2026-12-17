@@ -4,12 +4,84 @@ import { reviewReminderOf } from '../lib/reviewReminder';
 import { deadlineReminderOf } from '../lib/deadlines';
 import { departureAlertOf } from '../lib/departures';
 import { WEEKDAYS_LONG } from '../lib/constants';
-import { AlertTriangle, Bell, BellOff } from 'lucide-react';
+import { AlertTriangle, Bell, BellOff, BellRing, Vibrate } from 'lucide-react';
 import { getReminderConfig, notifPermission, notifSupported, setReminderConfig, systemNotify } from '../lib/reminders';
 import { isIOS, isStandalone } from '../lib/install';
 import { Button, Field, inputCls } from './ui';
 import PushSection from './PushSection';
 import { disablePush } from '../lib/push';
+
+/** Style des alertes (cet appareil) + marche à suivre pour la grande notification avec sonnerie. */
+function AlertStyle({ cfg, save }) {
+  const ios = isIOS();
+  const Step = ({ children }) => <li className="pl-1">{children}</li>;
+  const android = (
+    <div>
+      <p className="font-semibold text-zinc-700 dark:text-zinc-200">Android</p>
+      <ol className="mt-1 list-decimal space-y-1 pl-4">
+        <Step>Paramètres du téléphone → <b>Applications</b> → <b>StepsTime</b> (ou <b>Chrome</b> si StepsTime n’est pas installé) → <b>Notifications</b>.</Step>
+        <Step>Touchez la catégorie des notifications de StepsTime (« Général » ou « Sites »).</Step>
+        <Step>Activez <b>Afficher en haut de l’écran</b> (selon la marque : « Pop-up », « Notification flottante », « Contextuelle »), choisissez un <b>Son</b> (sonnerie) et activez le <b>Vibreur</b>.</Step>
+        <Step>Activez aussi <b>Écran de verrouillage</b>, puis dans <b>Batterie</b> : « Sans restriction » (StepsTime et Chrome), sinon le téléphone en veille retarde les alertes.</Step>
+        <Step>Samsung : Paramètres → Notifications → <b>Style des notifications contextuelles</b> → « Détaillé ».</Step>
+      </ol>
+    </div>
+  );
+  const iphone = (
+    <div>
+      <p className="font-semibold text-zinc-700 dark:text-zinc-200">iPhone (application installée sur l’écran d’accueil)</p>
+      <ol className="mt-1 list-decimal space-y-1 pl-4">
+        <Step>Réglages → <b>Notifications</b> → <b>StepsTime</b> → <b>Autoriser les notifications</b>.</Step>
+        <Step>Cochez <b>Écran verrouillé</b>, <b>Centre de notifications</b> et <b>Bannières</b>, avec le style de bannière <b>Persistant</b> (elle reste en haut jusqu’à ce que vous la touchiez).</Step>
+        <Step>Activez <b>Sons</b>. iOS utilise le son et la vibration des notifications du téléphone : on ne peut pas choisir une sonnerie pour une application web.</Step>
+        <Step>Vérifiez qu’aucun mode <b>Concentration</b> (Ne pas déranger, Sommeil) ne bloque StepsTime.</Step>
+      </ol>
+    </div>
+  );
+  return (
+    <div className="space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+      <div className="flex items-center gap-2 font-medium text-zinc-700 dark:text-zinc-200">
+        <BellRing className="h-3.5 w-3.5" /> Style des alertes
+      </div>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.alarm !== false} onChange={(e) => save({ alarm: e.target.checked })} />
+        <span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-200">Alerte insistante</span>
+          <span className="block text-zinc-500">Vibration longue, et le téléphone sonne et vibre à chaque rappel, même s’il en remplace un autre.</span>
+        </span>
+      </label>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.keep !== false} onChange={(e) => save({ keep: e.target.checked })} />
+        <span>
+          <span className="font-medium text-zinc-700 dark:text-zinc-200">Rester affichée jusqu’à ce que je la touche</span>
+          <span className="block text-zinc-500">Pour les tâches et les habitudes (sur les appareils qui le permettent).</span>
+        </span>
+      </label>
+      <details className="rounded-md border border-zinc-200 bg-white p-2.5 dark:border-zinc-700 dark:bg-zinc-900">
+        <summary className="flex cursor-pointer items-center gap-1.5 font-medium text-indigo-700 dark:text-indigo-300">
+          <Vibrate className="h-3.5 w-3.5" /> Grande notification en haut de l’écran, avec sonnerie : réglage du téléphone
+        </summary>
+        <div className="mt-2 space-y-3 text-zinc-600 dark:text-zinc-300">
+          <p>
+            L’affichage en haut de l’écran, la sonnerie et le vibreur se règlent dans le téléphone, une seule fois. Ensuite, touchez « Tester (application fermée) »
+            ci-dessous et fermez StepsTime : l’alerte doit apparaître en haut, sonner et vibrer.
+          </p>
+          {ios ? (
+            <>
+              {iphone}
+              {android}
+            </>
+          ) : (
+            <>
+              {android}
+              {iphone}
+            </>
+          )}
+        </div>
+      </details>
+    </div>
+  );
+}
 
 /** Section « Rappels » des paramètres (réglages propres à cet appareil). */
 export default function ReminderSection() {
@@ -63,6 +135,7 @@ export default function ReminderSection() {
                 </div>
               </Field>
             </div>
+            <AlertStyle cfg={cfg} save={save} />
             <div className="flex flex-wrap gap-2">
               <Button
                 size="sm"

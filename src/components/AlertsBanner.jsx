@@ -67,7 +67,7 @@ export async function enableAlerts() {
   return {
     ok: true,
     text: closed
-      ? 'Alertes activées, y compris application fermée. Une notification de confirmation vient d’être envoyée.'
+      ? 'Alertes activées, y compris application fermée. Pour qu’elles s’affichent en grand en haut de l’écran avec sonnerie : Réglages ⚙ → Rappels → « Grande notification en haut de l’écran ».'
       : supabaseReady()
         ? `Alertes activées quand StepsTime est ouvert.${warn}`
         : 'Alertes activées quand StepsTime est ouvert. Pour les recevoir application fermée, connectez-vous (bouton « Se connecter »), puis revenez ici.',
