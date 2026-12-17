@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Menu, Target } from 'lucide-react';
+import { Menu, Settings, Target } from 'lucide-react';
 import { UIContext, useStore } from './store/store';
 import Sidebar from './components/Sidebar';
 import TimerWidget from './components/TimerWidget';
@@ -112,7 +112,16 @@ export default function App() {
               <Menu className="h-5 w-5" />
             </button>
             <Target className="h-4 w-4 text-indigo-500" />
-            <span className="text-sm font-bold">StepsTime</span>
+            <span className="flex-1 text-sm font-bold">StepsTime</span>
+            <button
+              type="button"
+              onClick={() => openModal('settings')}
+              className="rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              aria-label="Paramètres"
+              title="Paramètres"
+            >
+              <Settings className="h-5 w-5" />
+            </button>
           </header>
 
           <div className="mx-auto max-w-7xl px-4 pb-40 pt-6 sm:px-6 lg:px-8 lg:pt-8">

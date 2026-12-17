@@ -127,14 +127,23 @@ export default function Sidebar({ onNavigate }) {
           {state.theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           {state.theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
         </button>
-        <SyncIndicator onClick={() => openModal('settings')} />
+        <SyncIndicator
+          onClick={() => {
+            onNavigate?.();
+            openModal('settings');
+          }}
+        />
         <button
           type="button"
           title="Paramètres"
-          onClick={() => openModal('settings')}
-          className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          aria-label="Paramètres"
+          onClick={() => {
+            onNavigate?.();
+            openModal('settings');
+          }}
+          className="rounded-md p-2.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
         >
-          <Settings className="h-4 w-4" />
+          <Settings className="h-5 w-5" />
         </button>
       </div>
     </aside>
