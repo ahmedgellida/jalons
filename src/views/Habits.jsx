@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Archive, ArchiveRestore, Flame, Pencil, Plus, Repeat, Trash2, Trophy } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, WEEKDAYS } from '../lib/constants';
-import { doneDates, frequencyLabel, habitStats, isScheduled } from '../lib/habits';
+import { activePause, doneDates, frequencyLabel, habitStats, isScheduled, pauseEnd, timeLabel } from '../lib/habits';
 import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/dates';
 import { CheckButton } from '../components/HabitCheck';
 import { HABIT_PRESETS } from '../components/HabitFormModal';
@@ -78,8 +78,16 @@ function HabitCard({ habit, done }) {
             <h3 className="truncate font-semibold">{habit.title}</h3>
           </div>
           <p className="mt-0.5 text-xs text-zinc-500">
-            {[frequencyLabel(habit), habit.time && `à ${habit.time}`, habit.minutes ? fmtMinutes(habit.minutes) : null, goal?.title].filter(Boolean).join(' · ')}
+            {[frequencyLabel(habit), timeLabel(habit), habit.minutes ? fmtMinutes(habit.minutes) : null, goal?.title].filter(Boolean).join(' · ')}
           </p>
+          {!habit.archived && activePause(habit, T) && (
+            <p className="mt-1 inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
+              En pause{activePause(habit, T).label ? ` (${activePause(habit, T).label})` : ''} jusqu'au {fmtDate(pauseEnd(habit, T), { day: 'numeric', month: 'long' })}
+            </p>
+          )}
+          {habit.pauses?.length > 0 && !activePause(habit, T) && (
+            <p className="mt-0.5 text-[11px] text-zinc-400">{habit.pauses.length === 1 ? '1 période sans habitude' : `${habit.pauses.length} périodes sans habitude`}</p>
+          )}
         </div>
         <div className="flex shrink-0">
           <IconButton title="Modifier" onClick={() => openModal('habit', { habit })}>

@@ -199,7 +199,7 @@ export default function Today() {
                     {d && <Check className="h-3 w-3" />}
                   </span>
                   {h.title}
-                  {h.time && <span className="text-xs text-zinc-400">{h.time}</span>}
+                  {h.time && <span className="text-xs text-zinc-400">{h.endTime ? `${h.time}–${h.endTime}` : h.time}</span>}
                 </button>
               );
             })}

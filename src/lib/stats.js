@@ -1,6 +1,6 @@
 // Statistiques mensuelles : temps investi, réalisation, précision des estimations, habitudes, tendances.
 import { addDays, diffDays, parseISO, todayISO } from './dates';
-import { doneDates, isScheduled } from './habits';
+import { doneDates, isPaused, isScheduled } from './habits';
 import { habitTimeEntries } from './calc';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -115,7 +115,8 @@ export function periodStats(state, idx, first, last, today = todayISO()) {
       if (h.frequency === 'weekly') {
         // Objectif hebdomadaire compté à partir de la création de l'habitude, pas du début de la période.
         const from = h.startDate && h.startDate > first ? h.startDate : first;
-        const span = until >= from ? diffDays(from, until) + 1 : 0;
+        let span = 0; // jours hors pause
+        for (let d = from; d <= until; d = addDays(d, 1)) if (!isPaused(h, d)) span++;
         target = Math.round(((h.timesPerWeek || 1) * span) / 7);
       }
       return { habit: h, hit, target, rate: target ? Math.min(100, Math.round((hit / target) * 100)) : null, best, minutes: hit * (h.minutes || 0) };

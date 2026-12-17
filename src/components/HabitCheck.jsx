@@ -1,6 +1,6 @@
 import { Check, Flame } from 'lucide-react';
 import { useStore } from '../store/store';
-import { doneDates, frequencyLabel, habitStats } from '../lib/habits';
+import { doneDates, frequencyLabel, habitStats, timeLabel } from '../lib/habits';
 import { fmtMinutes, todayISO } from '../lib/dates';
 import { cx } from './ui';
 
@@ -39,7 +39,7 @@ export default function HabitCheck({ habit }) {
       <div className="min-w-0 flex-1">
         <div className={cx('truncate text-sm font-medium', st.doneToday && 'text-zinc-400 line-through')}>{habit.title}</div>
         <div className="truncate text-[11px] text-zinc-500">
-          {[habit.time, habit.minutes ? fmtMinutes(habit.minutes) : null, habit.frequency === 'weekly' ? `${st.thisWeek}/${st.target} cette semaine` : frequencyLabel(habit), goal?.title]
+          {[timeLabel(habit), habit.minutes ? fmtMinutes(habit.minutes) : null, habit.frequency === 'weekly' ? `${st.thisWeek}/${st.target} cette semaine` : frequencyLabel(habit), goal?.title]
             .filter(Boolean)
             .join(' · ')}
         </div>

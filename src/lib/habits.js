@@ -1,10 +1,13 @@
 // Habitudes récurrentes : cochage quotidien, séries (streaks), taux de réussite.
 //
 // Habitude : { id, title, goalId|null, frequency: 'daily'|'days'|'weekly', days: [0..6] (lundi = 0),
-//              timesPerWeek, minutes, time ('HH:MM' ou null), startDate, archived }
+//              timesPerWeek, minutes, time ('HH:MM' ou null = début), endTime ('HH:MM' ou null = fin),
+//              pauses: [{ from, to, label, yearly }], startDate, archived }
+// Pause : période sans l'habitude (dates ISO). yearly = répétée chaque année (comparaison sur MM-JJ,
+// une période peut chevaucher le 31 décembre, ex. 20/12 → 05/01).
 // Cochage : collection habitLogs { id: `${habitId}@${date}`, habitId, date, minutes } —
 // identifiant déterministe : cocher le même jour sur deux appareils ne crée pas de doublon.
-import { addDays, diffDays, parseISO, startOfWeek, timeToMin, todayISO } from './dates';
+import { addDays, diffDays, fmtDate, parseISO, startOfWeek, timeToMin, todayISO } from './dates';
 
 const weekdayOf = (iso) => (parseISO(iso).getDay() + 6) % 7; // 0 = lundi
 
@@ -26,9 +29,56 @@ export function frequencyLabel(h) {
   return d.map((x) => DAY_SHORT[x]).join(', ');
 }
 
+/** La date tombe-t-elle dans cette période de pause ? */
+export function inPause(p, date) {
+  if (!p?.from || !p?.to) return false;
+  if (!p.yearly) return date >= p.from && date <= p.to;
+  const md = date.slice(5);
+  const a = p.from.slice(5);
+  const b = p.to.slice(5);
+  return a <= b ? md >= a && md <= b : md >= a || md <= b;
+}
+
+/** Période de pause en cours à cette date (ou null). */
+export const activePause = (h, date) => (h.pauses || []).find((p) => inPause(p, date)) || null;
+export const isPaused = (h, date) => Boolean(activePause(h, date));
+
+/** Fin de la pause en cours (dernier jour), pour l'affichage « en pause jusqu'au … ». */
+export function pauseEnd(h, date) {
+  let d = date;
+  for (let i = 0; i < 400 && isPaused(h, addDays(d, 1)); i++) d = addDays(d, 1);
+  return d;
+}
+
+export const pauseLabel = (p) =>
+  `${p.label ? `${p.label} : ` : ''}${fmtDate(p.from, { day: 'numeric', month: 'short', ...(p.yearly ? {} : { year: 'numeric' }) })} → ${fmtDate(p.to, {
+    day: 'numeric',
+    month: 'short',
+    ...(p.yearly ? {} : { year: 'numeric' }),
+  })}${p.yearly ? ' (chaque année)' : ''}`;
+
+/** Durée en minutes entre deux heures 'HH:MM' (passage de minuit accepté) ; null si incomplet ou nul. */
+export function spanMinutes(start, end) {
+  if (!start || !end) return null;
+  const m = (timeToMin(end) - timeToMin(start) + 1440) % 1440;
+  return m || null;
+}
+
+/** « 07:00–07:30 » ou « à 07:00 ». */
+export const timeLabel = (h) => (h.time ? (h.endTime ? `${h.time}–${h.endTime}` : `à ${h.time}`) : null);
+
 /** L'habitude est-elle attendue ce jour-là ? (pour « N fois par semaine », n'importe quel jour compte) */
 export const isScheduled = (h, date) =>
-  date >= (h.startDate || '0000') && (h.frequency !== 'days' || (h.days || []).includes(weekdayOf(date)));
+  date >= (h.startDate || '0000') && (h.frequency !== 'days' || (h.days || []).includes(weekdayOf(date))) && !isPaused(h, date);
+
+/** Objectif d'une semaine « N fois » réduit au prorata des jours hors pause (0 = semaine entièrement en pause). */
+function weekNeed(h, ws) {
+  const n = Math.max(1, h.timesPerWeek || 1);
+  if (!h.pauses?.length) return n;
+  let a = 0;
+  for (let i = 0; i < 7; i++) if (!isPaused(h, addDays(ws, i))) a++;
+  return a === 7 ? n : Math.min(a, Math.ceil((n * a) / 7));
+}
 
 /** { habitId: Set(dates cochées) } */
 export function doneDates(logs = []) {
@@ -46,7 +96,6 @@ export function doneDates(logs = []) {
 export function habitStats(h, done = new Set(), today = todayISO()) {
   const start = h.startDate || today;
   if (h.frequency === 'weekly') {
-    const n = Math.max(1, h.timesPerWeek || 1);
     const countWeek = (ws) => {
       let c = 0;
       for (let i = 0; i < 7; i++) if (done.has(addDays(ws, i))) c++;
@@ -54,26 +103,39 @@ export function habitStats(h, done = new Set(), today = todayISO()) {
     };
     const cur = startOfWeek(today);
     const thisWeek = countWeek(cur);
-    let current = thisWeek >= n ? 1 : 0;
+    const curNeed = weekNeed(h, cur);
+    let current = curNeed && thisWeek >= curNeed ? 1 : 0;
     const first = startOfWeek(start);
     for (let ws = addDays(cur, -7); ws >= first; ws = addDays(ws, -7)) {
-      if (countWeek(ws) >= n) current++;
+      const need = weekNeed(h, ws);
+      if (!need) continue; // semaine en pause : ne casse pas la série
+      if (countWeek(ws) >= need) current++;
       else break;
     }
     let best = 0;
     let run = 0;
     for (let ws = first; ws <= cur; ws = addDays(ws, 7)) {
-      if (countWeek(ws) >= n) best = Math.max(best, ++run);
+      const need = weekNeed(h, ws);
+      if (!need) continue;
+      if (countWeek(ws) >= need) best = Math.max(best, ++run);
       else if (ws !== cur) run = 0;
     }
-    const weeks = [];
+    let got = 0;
+    let want = 0;
     for (let k = 1; k <= 4; k++) {
       const ws = addDays(cur, -7 * k);
-      if (addDays(ws, 6) >= start) weeks.push(Math.min(n, countWeek(ws)));
+      const need = weekNeed(h, ws);
+      if (need && addDays(ws, 6) >= start) {
+        got += Math.min(need, countWeek(ws));
+        want += need;
+      }
     }
-    if (thisWeek >= n) weeks.push(n);
-    const rate = weeks.length ? Math.round((weeks.reduce((s, x) => s + x, 0) / (weeks.length * n)) * 100) : null;
-    return { unit: 'semaine', current, best: Math.max(best, current), rate, thisWeek, target: n, doneToday: done.has(today) };
+    if (curNeed && thisWeek >= curNeed) {
+      got += curNeed;
+      want += curNeed;
+    }
+    const rate = want ? Math.round((got / want) * 100) : null;
+    return { unit: 'semaine', current, best: Math.max(best, current), rate, thisWeek, target: curNeed, doneToday: done.has(today) };
   }
 
   let current = 0;
@@ -146,8 +208,9 @@ export function weekHabits(state, weekStart, today = todayISO()) {
         if (h.frequency !== 'weekly' && isScheduled(h, d) && d <= today) target++;
       }
       if (h.frequency === 'weekly') {
+        const need = weekNeed(h, weekStart);
         const elapsed = Math.min(7, diffDays(weekStart, today) + 1);
-        target = elapsed >= 7 ? h.timesPerWeek : Math.min(h.timesPerWeek, Math.ceil((h.timesPerWeek * elapsed) / 7));
+        target = elapsed >= 7 ? need : Math.min(need, Math.ceil((need * elapsed) / 7));
       }
       return { habit: h, hit, target, minutes, rate: target ? Math.min(100, Math.round((hit / target) * 100)) : null };
     });
