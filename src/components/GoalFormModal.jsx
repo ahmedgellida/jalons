@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { GripVertical, Plus, X } from 'lucide-react';
-import { useStore, useUI } from '../store/store';
+import { GripVertical, Loader2, Plus, Sparkles, X } from 'lucide-react';
+import { uid, useStore, useUI } from '../store/store';
+import { AiError, getAiKey, getAiModel, AI_MODELS, looksLikeKey, setAiKey, suggestGoalPlan } from '../lib/ai';
+import { effectiveProtections, weeklyCapacity } from '../lib/capacity';
+import { effectiveHabits } from '../lib/habits';
 import { CATEGORIES, PRIORITIES } from '../lib/constants';
-import { addDays, fmtDate, todayISO } from '../lib/dates';
+import { addDays, fmtDate, fmtMinutes, todayISO } from '../lib/dates';
 import { Button, DurationInput, Field, IconButton, Modal, cx, inputCls } from './ui';
 
 const KINDS = [
@@ -70,6 +73,60 @@ function GoalTasksEditor({ rows, setRows, startDate, deadline }) {
   );
 }
 
+const fmtUsd = (x) => (x == null ? '' : x < 0.01 ? '< 0,01 $' : `${x.toLocaleString('fr-FR', { maximumFractionDigits: 2 })} $`);
+
+/** Proposition de l'assistant IA, modifiable avant création : étapes datées et tâches chiffrées. */
+function AiPlanEditor({ plan, setPlan, startDate, deadline }) {
+  const setM = (i, patch) => setPlan((p) => ({ ...p, milestones: p.milestones.map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
+  const setT = (i, k, patch) => setM(i, { tasks: plan.milestones[i].tasks.map((t, j) => (j === k ? { ...t, ...patch } : t)) });
+  const total = plan.milestones.reduce((s, m) => s + m.tasks.filter((t) => t.recurrence === 'none').reduce((a, t) => a + t.minutes, 0), 0);
+  const REC = { none: '', daily: ' · chaque jour', weekly: ' · chaque semaine' };
+  return (
+    <div className="space-y-2">
+      {plan.summary && <p className="rounded-md bg-violet-50 px-3 py-2 text-xs text-violet-900 dark:bg-violet-500/10 dark:text-violet-200">{plan.summary}</p>}
+      {plan.milestones.map((m, i) => (
+        <div key={m.id} className="rounded-md border border-zinc-200 p-2 dark:border-zinc-800">
+          <div className="flex items-center gap-2">
+            <span className="w-5 text-center text-xs font-semibold text-zinc-400">{i + 1}</span>
+            <input className={cx(inputCls, 'flex-1')} value={m.title} onChange={(e) => setM(i, { title: e.target.value })} aria-label="Titre de l'étape" />
+            <input type="date" className={cx(inputCls, '!w-auto')} value={m.targetDate} min={startDate} max={deadline} onChange={(e) => setM(i, { targetDate: e.target.value })} aria-label="Date cible" />
+            <IconButton title="Retirer l'étape" onClick={() => setPlan((p) => ({ ...p, milestones: p.milestones.filter((_, j) => j !== i) }))}>
+              <X />
+            </IconButton>
+          </div>
+          <ul className="mt-1.5 space-y-1 pl-7">
+            {m.tasks.map((t, k) => (
+              <li key={k} className="flex items-center gap-2 text-xs">
+                <span className="min-w-0 flex-1 truncate text-zinc-700 dark:text-zinc-300" title={t.title}>
+                  {t.title}
+                  <span className="text-zinc-400">{REC[t.recurrence]}</span>
+                </span>
+                <input
+                  type="number"
+                  min="5"
+                  step="5"
+                  className={cx(inputCls, '!w-16 !py-0.5 text-xs')}
+                  value={t.minutes}
+                  onChange={(e) => setT(i, k, { minutes: Math.max(5, Number(e.target.value) || 5) })}
+                  aria-label="Durée en minutes"
+                />
+                <span className="text-zinc-400">min</span>
+                <button type="button" className="text-zinc-400 hover:text-red-600" title="Retirer la tâche" onClick={() => setM(i, { tasks: m.tasks.filter((_, j) => j !== k) })}>
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <p className="text-[11px] text-zinc-400">
+        {plan.milestones.length} étapes · {plan.milestones.reduce((s, m) => s + m.tasks.length, 0)} tâches · ~{fmtMinutes(total)} de travail ponctuel
+        {plan.cost != null ? ` · coût de la proposition : ${fmtUsd(plan.cost)} (${AI_MODELS[plan.modelId]?.label.split(' (')[0] || plan.model})` : ''}
+      </p>
+    </div>
+  );
+}
+
 export default function GoalFormModal({ goal, onClose }) {
   const { state, actions } = useStore();
   const { navigate } = useUI();
@@ -83,6 +140,25 @@ export default function GoalFormModal({ goal, onClose }) {
   );
   const [steps, setSteps] = useState(['', '']);
   const [taskRows, setTaskRows] = useState([]);
+  const [aiPlan, setAiPlan] = useState(null);
+  const [aiState, setAiState] = useState({ busy: false, error: '' });
+  const [keyInput, setKeyInput] = useState('');
+
+  const askAi = async () => {
+    if (!form.title.trim()) return setAiState({ busy: false, error: "Donnez d'abord un titre à l'objectif (et si possible une description)." });
+    if (!getAiKey()) return setAiState({ busy: false, error: 'nokey' });
+    setAiState({ busy: true, error: '' });
+    try {
+      const cap = weeklyCapacity(state.commitments || [], state.settings, undefined, effectiveProtections(state), effectiveHabits(state));
+      const modelId = getAiModel();
+      const res = await suggestGoalPlan(form, { weeklyMinutes: cap.goalMin, existingSteps: steps.map((s) => s.trim()).filter(Boolean) }, { model: modelId });
+      if (!res.milestones.length) throw new AiError('empty', 'Aucune étape proposée : précisez la description et relancez.');
+      setAiPlan({ ...res, modelId, milestones: res.milestones.map((m) => ({ ...m, id: uid() })) });
+      setAiState({ busy: false, error: '' });
+    } catch (err) {
+      setAiState({ busy: false, error: err instanceof AiError && err.code === 'nokey' ? 'nokey' : err.message });
+    }
+  };
   const [error, setError] = useState('');
   const [reason, setReason] = useState('');
   const dateChanged = editing && goal.deadline && form.deadline && form.deadline !== goal.deadline;
@@ -105,6 +181,24 @@ export default function GoalFormModal({ goal, onClose }) {
       if (form.deadline !== goal.deadline)
         for (const t of state.tasks)
           if (t.goalId === goal.id && t.status !== 'done' && t.recurrence !== 'none' && t.until === goal.deadline) actions.updateTask(t.id, { until: form.deadline });
+    } else if (aiPlan?.milestones.length) {
+      const ms = aiPlan.milestones.filter((m) => m.title.trim());
+      id = actions.addGoal(data, ms.map((m) => ({ id: m.id, title: m.title.trim(), targetDate: m.targetDate })));
+      // Tâches proposées : ponctuelles « à programmer » (le plan les placera), récurrentes sur la durée de leur étape.
+      let from = form.startDate > todayISO() ? form.startDate : todayISO();
+      for (const m of ms) {
+        for (const t of m.tasks)
+          actions.addTask({
+            goalId: id,
+            milestoneId: m.id,
+            title: t.title,
+            estimatedMinutes: t.minutes,
+            recurrence: t.recurrence,
+            date: t.recurrence === 'none' ? null : from <= m.targetDate ? from : m.targetDate,
+            until: t.recurrence === 'none' ? null : m.targetDate,
+          });
+        if (addDays(m.targetDate, 1) > from) from = addDays(m.targetDate, 1);
+      }
     } else {
       id = actions.addGoal(data, steps.map((s) => s.trim()).filter(Boolean));
     }
@@ -201,6 +295,62 @@ export default function GoalFormModal({ goal, onClose }) {
         </label>
 
         {!editing && (
+          <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 dark:border-violet-500/30 dark:bg-violet-500/5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <span className="flex-1 text-sm font-medium">Étapes et durées proposées par l'IA</span>
+              <Button size="sm" variant={aiPlan ? 'secondary' : 'primary'} onClick={askAi} disabled={aiState.busy}>
+                {aiState.busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
+                {aiState.busy ? 'Réflexion…' : aiPlan ? 'Nouvelle proposition' : "Proposer avec l'IA"}
+              </Button>
+              {aiPlan && (
+                <Button size="sm" variant="ghost" onClick={() => setAiPlan(null)}>
+                  Abandonner
+                </Button>
+              )}
+            </div>
+            {!aiPlan && !aiState.error && (
+              <p className="mt-1 text-[11px] text-zinc-500">
+                À partir du titre, de la description et des dates, avec votre temps disponible. Utilise votre clé API Anthropic : coût à votre charge (quelques centimes).
+              </p>
+            )}
+            {aiState.error === 'nokey' ? (
+              <div className="mt-2 space-y-1.5 text-xs text-zinc-600 dark:text-zinc-300">
+                <p>
+                  Collez votre clé API Anthropic (créée sur{' '}
+                  <a className="text-indigo-600 hover:underline dark:text-indigo-400" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">
+                    console.anthropic.com
+                  </a>
+                  ). Elle reste sur cet appareil ; modèle et clé se règlent dans Paramètres → Assistant IA.
+                </p>
+                <div className="flex gap-2">
+                  <input type="password" autoComplete="off" className={inputCls} placeholder="sk-ant-…" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} />
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    disabled={!looksLikeKey(keyInput)}
+                    onClick={() => {
+                      setAiKey(keyInput);
+                      setKeyInput('');
+                      askAi();
+                    }}
+                  >
+                    Enregistrer et proposer
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              aiState.error && <p className="mt-2 text-xs text-red-600">{aiState.error}</p>
+            )}
+            {aiPlan && (
+              <div className="mt-3">
+                <AiPlanEditor plan={aiPlan} setPlan={setAiPlan} startDate={form.startDate} deadline={form.deadline} />
+              </div>
+            )}
+          </div>
+        )}
+
+        {!editing && !aiPlan && (
           <div>
             <div className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Découper en étapes</div>
             <div className="space-y-2">

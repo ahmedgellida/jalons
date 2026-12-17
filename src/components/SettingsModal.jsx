@@ -6,6 +6,7 @@ import { downloadBackup, folderPermission, forgetFolder, fsSupported, getFolder,
 import { Button, Field, Modal, inputCls } from './ui';
 import SyncSection from './SyncSection';
 import ReminderSection from './ReminderSection';
+import AiSection from './AiSection';
 
 function BackupSection() {
   const { state, actions } = useStore();
@@ -184,6 +185,8 @@ export default function SettingsModal({ onClose }) {
         <ReminderSection />
 
         <SyncSection />
+
+        <AiSection />
 
         <BackupSection />
 

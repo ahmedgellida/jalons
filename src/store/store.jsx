@@ -536,9 +536,11 @@ export function StoreProvider({ children }) {
     return {
       addGoal: (data, milestoneTitles = []) => {
         const goal = { id: uid(), estimateMode: 'auto', manualEstimateMinutes: 0, autoValidate: true, createdAt: todayISO(), ...data };
-        const milestones = milestoneTitles.map((title, i) => ({
-          id: uid(), goalId: goal.id, order: i, title, description: '', targetDate: goal.deadline, status: 'todo',
-        }));
+        // Étapes : titres simples, ou objets { id?, title, targetDate? } (ex. proposition de l'assistant IA).
+        const milestones = milestoneTitles.map((m, i) => {
+          const o = typeof m === 'string' ? { title: m } : m;
+          return { id: o.id || uid(), goalId: goal.id, order: i, title: o.title, description: '', targetDate: o.targetDate || goal.deadline, status: 'todo' };
+        });
         dispatch({ type: 'goal/add', goal, milestones });
         return goal.id;
       },
