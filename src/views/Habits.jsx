@@ -7,7 +7,7 @@ import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/date
 import { CheckButton } from '../components/HabitCheck';
 import { HABIT_PRESETS } from '../components/HabitFormModal';
 import PauseEditor, { cleanPauses, pausesError } from '../components/PauseEditor';
-import { SCHOOL_CALENDARS, holidayList, schoolCalendarOf, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
+import { HOLIDAY_LABELS, SCHOOL_CALENDARS, holidayList, schoolCalendarOf, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
 import { Button, Card, EmptyState, IconButton, Modal, SectionTitle, cx, inputCls } from '../components/ui';
 
 const WEEKS = 12;
@@ -234,7 +234,7 @@ function HolidaysEditor({ value, onChange }) {
                 <div className="flex items-center gap-2">
                   <input type="checkbox" checked={!off.has(h.key)} onChange={() => toggle(h.key)} aria-label={`Inclure ${h.label}`} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate">
+                    <span className="block">
                       {h.label}
                       {KIND[h.kind] && <span className={cx('ml-1.5 rounded px-1 text-[10px]', KIND[h.kind])}>{h.kind === 'bridge' ? 'pont' : 'vacances'}</span>}
                     </span>
@@ -242,7 +242,11 @@ function HolidaysEditor({ value, onChange }) {
                       {day(h.from)}
                       {h.to !== h.from && ` → ${fmtDate(h.to, { weekday: 'short', day: 'numeric', month: 'short' })}`}
                       {h.religious && (h.confirmed ? ' · date confirmée' : h.shift ? ` · décalée de ${h.shift > 0 ? '+' : ''}${h.shift} j, à confirmer` : ' · date estimée')}
-                      {h.kind === 'school' && (h.edited ? ' · dates modifiées' : h.tentative ? ' · à confirmer' : '')}
+                      {h.kind === 'school' &&
+                        (h.edited
+                          ? ' · dates modifiées'
+                          : `${h.shift ? ` · décalés de ${h.shift > 0 ? '+' : ''}${h.shift} j avec l’Aïd` : ''}${h.tentative ? ' · à confirmer' : h.linked ? ' · confirmés' : ''}`)}
+                      {h.linked && !h.edited && <span className="block text-[11px] text-zinc-400">Suivent l’{HOLIDAY_LABELS[h.linked.split('-')[0]]} des jours fériés (décalage et confirmation)</span>}
                     </span>
                   </span>
                   {!off.has(h.key) && (
@@ -257,12 +261,34 @@ function HolidaysEditor({ value, onChange }) {
                           </button>
                         </>
                       )}
+                      {h.linked && !h.edited && (
+                        <>
+                          {!confirmed.has(h.linked) && (
+                            <>
+                              <button type="button" className={mini} onClick={() => shift(h.linked, -1)} title="Avancer l’Aïd et ses congés d’un jour">
+                                −1 j
+                              </button>
+                              <button type="button" className={mini} onClick={() => shift(h.linked, 1)} title="Retarder l’Aïd et ses congés d’un jour">
+                                +1 j
+                              </button>
+                            </>
+                          )}
+                          <button
+                            type="button"
+                            className={cx(mini, confirmed.has(h.linked) && 'border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300')}
+                            onClick={() => confirm(h.linked)}
+                            title="Confirme la date de l’Aïd et de ses congés"
+                          >
+                            {confirmed.has(h.linked) ? '✓ Confirmée' : 'Date confirmée'}
+                          </button>
+                        </>
+                      )}
                       {h.kind === 'school' && (
                         <button type="button" className={mini} onClick={() => setEditing(editing === h.id ? null : h.id)} title="Modifier les dates">
                           Dates
                         </button>
                       )}
-                      {(h.religious || h.tentative || (h.kind === 'school' && confirmed.has(h.id))) && (
+                      {(h.religious || (!h.linked && (h.tentative || (h.kind === 'school' && confirmed.has(h.id))))) && (
                         <button
                           type="button"
                           className={cx(mini, confirmed.has(h.id) && 'border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300')}

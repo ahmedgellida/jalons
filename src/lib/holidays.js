@@ -78,6 +78,7 @@ export function holidaysForYear(year) {
 // au Maroc du 1er juin 2026 (reprise le lundi : dernier jour de congé le dimanche).
 // Recoupé avec https://agendamaroc.com/vacances-scolaires/2026-2027 (mise à jour du 30/11/2026).
 // tentative : date non officielle (affichée « à confirmer », modifiable, confirmable).
+// linked : fête religieuse dont les congés suivent le décalage et la confirmation (sauf dates modifiées à la main).
 export const SCHOOL_CALENDARS = {
   public: {
     label: 'Enseignement public',
@@ -86,10 +87,10 @@ export const SCHOOL_CALENDARS = {
       { id: 'school-2026-1', from: '2026-10-18', to: '2026-10-25', label: 'Vacances scolaires (1re pause)' },
       { id: 'school-2026-2', from: '2026-12-06', to: '2026-12-13', label: 'Vacances scolaires (2e pause)' },
       { id: 'school-2027-mid', from: '2027-01-24', to: '2027-01-31', label: 'Vacances de mi-année' },
-      { id: 'school-2027-fitr', from: '2027-03-08', to: '2027-03-11', label: 'Congés scolaires de l’Aïd al-Fitr', tentative: true },
+      { id: 'school-2027-fitr', from: '2027-03-08', to: '2027-03-11', label: 'Congés scolaires de l’Aïd al-Fitr', tentative: true, linked: 'fitr-1448' },
       { id: 'school-2027-3', from: '2027-03-21', to: '2027-03-28', label: 'Vacances scolaires (3e pause)' },
       { id: 'school-2027-4', from: '2027-05-09', to: '2027-05-16', label: 'Vacances scolaires (4e pause)' },
-      { id: 'school-2027-adha', from: '2027-05-16', to: '2027-05-18', label: 'Congés scolaires de l’Aïd al-Adha', tentative: true },
+      { id: 'school-2027-adha', from: '2027-05-16', to: '2027-05-18', label: 'Congés scolaires de l’Aïd al-Adha', tentative: true, linked: 'adha-1448' },
       { id: 'school-2027-summer', from: '2027-07-03', to: '2027-09-02', label: "Grandes vacances d'été" },
     ],
   },
@@ -154,10 +155,12 @@ export function holidayList(settings, today = todayISO(), all = false) {
     for (const v of schoolCalendarOf(cfg).items) {
       const e = edits[v.id];
       const ok = e?.from && e?.to && e.to >= e.from;
+      const ls = !ok && v.linked ? cfg.shift?.[v.linked] || 0 : 0;
       out.push({
         ...v,
         ...(ok ? { from: e.from, to: e.to, edited: true } : {}),
-        tentative: Boolean(v.tentative && !ok && !confirmed.has(v.id)),
+        ...(ls ? { from: addDays(v.from, ls), to: addDays(v.to, ls), shift: ls } : {}),
+        tentative: Boolean(v.tentative && !ok && !confirmed.has(v.id) && !(v.linked && confirmed.has(v.linked))),
         key: v.id,
         kind: 'school',
         ...(off.has(v.id) ? { off: true } : {}),
