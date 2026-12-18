@@ -61,6 +61,8 @@ Règles :
 | Santé | 🩺 | vert succès (`emerald`) |
 | Comptabilité | 🧾 | ambre (`amber`) |
 | Finance | 📊 | bleu information (`blue`) |
+| Impôts | 🏛️ | orange |
+| Voiture | 🚗 | sarcelle (`teal`) |
 | Religieux | 🕌 | cyan |
 | Routine | 🔁 | primaire (`indigo`) |
 | Autre | 📌 | gris |

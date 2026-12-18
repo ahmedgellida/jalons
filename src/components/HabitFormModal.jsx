@@ -184,7 +184,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       <form id="habit-form" onSubmit={submit} className="space-y-4">
         <div>
           <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Catégorie</span>
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
             {CATEGORY_ORDER.map((c) => (
               <button
                 key={c}
@@ -225,7 +225,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
             value={f.title}
             onChange={set('title')}
             placeholder={
-              { family: 'Ex. : Anniversaire de Sara, Mariage de Youssef…', health: 'Ex. : Rendez-vous cardiologue…', accounting: 'Ex. : Déclaration TVA de mars…', finance: 'Ex. : Publication des résultats…', religious: 'Ex. : Aïd al-Fitr…', routine: 'Ex. : Lire 20 pages, Sport, Révision…' }[f.category] ||
+              { family: 'Ex. : Anniversaire de Sara, Mariage de Youssef…', health: 'Ex. : Rendez-vous cardiologue…', accounting: 'Ex. : Déclaration TVA de mars…', finance: 'Ex. : Publication des résultats…', taxes: 'Ex. : Taxe d’habitation de la maison…', car: 'Ex. : Visite technique de la Clio…', religious: 'Ex. : Aïd al-Fitr…', routine: 'Ex. : Lire 20 pages, Sport, Révision…' }[f.category] ||
               'Ex. : Renouveler le passeport…'
             }
             autoFocus={!editing}

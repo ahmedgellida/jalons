@@ -498,6 +498,8 @@ const QUICK = [
   ['health', 'doctor'],
   ['accounting', 'vatmonthly'],
   ['finance', 'results'],
+  ['taxes', 'housingtax'],
+  ['car', 'inspection'],
 ];
 const quickDefaults = (category, key) => {
   const t = typesOf(category).find((x) => x.key === key);
@@ -580,7 +582,7 @@ export default function Habits() {
         <div className="max-w-2xl">
           <h1 className="text-2xl font-bold tracking-tight">Événements</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            Famille et amis, santé, comptabilité, finance, fêtes religieuses et routines : chaque événement a sa récurrence (une fois, chaque mois, chaque année…) et son rappel. Un événement avec une heure réserve son créneau : le plan n'y place pas de tâche.
+            Famille et amis, santé, comptabilité, finance, impôts, voiture, fêtes religieuses et routines : chaque événement a sa récurrence (une fois, chaque mois, chaque année…) et son rappel. Un événement avec une heure réserve son créneau : le plan n'y place pas de tâche.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

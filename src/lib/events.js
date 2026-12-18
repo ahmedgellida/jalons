@@ -93,6 +93,37 @@ export const EVENT_CATEGORIES = {
       { key: 'insurance', label: 'Échéance d’assurance', f: 'yearly', e: '🛡️' },
     ],
   },
+  taxes: {
+    label: 'Impôts',
+    emoji: '🏛️',
+    badge: 'bg-orange-50 text-orange-700 ring-orange-200 dark:bg-orange-500/10 dark:text-orange-300 dark:ring-orange-500/30',
+    hint: 'Impôts et taxes de la maison, des locaux, des terrains…',
+    types: [
+      { key: 'housingtax', label: 'Taxe d’habitation (maison)', f: 'yearly', e: '🏠' },
+      { key: 'communaltax', label: 'Taxe de services communaux', f: 'yearly', e: '🏘️' },
+      { key: 'professionaltax', label: 'Taxe professionnelle (locaux)', f: 'yearly', e: '🏢' },
+      { key: 'landtax', label: 'Taxe sur les terrains non bâtis', f: 'yearly', e: '🌍' },
+      { key: 'rentalincome', label: 'Déclaration des revenus fonciers (loyers)', f: 'yearly', e: '🔑' },
+      { key: 'propertytax', label: 'Taxe foncière', f: 'yearly', e: '🏠' },
+      { key: 'taxinstallment', label: 'Échéance d’impôt / acompte', f: 'quarterly', e: '🧮' },
+    ],
+  },
+  car: {
+    label: 'Voiture',
+    emoji: '🚗',
+    badge: 'bg-teal-50 text-teal-700 ring-teal-200 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/30',
+    hint: 'Visite technique, assurance, vignette, entretien…',
+    types: [
+      { key: 'inspection', label: 'Visite technique', f: 'yearly', m: 60, e: '🔧' },
+      { key: 'carinsurance', label: 'Assurance auto', f: 'yearly', e: '🛡️' },
+      { key: 'vignette', label: 'Vignette', f: 'yearly', e: '🏷️' },
+      { key: 'service', label: 'Vidange / entretien', f: 'once', m: 60, e: '🛢️' },
+      { key: 'tyres', label: 'Pneus', f: 'once', e: '🛞' },
+      { key: 'license', label: 'Renouvellement du permis', f: 'once', e: '🪪' },
+      { key: 'registration', label: 'Carte grise', f: 'once', e: '📄' },
+      { key: 'carloan', label: 'Échéance de crédit / leasing auto', f: 'monthly', e: '🏦' },
+    ],
+  },
   religious: {
     label: 'Religieux',
     emoji: '🕌',
@@ -108,7 +139,7 @@ export const EVENT_CATEGORIES = {
     types: [],
   },
 };
-export const CATEGORY_ORDER = ['family', 'health', 'accounting', 'finance', 'religious', 'routine', 'other'];
+export const CATEGORY_ORDER = ['family', 'health', 'accounting', 'finance', 'taxes', 'car', 'religious', 'routine', 'other'];
 
 const WEEKLY_RITES = {
   islam: { key: 'jumua', label: 'Prière du vendredi', f: 'days', days: [4], e: '🕌', m: 60, time: '13:00' },
