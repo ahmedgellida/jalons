@@ -1,4 +1,4 @@
-import { CalendarDays, Menu, Plus, Repeat, Sun, Target } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Menu, Plus, Repeat, Sun, Target } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { todayISO } from '../lib/dates';
 import { cx } from './ui';
@@ -47,7 +47,10 @@ export function BottomNav({ onMore }) {
   );
 }
 
-/** Bouton « + » flottant : ajout rapide d'une tâche (aujourd'hui sur l'écran Aujourd'hui). */
+/**
+ * Boutons « + » flottants : ajout rapide d'une tâche (aujourd'hui sur l'écran Aujourd'hui) et, juste au-dessus,
+ * d'un événement (sauf sur la page Événements, où le bouton principal crée déjà un événement).
+ */
 export function Fab() {
   const { state } = useStore();
   const { route, openModal } = useUI();
@@ -59,6 +62,18 @@ export function Fab() {
   };
   const label = route.view === 'goals' ? 'Nouvel objectif' : route.view === 'habits' ? 'Nouvel événement' : 'Nouvelle tâche';
   return (
+    <>
+    {route.view !== 'habits' && (
+      <button
+        type="button"
+        onClick={() => openModal('habit')}
+        aria-label="Nouvel événement"
+        title="Nouvel événement"
+        className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition-transform hover:bg-indigo-500 active:scale-95 lg:bottom-[6.5rem] lg:right-6 bottom-[calc(9.25rem+env(safe-area-inset-bottom))]"
+      >
+        <CalendarPlus className="h-6 w-6" />
+      </button>
+    )}
     <button
       type="button"
       onClick={add}
@@ -68,5 +83,6 @@ export function Fab() {
     >
       <Plus className="h-6 w-6" />
     </button>
+    </>
   );
 }

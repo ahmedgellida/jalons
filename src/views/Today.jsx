@@ -193,7 +193,12 @@ export default function Today() {
       {/* Événements du jour */}
       {habits.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-zinc-700 dark:text-zinc-200">Événements</h2>
+          <h2 className="mb-2 flex items-center justify-between text-sm font-semibold text-zinc-700 dark:text-zinc-200">
+            Événements
+            <button type="button" className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400" onClick={() => navigate('habits')}>
+              Tout voir
+            </button>
+          </h2>
           <div className="flex flex-wrap gap-2">
             {habits.map((h) => {
               const d = habitDone(h);
@@ -231,6 +236,9 @@ export default function Today() {
         </Button>
         <Button size="sm" variant="ghost" onClick={addTask}>
           <CalendarPlus className="h-4 w-4" /> Ajouter une tâche aujourd'hui
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => navigate('habits')}>
+          <Repeat className="h-4 w-4" /> Mes événements
         </Button>
       </div>
     </div>
@@ -311,7 +319,8 @@ function TimelineRow({ row, now, color, goal, done, active, onToggle, onStart })
       </div>
     );
   }
-  const title = row.task ? row.task.title : `${eventEmoji(row.habit)} ${row.habit.title}`;
+  // Emoji du type (pas l'emoji générique des routines, déjà signalées par l'icône de répétition).
+  const title = row.task ? row.task.title : categoryOf(row.habit) === 'routine' && !row.habit.kind ? row.habit.title : `${eventEmoji(row.habit)} ${row.habit.title}`;
   const tag = row.task ? goal?.title : [EVENT_CATEGORIES[categoryOf(row.habit)].label, row.habit.minutes ? fmtMinutes(row.habit.minutes) : null].filter(Boolean).join(' · ');
   const extra = row.task ? fmtMinutes(row.task.estimatedMinutes) : null;
   return (

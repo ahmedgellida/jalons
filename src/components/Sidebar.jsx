@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, ClipboardCheck, Repeat, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, SunMedium, Target } from 'lucide-react';
+import { BarChart3, CalendarDays, ClipboardCheck, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, SunMedium, Target } from 'lucide-react';
 import { useGoalColor } from '../lib/useGoalColor';
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
@@ -13,7 +13,7 @@ const NAV = [
   { view: 'dashboard', label: "Vue d'ensemble", icon: LayoutDashboard },
   { view: 'goals', label: 'Objectifs', icon: Target },
   { view: 'planner', label: 'Planning', icon: CalendarDays },
-  { view: 'habits', label: 'Événements', icon: Repeat },
+  // Événements : retirés du menu (bouton « + » flottant « Nouvel événement », lien « Mes événements » sur Aujourd'hui).
   { view: 'capacity', label: 'Temps disponible', icon: Hourglass },
   { view: 'plan', label: 'Plan long terme', icon: Route },
   { view: 'review', label: 'Revue hebdo', icon: ClipboardCheck },

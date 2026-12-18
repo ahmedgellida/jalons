@@ -281,7 +281,7 @@ export default function Dashboard() {
                   Événements du jour · {todayHabits.filter((h) => habitDone[h.id]?.has(T)).length}/{todayHabits.length}
                 </span>
                 <button type="button" className="font-medium normal-case tracking-normal text-indigo-600 hover:underline dark:text-indigo-400" onClick={() => navigate('habits')}>
-                  Toutes
+                  Tous
                 </button>
               </h3>
               <div className="grid gap-2 sm:grid-cols-2">
