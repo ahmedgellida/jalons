@@ -39,7 +39,7 @@ export function AccountChip({ className }) {
       type="button"
       onClick={() => openModal('account')}
       title={`Mon compte${cfg.email ? ` (${cfg.email})` : ''}`}
-      className={cx('flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1 pl-1 pr-3 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800', className)}
+      className={cx('flex items-center gap-2 rounded-full border border-zinc-200 bg-white p-1 text-sm sm:pr-3 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800', className)}
     >
       <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-indigo-600 text-xs font-bold text-white">
         {initialOf(name)}
@@ -50,7 +50,8 @@ export function AccountChip({ className }) {
           )}
         />
       </span>
-      <span className="max-w-[9rem] truncate font-medium">{name || 'Mon compte'}</span>
+      {/* Téléphone : l'initiale suffit, le nom est déjà dans « Bonsoir, … ». */}
+      <span className="hidden max-w-[9rem] truncate font-medium sm:inline">{name || 'Mon compte'}</span>
       {st.state === 'syncing' && <RefreshCw className="h-3 w-3 animate-spin text-indigo-500" />}
       {st.state === 'error' && <CloudOff className="h-3 w-3 text-red-500" />}
     </button>

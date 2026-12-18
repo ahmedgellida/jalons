@@ -87,7 +87,7 @@ function CommitChips({ date, compact = false }) {
   const add = (c) =>
     openModal('task', { defaults: { date, startTime: c.start, anchor: 'commitment', commitmentId: c.id, estimatedMinutes: Math.min(60, c.minutes) } });
   return (
-    <div className={cx(compact ? 'mb-1.5 space-y-0.5 px-1' : 'flex flex-wrap gap-1')}>
+    <div className={cx(compact ? 'mb-1.5 flex flex-wrap gap-1 px-1 md:block md:space-y-0.5' : 'flex flex-wrap gap-1')}>
       {list.map((c) => {
         const used = anchorDayLoad(state, 'commitment', c.id, date);
         const over = used > c.minutes;
@@ -95,7 +95,9 @@ function CommitChips({ date, compact = false }) {
           <div
             key={c.id}
             className={cx(
-              'flex max-w-full items-center rounded border border-dashed bg-white/70 text-[10px] font-medium text-zinc-600 dark:bg-zinc-900/60 dark:text-zinc-300',
+              'flex max-w-full items-center rounded border border-dashed bg-white/70 font-medium',
+              compact ? 'text-[11px] md:text-[10px]' : 'text-[10px]',
+              'text-zinc-600 dark:bg-zinc-900/60 dark:text-zinc-300',
               over ? 'border-red-400 dark:border-red-500/60' : 'border-zinc-300 dark:border-zinc-700'
             )}
           >
@@ -702,9 +704,10 @@ function WeekView({ days, onPickDay }) {
   const { keep } = useFilter();
   const T = todayISO();
   return (
-    <div className="overflow-x-auto">
+    <div className="md:overflow-x-auto">
       <WeekFill days={days} />
-      <div className="grid min-w-[840px] grid-cols-7 gap-2">
+      {/* Téléphone : jours empilés en pleine largeur ; écran large : 7 colonnes. */}
+      <div className="grid gap-2 md:min-w-[840px] md:grid-cols-7">
         {days.map((d) => {
           const tasks = state.tasks.filter((t) => t.date === d && keep(t)).sort(byTime);
           const load = tasks.reduce((s, t) => s + t.estimatedMinutes, 0);
@@ -714,12 +717,16 @@ function WeekView({ days, onPickDay }) {
               key={d}
               date={d}
               className={cx(
-                'flex min-h-80 flex-col rounded-xl border p-2 transition',
+                'flex flex-col rounded-xl border p-2 transition md:min-h-80',
                 isToday ? 'border-indigo-300 bg-indigo-50/40 dark:border-indigo-500/40 dark:bg-indigo-500/5' : 'border-zinc-200 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-900/40'
               )}
             >
               <button type="button" onClick={() => onPickDay(d)} className="mb-2 flex items-baseline justify-between px-1 text-left">
-                <span className="text-xs font-medium capitalize text-zinc-500">{fmtDate(d, { weekday: 'short' })}</span>
+                <span className="text-xs font-medium capitalize text-zinc-500">
+                  <span className="md:hidden">{fmtDate(d, { weekday: 'long' })}</span>
+                  <span className="hidden md:inline">{fmtDate(d, { weekday: 'short' })}</span>
+                  {isToday && <span className="ml-1.5 text-indigo-600 md:hidden dark:text-indigo-400">· aujourd’hui</span>}
+                </span>
                 <span className={cx('text-lg font-semibold tabular-nums', isToday && 'text-indigo-600 dark:text-indigo-400')}>{fmtDate(d, { day: 'numeric' })}</span>
               </button>
               <ProtectedChips date={d} compact />

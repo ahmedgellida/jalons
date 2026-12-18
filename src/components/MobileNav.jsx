@@ -1,4 +1,5 @@
-import { CalendarPlus, Plus, Target } from 'lucide-react';
+import { useState } from 'react';
+import { CalendarPlus, ListPlus, Plus, Target } from 'lucide-react';
 import { NAV } from './Sidebar';
 import { useStore, useUI } from '../store/store';
 import { todayISO } from '../lib/dates';
@@ -36,13 +37,15 @@ export function BottomNav() {
 }
 
 /**
- * Boutons « + » flottants, empilés en bas à droite : le principal (tâche ; objectif sur la page Objectifs,
- * événement sur la page Événements) et, au-dessus, « Nouvel événement » et « Nouvel objectif »
- * (masqués quand le bouton principal fait déjà la même chose).
+ * Boutons « + » flottants.
+ * Ordinateur : empilés en bas à droite — le principal (tâche ; objectif sur la page Objectifs,
+ * événement sur la page Événements) et, au-dessus, « Nouvel événement » et « Nouvel objectif ».
+ * Téléphone : un seul « + » qui ouvre un petit menu (choix écrits en clair), pour ne pas cacher le contenu.
  */
 export function Fab() {
   const { state } = useStore();
   const { route, openModal } = useUI();
+  const [open, setOpen] = useState(false);
   if (state.activeTimer) return null; // le chronomètre occupe déjà ce coin
   const add = () => {
     if (route.view === 'goals') return openModal('goal');
@@ -56,19 +59,52 @@ export function Fab() {
   ].filter(Boolean);
   const btn =
     'pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition-transform hover:bg-indigo-500 active:scale-95';
+  const menu = [{ key: 'main', label, icon: ListPlus, run: add }, ...extras.map((e) => ({ ...e, run: () => openModal(e.key) }))];
+  const pick = (run) => {
+    setOpen(false);
+    run();
+  };
   return (
-    <div className="pointer-events-none fixed right-4 z-30 flex flex-col-reverse gap-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 lg:right-6">
-      <button type="button" onClick={add} aria-label={label} title={label} className={btn}>
-        <Plus className="h-6 w-6" />
-      </button>
-      {extras.map(({ key, label: l, icon: Icon }) => (
-        <button key={key} type="button" onClick={() => openModal(key)} aria-label={l} title={l} className={btn}>
-          <span className="relative">
-            <Icon className="h-6 w-6" />
-            {key === 'goal' && <Plus className="absolute -right-2 -top-2 h-3.5 w-3.5 rounded-full bg-indigo-600 stroke-[3]" />}
-          </span>
+    <>
+      {/* Téléphone */}
+      {open && <button type="button" aria-label="Fermer le menu" onClick={() => setOpen(false)} className="fixed inset-0 z-30 bg-zinc-900/30 backdrop-blur-[1px] lg:hidden" />}
+      <div className="fixed right-4 z-30 flex flex-col items-end gap-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:hidden">
+        {open &&
+          menu.map(({ key, label: l, icon: Icon, run }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => pick(run)}
+              className="flex items-center gap-2 rounded-full bg-white py-2.5 pl-4 pr-3 text-sm font-medium text-zinc-800 shadow-lg ring-1 ring-zinc-200 active:scale-95 dark:bg-zinc-800 dark:text-zinc-100 dark:ring-zinc-700"
+            >
+              {l}
+              <Icon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+            </button>
+          ))}
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-label={open ? 'Fermer' : 'Ajouter'}
+          aria-expanded={open}
+          className={cx(btn, 'h-12 w-12')}
+        >
+          <Plus className={cx('h-6 w-6 transition-transform', open && 'rotate-45')} />
         </button>
-      ))}
-    </div>
+      </div>
+      {/* Ordinateur */}
+      <div className="pointer-events-none fixed bottom-6 right-6 z-30 hidden flex-col-reverse gap-4 lg:flex">
+        <button type="button" onClick={add} aria-label={label} title={label} className={btn}>
+          <Plus className="h-6 w-6" />
+        </button>
+        {extras.map(({ key, label: l, icon: Icon }) => (
+          <button key={key} type="button" onClick={() => openModal(key)} aria-label={l} title={l} className={btn}>
+            <span className="relative">
+              <Icon className="h-6 w-6" />
+              {key === 'goal' && <Plus className="absolute -right-2 -top-2 h-3.5 w-3.5 rounded-full bg-indigo-600 stroke-[3]" />}
+            </span>
+          </button>
+        ))}
+      </div>
+    </>
   );
 }
