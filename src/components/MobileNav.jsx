@@ -1,4 +1,4 @@
-import { CalendarDays, CalendarPlus, Menu, Plus, Repeat, Sun, Target } from 'lucide-react';
+import { CalendarDays, CalendarPlus, Menu, Plus, Sun, Target } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { todayISO } from '../lib/dates';
 import { cx } from './ui';
@@ -7,7 +7,7 @@ const TABS = [
   { view: 'today', label: "Aujourd'hui", icon: Sun },
   { view: 'planner', label: 'Planning', icon: CalendarDays },
   { view: 'goals', label: 'Objectifs', icon: Target, also: ['goal'] },
-  { view: 'habits', label: 'Événements', icon: Repeat },
+  // Événements : accessibles par le bouton flottant « Nouvel événement » et « Mes événements » sur Aujourd'hui.
 ];
 
 /** Barre d'onglets du bas (téléphone). « Plus » ouvre le menu complet. */
@@ -16,7 +16,7 @@ export function BottomNav({ onMore }) {
   const inTabs = TABS.some((t) => t.view === route.view || t.also?.includes(route.view));
   return (
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/95">
-      <div className="mx-auto grid max-w-lg grid-cols-5">
+      <div className="mx-auto grid max-w-lg grid-cols-4">
         {TABS.map(({ view, label, icon: Icon, also }) => {
           const active = route.view === view || also?.includes(route.view);
           return (
