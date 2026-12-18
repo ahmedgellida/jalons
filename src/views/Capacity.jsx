@@ -508,6 +508,15 @@ export default function Capacity() {
               <Field label="Pause entre deux tâches (min)" hint="Laissée par « Remplir » entre deux tâches placées dans une activité ou un événement.">
                 <input type="number" min="0" max="60" step="5" className={inputCls} value={settings.fillGap ?? 5} onChange={setSetting('fillGap', true)} />
               </Field>
+              <label className="col-span-2 flex cursor-pointer items-start gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
+                <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={Boolean(settings.autoFill)} onChange={(e) => actions.updateSettings({ autoFill: e.target.checked })} />
+                <span>
+                  <span className="font-medium">Remplir automatiquement chaque matin</span>
+                  <span className="block text-xs text-zinc-500">
+                    À la première ouverture de la journée, les activités et événements qui ont l'option « Remplissage par des tâches élémentaires » reçoivent vos tâches à programmer (à partir de l'heure actuelle). Un bandeau permet d'annuler.
+                  </span>
+                </span>
+              </label>
             </div>
             <Field label={`Part du temps libre consacrée aux objectifs : ${settings.allocationPct} %`} hint="Le reste est préservé pour le repos, les imprévus et les loisirs.">
               <input

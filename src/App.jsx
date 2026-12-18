@@ -5,6 +5,7 @@ import TopNav, { SyncIndicator } from './components/Sidebar';
 import InstallApp from './components/InstallApp';
 import TimerWidget from './components/TimerWidget';
 import BackupBanner from './components/BackupBanner';
+import AutoFillBanner from './components/AutoFillBanner';
 import SyncManager from './components/SyncManager';
 import PushScheduler from './components/PushScheduler';
 import ReminderManager from './components/ReminderManager';
@@ -155,6 +156,7 @@ export default function App() {
             <div className="-mx-3 mb-2 max-w-sm lg:hidden">
               <InstallApp />
             </div>
+            <AutoFillBanner />
             <AlertStack>
               <AlertsBanner />
               <MissedAlertsBanner />

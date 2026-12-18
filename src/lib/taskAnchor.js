@@ -348,3 +348,99 @@ export function commitmentWeeklyReal(state, weeks = 8, ref = todayISO()) {
   }
   return { rows, ids: [...ids] };
 }
+
+/** Minutes disponibles de chaque activité obligatoire sur [from, to] (créneau de chaque jour où elle a lieu). */
+export function commitmentCapacity(state, from, to) {
+  const out = {};
+  for (let d = from; d <= to; d = addDays(d, 1)) {
+    for (const c of state.commitments || []) {
+      const p = anchorPeriod(state, { anchor: 'commitment', commitmentId: c.id, date: d });
+      if (p?.window) out[c.id] = (out[c.id] || 0) + (p.window.b - p.window.a);
+    }
+  }
+  return out;
+}
+
+/** Plage [premier, dernier jour] d'un mois « AAAA-MM ». */
+export function monthRange(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return [`${ym}-01`, `${ym}-${String(last).padStart(2, '0')}`];
+}
+
+/**
+ * Remplissage automatique d'une journée : toutes les activités et tous les événements qui ont l'option,
+ * dans l'ordre de leur heure de début. Renvoie un plan unique { moves, updates, adds, undo, items }.
+ */
+export function autoFillDay(state, date, { from = 0, keep } = {}) {
+  const items = [];
+  for (const c of state.commitments || []) {
+    if (!fillAllowed(c, 'commitment')) continue;
+    const p = anchorPeriod(state, { anchor: 'commitment', commitmentId: c.id, date });
+    if (p?.window && p.window.b > from) items.push({ kind: 'commitment', id: c.id, title: c.title, at: p.window.a });
+  }
+  for (const h of state.habits || []) {
+    if (h.archived || !fillAllowed(h, 'habit')) continue;
+    const p = anchorPeriod(state, { anchor: 'habit', habitId: h.id, date });
+    if (p?.window && p.window.b > from) items.push({ kind: 'habit', id: h.id, title: h.title, at: p.window.a });
+  }
+  items.sort((a, b) => a.at - b.at);
+  const plan = { moves: [], updates: [], adds: [], undo: { patches: {}, removeIds: [] }, items: [] };
+  let tasks = state.tasks || [];
+  for (const it of items) {
+    const r = fillAnchor({ ...state, tasks }, it.kind, it.id, date, { from, keep });
+    if (!r.moves.some((m) => !m.left)) continue;
+    plan.items.push({ ...it, count: r.moves.filter((m) => !m.left).length });
+    const addIds = new Set(plan.adds.map((x) => x.id));
+    for (const u of r.updates) {
+      if (addIds.has(u.id)) {
+        // Partie restante d'un remplissage précédent, placée à son tour : on complète la tâche créée.
+        const i = plan.adds.findIndex((x) => x.id === u.id);
+        plan.adds[i] = { ...plan.adds[i], ...u.patch };
+      } else {
+        const j = plan.updates.findIndex((x) => x.id === u.id);
+        if (j >= 0) plan.updates[j] = { id: u.id, patch: { ...plan.updates[j].patch, ...u.patch } };
+        else plan.updates.push(u);
+      }
+    }
+    plan.adds.push(...r.adds);
+    for (const [id, p] of Object.entries(r.undo.patches)) if (!addIds.has(id) && !plan.undo.patches[id]) plan.undo.patches[id] = p;
+    plan.undo.removeIds.push(...r.undo.removeIds);
+    plan.moves.push(...r.moves.map((m) => ({ ...m, item: it.title })));
+    // État simulé pour l'élément suivant.
+    const up = Object.fromEntries(r.updates.map((u) => [u.id, u.patch]));
+    tasks = [...tasks.map((t) => (up[t.id] ? { ...t, ...up[t.id] } : t)), ...r.adds];
+  }
+  // Renumérote les sessions de chaque tâche d'origine (« (k/n) » sur toute la journée) et refait l'aperçu.
+  const addById = Object.fromEntries(plan.adds.map((x) => [x.id, x]));
+  const rootOf = (id) => {
+    let r = id;
+    while (addById[r]?.splitOf) r = addById[r].splitOf;
+    return r;
+  };
+  const orig = Object.fromEntries((state.tasks || []).map((t) => [t.id, t]));
+  const spentOn = {};
+  for (const e of state.timeEntries || []) spentOn[e.taskId] = (spentOn[e.taskId] || 0) + (Number(e.minutes) || 0);
+  const groups = {};
+  for (const u of plan.updates) (groups[u.id] ||= []).push({ obj: u.patch, est: u.patch.estimatedMinutes ?? orig[u.id]?.estimatedMinutes, isUpdate: true });
+  for (const x of plan.adds) (groups[rootOf(x.id)] ||= []).push({ obj: x, est: x.estimatedMinutes });
+  const itemTitle = (o) =>
+    o.anchor === 'habit' ? (state.habits || []).find((h) => h.id === o.habitId)?.title : (state.commitments || []).find((c) => c.id === o.commitmentId)?.title;
+  plan.moves = [];
+  for (const [rid, parts] of Object.entries(groups)) {
+    const t = orig[rid];
+    if (!t) continue;
+    parts.sort((x, y) => (x.obj.date || '9999').localeCompare(y.obj.date || '9999') || (x.obj.startTime || '').localeCompare(y.obj.startTime || '') || (y.isUpdate ? 1 : 0) - (x.isUpdate ? 1 : 0));
+    const n = parts.length;
+    const base = baseOf(t.title);
+    parts.forEach((p, i) => {
+      if (n > 1) p.obj.title = `${base} (${i + 1}/${n})`;
+      if (p.obj.notes && /^Partie \d+\/\d+ de/.test(p.obj.notes)) p.obj.notes = `Partie ${i + 1}/${n} de « ${base} ».`;
+      // Partie 1 (tâche d'origine) : son estimation inclut le temps déjà passé.
+      const minutes = Math.max(0, (Number(p.est) || 0) - (p.isUpdate ? spentOn[rid] || 0 : 0));
+      plan.moves.push({ taskId: rid, title: n > 1 ? p.obj.title : t.title, date: p.obj.date || null, startTime: p.obj.startTime || null, minutes, left: !p.obj.date, item: itemTitle(p.obj) });
+    });
+  }
+  plan.moves.sort((x, y) => (x.date || '9999').localeCompare(y.date || '9999') || (x.startTime || '').localeCompare(y.startTime || ''));
+  return plan;
+}

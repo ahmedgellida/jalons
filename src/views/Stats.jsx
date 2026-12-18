@@ -5,7 +5,7 @@ import {
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore, useUI } from '../store/store';
 import { WEEKDAYS } from '../lib/constants';
-import { commitmentTimeStats, commitmentWeeklyReal } from '../lib/taskAnchor';
+import { commitmentCapacity, commitmentTimeStats, commitmentWeeklyReal, monthRange } from '../lib/taskAnchor';
 import { addDays, fmtDate, fmtMinutes, parseISO, todayISO } from '../lib/dates';
 import { OTHER_COLOR, chartTheme, goalColor, seriesColor } from '../lib/chartColors';
 import { addMonths, monthInsights, monthLabel, monthOf, monthStats, monthTrend, ramadanReport } from '../lib/stats';
@@ -163,8 +163,13 @@ export default function Stats() {
   const prev = useMemo(() => monthStats(state, idx, addMonths(ym, -1), T), [state, idx, ym, T]);
   const trend = useMemo(() => monthTrend(state, idx, ym, 6, T), [state, idx, ym, T]);
   const tips = monthInsights(m, prev, state, idx);
-  const cstats = useMemo(() => commitmentTimeStats(state, `${ym}-01`, `${ym}-31`), [state, ym]);
-  const commitRows = (state.commitments || []).filter((c) => cstats[c.id]).map((c) => ({ c, ...cstats[c.id] }));
+  const cstats = useMemo(() => commitmentTimeStats(state, ...monthRange(ym)), [state, ym]);
+  const ccap = useMemo(() => commitmentCapacity(state, ...monthRange(ym)), [state.commitments, state.settings, ym]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Toutes les activités sauf le sommeil : part de leur temps occupée par des tâches (prévu) et réellement chronométrée.
+  const commitRows = (state.commitments || [])
+    .filter((c) => c.type !== 'sleep' && (ccap[c.id] || cstats[c.id]))
+    .map((c) => ({ c, capacity: ccap[c.id] || 0, planned: 0, real: 0, tasks: 0, done: 0, ...cstats[c.id] }));
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
   const [tableC, setTableC] = useState(false);
   const weekly = useMemo(() => commitmentWeeklyReal(state, 8, T), [state, T]);
   // Couleur selon l'ordre de l'activité dans la liste (jamais selon son rang dans le graphique).
@@ -455,22 +460,31 @@ export default function Stats() {
           )}
           {commitRows.length > 0 && (
           <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
-            {commitRows.map(({ c, planned, real, tasks, done }) => (
-              <div key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: commitColor[c.id] }} />
-                <span className="min-w-0 flex-1 truncate font-medium">{c.title}</span>
-                <span className="text-xs tabular-nums text-zinc-500" title="Temps réel mesuré au chronomètre / temps prévu des tâches rattachées">
-                  {fmtMinutes(real) || '0 min'} réel / {fmtMinutes(planned) || '0 min'} prévu · {done}/{tasks} tâche{tasks > 1 ? 's' : ''}
-                </span>
-                <div className="min-w-16 flex-1 sm:w-28 sm:flex-none">
-                  <ProgressBar value={planned ? Math.round((real / planned) * 100) : 0} size="sm" barClass={real > planned ? 'bg-amber-500' : 'bg-zinc-400 dark:bg-zinc-500'} />
+            {commitRows.map(({ c, capacity, planned, real, tasks, done }) => (
+              <div key={c.id} className="px-4 py-3 text-sm">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: commitColor[c.id] }} />
+                  <span className="min-w-0 flex-1 truncate font-medium">{c.title}</span>
+                  <span className="text-xs tabular-nums text-zinc-500">
+                    {fmtMinutes(capacity) || '0 min'} dans le mois · {done}/{tasks} tâche{tasks > 1 ? 's' : ''} terminée{tasks > 1 ? 's' : ''}
+                  </span>
                 </div>
-                <span className="w-12 text-right text-xs font-semibold tabular-nums">{planned ? `${Math.round((real / planned) * 100)} %` : '—'}</span>
+                <div className="mt-2 grid grid-cols-[4.5rem_1fr_3rem] items-center gap-x-2 gap-y-1.5 pl-5 text-xs">
+                  <span className="text-zinc-500">Prévu</span>
+                  <ProgressBar value={pct(planned, capacity)} size="sm" barClass="bg-zinc-400 dark:bg-zinc-500" />
+                  <span className="text-right font-semibold tabular-nums" title={`${fmtMinutes(planned) || '0 min'} de tâches prévues`}>{pct(planned, capacity)} %</span>
+                  <span className="text-zinc-500">Réel</span>
+                  <ProgressBar value={pct(real, capacity)} size="sm" barClass="bg-indigo-500" />
+                  <span className="text-right font-semibold tabular-nums" title={`${fmtMinutes(real) || '0 min'} chronométrées`}>{pct(real, capacity)} %</span>
+                </div>
+                <p className="mt-1 pl-5 text-[11px] tabular-nums text-zinc-400">
+                  {fmtMinutes(planned) || '0 min'} de tâches prévues · {fmtMinutes(real) || '0 min'} chronométrées
+                </p>
               </div>
             ))}
           </Card>
           )}
-          <p className="text-[11px] text-zinc-400">Tâches « à faire pendant » une activité obligatoire : temps du chronomètre comparé à l'estimation.</p>
+          <p className="text-[11px] text-zinc-400">Part du temps de chaque activité (sommeil exclu) occupée par des tâches « à faire pendant » : prévue (estimations) et réelle (chronomètre).</p>
         </section>
       )}
 
