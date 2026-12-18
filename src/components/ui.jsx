@@ -146,19 +146,20 @@ export function Modal({ open, onClose, title, children, footer, width = 'max-w-l
         role="dialog"
         aria-modal="true"
         className={cx(
-          'relative flex max-h-[92vh] w-full flex-col rounded-t-2xl border border-zinc-200 bg-white shadow-2xl sm:rounded-2xl dark:border-zinc-800 dark:bg-zinc-900',
+          // Téléphone : plein écran (boutons du bas toujours visibles) ; plus grand : fenêtre centrée.
+          'relative flex h-[100dvh] w-full flex-col bg-white shadow-2xl sm:h-auto sm:max-h-[92vh] sm:rounded-2xl sm:border sm:border-zinc-200 dark:bg-zinc-900 sm:dark:border-zinc-800',
           width
         )}
       >
-        <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
-          <h3 className="text-sm font-semibold">{title}</h3>
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-100 px-5 pb-3.5 pt-[max(0.875rem,env(safe-area-inset-top))] sm:pt-3.5 dark:border-zinc-800">
+          <h3 className="text-base font-semibold sm:text-sm">{title}</h3>
           <IconButton title="Fermer" onClick={onClose}>
             <X />
           </IconButton>
         </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
         {footer && (
-          <div className="safe-bottom flex justify-end gap-2 border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">{footer}</div>
+          <div className="safe-bottom flex shrink-0 justify-end gap-2 border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">{footer}</div>
         )}
       </div>
     </div>

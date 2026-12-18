@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useGoalColor } from '../lib/useGoalColor';
-import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat, Lock, Wand2, Undo2, CalendarCheck } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat, Lock, Wand2, Undo2, CalendarCheck } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, COMMITMENT_TYPES, TASK_STATUS } from '../lib/constants';
@@ -10,7 +10,7 @@ import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeTo
 import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
 import { goalColor } from '../lib/chartColors';
-import { setTouchDropHandler, touchDragProps } from '../lib/touchDrag';
+import { isTouchDragging, setTouchDropHandler, touchDragProps } from '../lib/touchDrag';
 import { datedEventsByDate, dayHabits, frequencyLabel, habitDayRate, habitDays, timeLabel } from '../lib/habits';
 import { eventEmoji } from '../lib/events';
 import { holidayList, holidaysOf } from '../lib/holidays';
@@ -74,6 +74,17 @@ function useDayCommitments(date) {
   const { state } = useStore();
   const sel = useContext(CommitCtx);
   return commitmentsForDay(state.commitments || [], date, state.settings, sel);
+}
+
+const MODE_PHONE = 'stepstime-planner-mode-phone';
+const isPhone = () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches;
+/** Un glissement horizontal change de période, sauf s'il part d'un champ ou d'une zone qui défile horizontalement. */
+function swipeAllowed(target, root) {
+  for (let n = target; n && n !== root; n = n.parentElement) {
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) || n.isContentEditable) return false;
+    if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return false;
+  }
+  return true;
 }
 
 const commitRange = (c) => `${c.start}–${c.end}${c.overnight ? ' (+1 j)' : ''}`;
@@ -484,7 +495,8 @@ function DayBlock({ b, tasks, onAdd, onFill }) {
           <div className="space-y-1.5 border-t border-dashed border-zinc-300 p-2 dark:border-zinc-700">
             {tasks.map((t) => (
               <div key={t.id} className="flex gap-2">
-                <div className="w-11 shrink-0 pt-2.5 text-right text-[11px] tabular-nums">
+                {/* Téléphone : l'heure est déjà dans la ligne de la tâche ; on garde la largeur pour le titre. */}
+                <div className="hidden w-11 shrink-0 pt-2.5 text-right text-[11px] tabular-nums sm:block">
                   <div className="font-semibold text-zinc-700 dark:text-zinc-200">{t.startTime}</div>
                   <div className="text-zinc-400">{minToTime((timeToMin(t.startTime) + t.estimatedMinutes) % 1440)}</div>
                 </div>
@@ -1116,10 +1128,28 @@ function Backlog({ anchor }) {
 export default function Planner() {
   const { state, idx, actions } = useStore();
   const { openModal } = useUI();
-  const [mode, setModeState] = useState(() => localStorage.getItem('stepstime-planner-mode') || 'week');
+  // Téléphone : ouvre sur la vue Jour (choix gardé le temps de la session) ; écran large : dernier choix mémorisé.
+  const phone = isPhone();
+  const [mode, setModeState] = useState(() => (phone ? sessionStorage.getItem(MODE_PHONE) || 'day' : localStorage.getItem('stepstime-planner-mode') || 'week'));
   const setMode = (m) => {
-    localStorage.setItem('stepstime-planner-mode', m);
+    if (phone) sessionStorage.setItem(MODE_PHONE, m);
+    else localStorage.setItem('stepstime-planner-mode', m);
     setModeState(m);
+  };
+  const [showFilters, setShowFilters] = useState(false);
+  const swipe = useRef(null);
+  const onTouchStart = (e) => {
+    const t = e.touches[0];
+    swipe.current = e.touches.length === 1 && swipeAllowed(e.target, e.currentTarget) ? { x: t.clientX, y: t.clientY, at: Date.now() } : null;
+  };
+  const onTouchEnd = (e) => {
+    const s0 = swipe.current;
+    swipe.current = null;
+    if (!s0 || isTouchDragging()) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s0.x;
+    const dy = t.clientY - s0.y;
+    if (Math.abs(dx) >= 70 && Math.abs(dx) > 2 * Math.abs(dy) && Date.now() - s0.at < 700) move(dx < 0 ? 1 : -1);
   };
   const [goalId, setGoalState] = useState(() => localStorage.getItem('stepstime-planner-goal') || '');
   const setGoal = (g) => {
@@ -1144,6 +1174,8 @@ export default function Planner() {
   const commitments = state.commitments || [];
   const [lastFill, setLastFill] = useState(null); // { count, title, when, undo }
   const habitCur = habitSel && habitSel !== 'all' && !habits.some((h) => h.id === habitSel) ? '' : habitSel;
+  // Filtres qui s'écartent de l'affichage par défaut (objectifs : tous, événements : tous, obligatoires : toutes).
+  const nFilters = (goalSel ? 1 : 0) + (habits.length && habitCur !== 'all' ? 1 : 0) + (commitments.length && commitSel !== 'all' ? 1 : 0);
   const [anchor, setAnchor] = useState(todayISO());
   const days = weekDays(anchor);
   const move = (n) =>
@@ -1207,6 +1239,19 @@ export default function Planner() {
               <ChevronRight />
             </IconButton>
           </div>
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            className={cx(
+              'inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-sm font-medium sm:hidden',
+              nFilters ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300' : 'border-zinc-200 bg-white text-zinc-700 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200'
+            )}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" /> Filtres{nFilters ? ` (${nFilters})` : ''}
+            <ChevronDown className={cx('h-3.5 w-3.5 transition-transform', showFilters && 'rotate-180')} />
+          </button>
+          <div className={cx('w-full flex-wrap items-center gap-2 sm:contents', showFilters ? 'flex' : 'hidden')}>
           <label className={cx('inline-flex min-w-0 flex-1 basis-40 items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm sm:flex-none sm:basis-auto sm:py-1', goalSel ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-500/40 dark:bg-indigo-500/10 dark:text-indigo-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
             <Filter className="h-3.5 w-3.5 shrink-0" />
             <select
@@ -1240,6 +1285,7 @@ export default function Planner() {
             </label>
           )}
           {commitments.length > 0 && <CommitPicker commitments={commitments} sel={commitSel} setSel={setCommitSel} />}
+          </div>
           <Button
             variant="primary"
             className="hidden sm:inline-flex"
@@ -1281,7 +1327,7 @@ export default function Planner() {
       <HabitCtx.Provider value={habitCur}>
       <CommitCtx.Provider value={commitSel}>
         <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
-          <div className="min-w-0">
+          <div className="min-w-0" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             {mode === 'day' ? (
               <DayView date={anchor} />
             ) : mode === 'year' ? (

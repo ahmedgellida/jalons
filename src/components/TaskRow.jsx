@@ -85,10 +85,10 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
             {st.label}
           </Badge>
           {task.date ? (
-            <span className={cx('inline-flex items-center gap-1', overdue && 'font-medium text-red-600 dark:text-red-400')}>
+            <span className={cx('inline-flex flex-wrap items-center gap-x-1', overdue && 'font-medium text-red-600 dark:text-red-400')}>
               <CalendarDays className="h-3.5 w-3.5" />
-              {fmtDate(task.date, { weekday: 'short', day: 'numeric', month: 'short' })}
-              {task.startTime && <span className="tabular-nums">· {slotLabel(task.startTime, task.estimatedMinutes)}</span>}
+              <span className="whitespace-nowrap">{fmtDate(task.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+              {task.startTime && <span className="whitespace-nowrap tabular-nums">· {slotLabel(task.startTime, task.estimatedMinutes)}</span>}
             </span>
           ) : (
             <span className="inline-flex items-center gap-1 italic">
