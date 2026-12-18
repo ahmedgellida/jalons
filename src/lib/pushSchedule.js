@@ -14,6 +14,7 @@ import { holidayEveNotification, holidaysOf } from './holidays';
 import { checkNotification, datesToCheck } from './dateChecks';
 import { eventNotices } from './eventReminders';
 import { autoFillNotice } from './taskAnchor';
+import { eveningSummary } from './evening';
 
 export const PUSH_DAYS = 3;
 const open = (t) => t.status !== 'done' && t.status !== 'postponed';
@@ -91,6 +92,12 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
       );
     }
 
+    // Résumé du soir (calculé avec les données connues au moment de la programmation, remis à jour à chaque modification).
+    if (c.evening !== false) {
+      const ev = eveningSummary(state, date);
+      if (ev) push(`e:${date}`, at(date, c.eveningTime || '21:00'), ev.title, ev.body, './#/today');
+    }
+
     // Échéances : à l'heure du résumé du matin, les étapes et objectifs qui entrent dans un nouveau stade.
     const dr = deadlineReminderOf(state.settings);
     if (dr.enabled) {
@@ -158,6 +165,7 @@ function discreetBody(key, fireAt) {
   if (key.startsWith('h:') && pile) return `Un événement commence maintenant (${hm}).`;
   if (key.startsWith('h:')) return `Un événement est prévu (rappel de ${hm}).`;
   if (key.startsWith('m:')) return 'Votre programme du jour est prêt.';
+  if (key.startsWith('e:')) return 'Votre bilan du soir est prêt.';
   if (key.startsWith('dl:')) return 'Des échéances approchent.';
   if (key.startsWith('r:')) return 'Votre bilan est disponible.';
   if (key.startsWith('dep:')) return 'Des échéances tombent pendant une absence prévue.';

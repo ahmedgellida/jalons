@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { CalendarDays, Clock, CornerDownLeft, Hourglass, Zap } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { CalendarDays, Clock, CornerDownLeft, Hourglass, Mic, Square, Zap } from 'lucide-react';
 import { useStore } from '../store/store';
 import { parseQuickAdd } from '../lib/quickAdd';
 import { fmtDate, fmtMinutes, todayISO } from '../lib/dates';
@@ -7,14 +7,68 @@ import { haptic } from '../lib/haptic';
 import { showToast } from './Toast';
 import { cx } from './ui';
 
-/** Saisie rapide : une phrase (« Appeler banque demain 10h 30min ») devient une tâche. */
+const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
+
+const VOICE_ERRORS = {
+  'not-allowed': 'Micro refusé : autorisez le micro pour Time-Out dans les réglages du téléphone ou du navigateur.',
+  'service-not-allowed': 'Dictée indisponible ici : utilisez le micro du clavier.',
+  'audio-capture': 'Aucun micro trouvé sur cet appareil.',
+  network: 'La dictée a besoin d’internet : réessayez une fois connecté, ou utilisez le micro du clavier.',
+  'no-speech': 'Rien entendu : touchez le micro et parlez juste après.',
+  'language-not-supported': 'Dictée en français indisponible sur ce navigateur : utilisez le micro du clavier.',
+};
+
+/** Dictée vocale (fr-FR) : le texte reconnu s'affiche au fil de la parole, sans ajout automatique. */
+function useDictation(onText) {
+  const [listening, setListening] = useState(false);
+  const rec = useRef(null);
+  const cb = useRef(onText);
+  cb.current = onText;
+  useEffect(() => () => rec.current?.abort(), []);
+  const stop = () => rec.current?.stop();
+  const start = (base) => {
+    if (!Recognition || rec.current) return;
+    const r = new Recognition();
+    r.lang = 'fr-FR';
+    r.interimResults = true;
+    r.continuous = false;
+    r.maxAlternatives = 1;
+    const prefix = base.trim() ? `${base.trim()} ` : '';
+    r.onresult = (e) => {
+      let said = '';
+      for (let i = 0; i < e.results.length; i++) said += e.results[i][0].transcript;
+      cb.current(prefix + said.trim());
+    };
+    r.onerror = (e) => {
+      if (e.error !== 'aborted') showToast(VOICE_ERRORS[e.error] || 'La dictée s’est arrêtée : réessayez.', null, 6000);
+    };
+    r.onend = () => {
+      rec.current = null;
+      setListening(false);
+    };
+    rec.current = r;
+    try {
+      r.start();
+      setListening(true);
+      haptic(15);
+    } catch {
+      rec.current = null;
+      setListening(false);
+    }
+  };
+  return { supported: Boolean(Recognition), listening, start, stop };
+}
+
+/** Saisie rapide : une phrase (« Appeler banque demain 10h 30min »), tapée ou dictée, devient une tâche. */
 export default function QuickAdd({ defaultDate = todayISO(), className }) {
   const { actions } = useStore();
   const [text, setText] = useState('');
+  const voice = useDictation(setText);
   const r = useMemo(() => parseQuickAdd(text), [text]);
   const date = r.date || defaultDate;
   const submit = (e) => {
     e.preventDefault();
+    voice.stop();
     if (!r.title) return;
     const id = actions.addTask({ title: r.title, date, startTime: r.startTime, estimatedMinutes: r.estimatedMinutes || 30 });
     haptic();
@@ -32,9 +86,24 @@ export default function QuickAdd({ defaultDate = todayISO(), className }) {
           onChange={(e) => setText(e.target.value)}
           enterKeyHint="done"
           aria-label="Saisie rapide d'une tâche"
-          placeholder="Ex. : Appeler la banque demain 10h 30min"
+          placeholder={voice.listening ? 'Parlez… ex. « Appeler la banque demain à 10 heures »' : 'Ex. : Appeler la banque demain 10h 30min'}
           className="min-w-0 flex-1 bg-transparent py-1.5 text-sm outline-none placeholder:text-zinc-400"
         />
+        {voice.supported && (
+          <button
+            type="button"
+            onClick={() => (voice.listening ? voice.stop() : voice.start(text))}
+            aria-label={voice.listening ? 'Arrêter la dictée' : 'Dicter la tâche'}
+            aria-pressed={voice.listening}
+            title={voice.listening ? 'Arrêter la dictée' : 'Dicter la tâche'}
+            className={cx(
+              'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+              voice.listening ? 'animate-pulse bg-rose-600 text-white' : 'text-zinc-500 hover:bg-zinc-100 hover:text-indigo-600 dark:hover:bg-zinc-800'
+            )}
+          >
+            {voice.listening ? <Square className="h-3.5 w-3.5 fill-current" /> : <Mic className="h-4 w-4" />}
+          </button>
+        )}
         {text.trim() && (
           <button type="submit" disabled={!r.title} className="flex shrink-0 items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40">
             Ajouter <CornerDownLeft className="h-3.5 w-3.5" />

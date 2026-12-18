@@ -10,13 +10,14 @@ import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './d
 import { holidayEveNotification, holidaysOf } from './holidays';
 import { checkNotification, datesToCheck } from './dateChecks';
 import { eventNotices } from './eventReminders';
+import { eveningSummary } from './evening';
 
 const CFG_KEY = 'stepstime-reminders';
 const LOG_KEY = 'stepstime-reminders-log';
 
 // alarm : alerte insistante (vibration longue, nouvelle alerte même si elle en remplace une autre) ;
 // keep : la notification reste affichée jusqu'à ce qu'on la touche (tâches et habitudes).
-export const DEFAULT_REMINDERS = { enabled: false, lead: 5, exact: true, morning: true, morningTime: '08:00', alarm: true, keep: true };
+export const DEFAULT_REMINDERS = { enabled: false, lead: 5, exact: true, morning: true, morningTime: '08:00', evening: true, eveningTime: '21:00', alarm: true, keep: true };
 
 /** Seconde alerte à l'heure exacte (en plus de celle « X min avant ») : clé suffixée « :pile ». */
 export const EXACT_SUFFIX = ':pile';
@@ -210,6 +211,13 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
         body: first ? `Première : ${first.title} à ${first.startTime}` : todays.slice(0, 3).map((t) => t.title).join(', '),
       });
     }
+  }
+  // Résumé du soir : fait / reste / demain (3 h de fenêtre).
+  if (cfg.evening !== false) {
+    const m = timeToMin(cfg.eveningTime || '21:00');
+    const key = `e:${today}`;
+    const n = nowMin >= m && nowMin <= m + 180 ? eveningSummary(state, today) : null;
+    if (n && ready(key, true)) out.push({ key, kind: 'evening', url: './#/today', ...n });
   }
   // Revue hebdomadaire : une fois par jour au plus, tant qu'elle n'est pas enregistrée.
   const rv = pendingReview(state, idx, now, cfg.morningTime || '08:00');

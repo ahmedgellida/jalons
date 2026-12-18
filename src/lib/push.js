@@ -76,6 +76,8 @@ const deviceConfig = (c = getReminderConfig()) => ({
   exact: c.exact !== false,
   morning: c.morning,
   morningTime: c.morningTime,
+  evening: c.evening !== false,
+  eveningTime: c.eveningTime || '21:00',
   pushDiscreet: Boolean(c.pushDiscreet),
   deadlineNotified: (c.deadlineNotified || []).slice(-200),
   reportNotified: c.reportNotified || null,

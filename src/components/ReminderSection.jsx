@@ -135,6 +135,12 @@ export default function ReminderSection() {
                   <input type="time" className={inputCls} value={cfg.morningTime} disabled={!cfg.morning} onChange={(e) => e.target.value && save({ morningTime: e.target.value })} />
                 </div>
               </Field>
+              <Field label="Résumé du soir" hint="Fait, reste et programme de demain.">
+                <div className="flex items-center gap-2">
+                  <input type="checkbox" checked={cfg.evening !== false} onChange={(e) => save({ evening: e.target.checked })} aria-label="Résumé du soir" />
+                  <input type="time" className={inputCls} value={cfg.eveningTime || '21:00'} disabled={cfg.evening === false} onChange={(e) => e.target.value && save({ eveningTime: e.target.value })} />
+                </div>
+              </Field>
             </div>
             <label className="flex items-start gap-2">
               <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.exact !== false} disabled={!cfg.lead} onChange={(e) => save({ exact: e.target.checked })} />
