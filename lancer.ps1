@@ -1,4 +1,4 @@
-# Lance l'application StepsTime.
+# Lance l'application Time-Out.
 # Google Drive ne supporte pas node_modules (erreur EBADF) : le projet est synchronisé
 # vers un dossier local (%LOCALAPPDATA%\stepstime) d'où il est installé et exécuté.
 #

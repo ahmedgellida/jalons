@@ -6,7 +6,7 @@ import { addDays, parseISO, todayISO } from './dates';
 import { holidayList } from './holidays';
 import { ramadanPeriods } from './ramadan';
 
-const APP_URL = 'https://ahmedgellida.github.io/stepstime/';
+const APP_URL = 'https://ahmedgellida.github.io/time-out/';
 const p2 = (n) => String(n).padStart(2, '0');
 
 export const utcStamp = (d) =>
@@ -48,7 +48,7 @@ function fold(line) {
 function details(t, idx) {
   const goal = idx.goalById[t.goalId];
   const ms = t.milestoneId ? idx.milestoneById?.[t.milestoneId] : null;
-  return [goal && `Objectif : ${goal.title}`, ms && `Étape : ${ms.title}`, t.notes, `StepsTime : ${APP_URL}#/planner`].filter(Boolean).join('\n');
+  return [goal && `Objectif : ${goal.title}`, ms && `Étape : ${ms.title}`, t.notes, `Time-Out : ${APP_URL}#/planner`].filter(Boolean).join('\n');
 }
 
 export const PERIODS = [
@@ -100,7 +100,7 @@ export function exportablePeriods(state, { days = 30 } = {}) {
  * lead : minutes d'alarme avant le début (-1 = aucune).
  */
 export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, periods = false, now = new Date() } = {}) {
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//StepsTime//Planning//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:StepsTime'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Time-Out//Planning//FR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Time-Out'];
   const tasks = exportableTasks(state, { days, allDay });
   for (const t of tasks) {
     const span = taskSpan(t);
@@ -130,7 +130,7 @@ export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, peri
       `DTSTART;VALUE=DATE:${dayStamp(p.from)}`,
       `DTEND;VALUE=DATE:${dayStamp(addDays(p.to, 1))}`,
       `SUMMARY:${esc(p.title)}`,
-      `DESCRIPTION:${esc(`${p.note} · StepsTime`)}`,
+      `DESCRIPTION:${esc(`${p.note} · Time-Out`)}`,
       'TRANSP:TRANSPARENT',
       'END:VEVENT'
     );
@@ -139,7 +139,7 @@ export function buildICS(state, idx, { days = 30, lead = 5, allDay = false, peri
   return { text: lines.map(fold).join('\r\n') + '\r\n', count: tasks.length + extra.length };
 }
 
-export function downloadICS(text, name = `stepstime-${todayISO()}.ics`) {
+export function downloadICS(text, name = `time-out-${todayISO()}.ics`) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/calendar;charset=utf-8' }));
   const a = document.createElement('a');
   a.href = url;

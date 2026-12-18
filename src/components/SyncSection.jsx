@@ -361,7 +361,7 @@ export default function SyncSection() {
               <a href={TOKEN_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 font-medium text-indigo-600 underline dark:text-indigo-400">
                 ici <ExternalLink className="h-3 w-3" />
               </a>{' '}
-              : nom « StepsTime », expiration au choix, <b>Permissions → Account → Gists : Read and write</b> (rien d'autre).
+              : nom « Time-Out », expiration au choix, <b>Permissions → Account → Gists : Read and write</b> (rien d'autre).
             </li>
             <li>Choisissez une phrase secrète : la même sur le PC et le téléphone. Elle chiffre vos données et ne peut pas être récupérée.</li>
             <li>Saisissez les deux ci-dessous, sur chaque appareil.</li>

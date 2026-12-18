@@ -20,10 +20,10 @@ function AlertStyle({ cfg, save }) {
     <div>
       <p className="font-semibold text-zinc-700 dark:text-zinc-200">Android</p>
       <ol className="mt-1 list-decimal space-y-1 pl-4">
-        <Step>Paramètres du téléphone → <b>Applications</b> → <b>StepsTime</b> (ou <b>Chrome</b> si StepsTime n’est pas installé) → <b>Notifications</b>.</Step>
-        <Step>Touchez la catégorie des notifications de StepsTime (« Général » ou « Sites »).</Step>
+        <Step>Paramètres du téléphone → <b>Applications</b> → <b>Time-Out</b> (ou <b>Chrome</b> si Time-Out n’est pas installé) → <b>Notifications</b>.</Step>
+        <Step>Touchez la catégorie des notifications de Time-Out (« Général » ou « Sites »).</Step>
         <Step>Activez <b>Afficher en haut de l’écran</b> (selon la marque : « Pop-up », « Notification flottante », « Contextuelle »), choisissez un <b>Son</b> (sonnerie) et activez le <b>Vibreur</b>.</Step>
-        <Step>Activez aussi <b>Écran de verrouillage</b>, puis dans <b>Batterie</b> : « Sans restriction » (StepsTime et Chrome), sinon le téléphone en veille retarde les alertes.</Step>
+        <Step>Activez aussi <b>Écran de verrouillage</b>, puis dans <b>Batterie</b> : « Sans restriction » (Time-Out et Chrome), sinon le téléphone en veille retarde les alertes.</Step>
         <Step>Samsung : Paramètres → Notifications → <b>Style des notifications contextuelles</b> → « Détaillé ».</Step>
       </ol>
     </div>
@@ -32,10 +32,10 @@ function AlertStyle({ cfg, save }) {
     <div>
       <p className="font-semibold text-zinc-700 dark:text-zinc-200">iPhone (application installée sur l’écran d’accueil)</p>
       <ol className="mt-1 list-decimal space-y-1 pl-4">
-        <Step>Réglages → <b>Notifications</b> → <b>StepsTime</b> → <b>Autoriser les notifications</b>.</Step>
+        <Step>Réglages → <b>Notifications</b> → <b>Time-Out</b> → <b>Autoriser les notifications</b>.</Step>
         <Step>Cochez <b>Écran verrouillé</b>, <b>Centre de notifications</b> et <b>Bannières</b>, avec le style de bannière <b>Persistant</b> (elle reste en haut jusqu’à ce que vous la touchiez).</Step>
         <Step>Activez <b>Sons</b>. iOS utilise le son et la vibration des notifications du téléphone : on ne peut pas choisir une sonnerie pour une application web.</Step>
-        <Step>Vérifiez qu’aucun mode <b>Concentration</b> (Ne pas déranger, Sommeil) ne bloque StepsTime.</Step>
+        <Step>Vérifiez qu’aucun mode <b>Concentration</b> (Ne pas déranger, Sommeil) ne bloque Time-Out.</Step>
       </ol>
     </div>
   );
@@ -65,7 +65,7 @@ function AlertStyle({ cfg, save }) {
         <div className="mt-2 space-y-3 text-zinc-600 dark:text-zinc-300">
           <p>
             L’affichage en haut de l’écran, la sonnerie et le vibreur se règlent dans le téléphone, une seule fois. Ensuite, touchez « Tester (application fermée) »
-            ci-dessous et fermez StepsTime : l’alerte doit apparaître en haut, sonner et vibrer.
+            ci-dessous et fermez Time-Out : l’alerte doit apparaître en haut, sonner et vibrer.
           </p>
           {ios ? (
             <>
@@ -148,7 +148,7 @@ export default function ReminderSection() {
               <Button
                 size="sm"
                 onClick={async () => {
-                  const ok = await systemNotify({ key: 'test', title: 'StepsTime : rappel de test', body: 'Les notifications fonctionnent sur cet appareil.' });
+                  const ok = await systemNotify({ key: 'test', title: 'Time-Out : rappel de test', body: 'Les notifications fonctionnent sur cet appareil.' });
                   setMsg(ok ? 'Notification de test envoyée.' : "Notification impossible : autorisez-les dans le navigateur (icône à gauche de l'adresse).");
                 }}
               >
@@ -180,7 +180,7 @@ export default function ReminderSection() {
           </p>
         )}
         {!notifSupported() && !iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Ce navigateur ne gère pas les notifications : rappels dans l'application seulement.</p>}
-        {iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Sur iPhone, installez d'abord StepsTime sur l'écran d'accueil (Partager → Sur l'écran d'accueil), puis activez les rappels depuis l'application installée.</p>}
+        {iosNeedsInstall && <p className="text-amber-700 dark:text-amber-400">Sur iPhone, installez d'abord Time-Out sur l'écran d'accueil (Partager → Sur l'écran d'accueil), puis activez les rappels depuis l'application installée.</p>}
         {msg && <p className="text-indigo-600 dark:text-indigo-400">{msg}</p>}
         <AlertDiagnostic />
         <div className="flex flex-wrap items-start gap-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
@@ -292,7 +292,7 @@ export default function ReminderSection() {
           </span>
         </label>
         <p className="text-zinc-500">
-          Un rappel par tâche planifiée et par événement avec une heure, et un résumé le matin. Sans les rappels application fermée, ils fonctionnent tant que StepsTime est ouvert (onglet ou application, même
+          Un rappel par tâche planifiée et par événement avec une heure, et un résumé le matin. Sans les rappels application fermée, ils fonctionnent tant que Time-Out est ouvert (onglet ou application, même
           en arrière-plan). Réglage propre à chaque appareil.
         </p>
       </div>

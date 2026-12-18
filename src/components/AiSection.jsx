@@ -83,7 +83,7 @@ export default function AiSection() {
       <div className="space-y-3 rounded-lg border border-zinc-200 p-3 text-xs dark:border-zinc-800">
         <p className="text-zinc-500">
           Propose les étapes, les dates et la durée des tâches de vos objectifs. Il utilise <strong>votre propre clé API</strong> chez le fournisseur choisi : gratuit chez Gemini, Groq ou
-          OpenRouter (avec un nombre de demandes limité), payant chez Anthropic ou DeepSeek, jamais facturé par StepsTime.
+          OpenRouter (avec un nombre de demandes limité), payant chez Anthropic ou DeepSeek, jamais facturé par Time-Out.
         </p>
         <Field label="Fournisseur">
           <div className="grid gap-1.5 sm:grid-cols-2">

@@ -53,7 +53,7 @@ export function checkNotification(x) {
   return {
     key: `chk:${x.id}`,
     title: `${x.label} ${checkWhen(x)} : date estimée`,
-    body: x.canShift ? 'Vérifiez l’annonce officielle, puis confirmez ou décalez d’un jour dans StepsTime.' : 'Vérifiez la date annoncée, puis confirmez-la dans StepsTime.',
+    body: x.canShift ? 'Vérifiez l’annonce officielle, puis confirmez ou décalez d’un jour dans Time-Out.' : 'Vérifiez la date annoncée, puis confirmez-la dans Time-Out.',
     url: './#/today',
   };
 }

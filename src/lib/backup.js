@@ -7,7 +7,7 @@ import { folderMigrated } from './migrateKeys';
 const DB_NAME = 'stepstime-backup';
 const STORE = 'kv';
 // Les anciennes sauvegardes « jalons-sauvegarde-… » comptent aussi dans la rotation.
-const FILE_RE = /^(stepstime|jalons)-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/;
+const FILE_RE = /^(time-out|stepstime|jalons)-sauvegarde-\d{4}-\d{2}-\d{2}\.json$/;
 
 function openDB() {
   return new Promise((resolve, reject) => {
@@ -52,9 +52,9 @@ export async function folderPermission(handle, request = false) {
 
 const serialize = (state) => JSON.stringify({ ...state, activeTimer: null, exportedAt: new Date().toISOString() }, null, 2);
 
-/** Écrit stepstime-sauvegarde-AAAA-MM-JJ.json puis ne garde que les `keep` plus récentes. */
+/** Écrit time-out-sauvegarde-AAAA-MM-JJ.json puis ne garde que les `keep` plus récentes. */
 export async function writeBackup(handle, state, keep = 8) {
-  const name = `stepstime-sauvegarde-${todayISO()}.json`;
+  const name = `time-out-sauvegarde-${todayISO()}.json`;
   const file = await handle.getFileHandle(name, { create: true });
   const w = await file.createWritable();
   await w.write(serialize(state));
@@ -68,7 +68,7 @@ export async function writeBackup(handle, state, keep = 8) {
 
 /** Repli pour les navigateurs sans accès aux dossiers : téléchargement du fichier. */
 export function downloadBackup(state) {
-  const name = `stepstime-sauvegarde-${todayISO()}.json`;
+  const name = `time-out-sauvegarde-${todayISO()}.json`;
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([serialize(state)], { type: 'application/json' }));
   a.download = name;

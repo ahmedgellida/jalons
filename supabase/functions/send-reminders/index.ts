@@ -1,4 +1,4 @@
-// StepsTime : fonction d'envoi des notifications push (Supabase Edge Function « send-reminders »).
+// Time-Out : fonction d'envoi des notifications push (Supabase Edge Function « send-reminders »).
 // Appelée chaque minute par public.push_dispatch() (pg_cron) avec les rappels arrivés à l'heure.
 // Ne lit ni n'écrit la base : elle reçoit les rappels et les transmet aux navigateurs abonnés.
 //
@@ -15,7 +15,7 @@ const json = (data: unknown, status = 200) =>
 let webpushReady: Promise<any> | null = null;
 async function loadWebpush() {
   const { default: webpush } = await import('npm:web-push@3.6.7');
-  webpush.setVapidDetails('https://ahmedgellida.github.io/stepstime/', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'));
+  webpush.setVapidDetails('https://ahmedgellida.github.io/time-out/', env('VAPID_PUBLIC_KEY'), env('VAPID_PRIVATE_KEY'));
   return webpush;
 }
 

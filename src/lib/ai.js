@@ -155,7 +155,7 @@ const SCHEMA = {
   },
 };
 
-const SYSTEM = `Tu es un coach de planification pour l'application StepsTime. À partir d'un objectif personnel ou professionnel, tu proposes un découpage réaliste en étapes (jalons) datées, chacune avec des tâches concrètes et une durée estimée par tâche.
+const SYSTEM = `Tu es un coach de planification pour l'application Time-Out. À partir d'un objectif personnel ou professionnel, tu proposes un découpage réaliste en étapes (jalons) datées, chacune avec des tâches concrètes et une durée estimée par tâche.
 Règles :
 - Réponds en français.
 - 3 à 8 étapes, dans l'ordre, chacune avec 2 à 8 tâches. Les dates cibles sont croissantes, comprises entre la date de début et l'échéance ; la dernière étape se termine à l'échéance.
@@ -273,7 +273,7 @@ async function callOpenAiCompatible({ provider, apiKey, model, system, user, sch
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${apiKey}`,
-        ...(provider === 'openrouter' ? { 'X-Title': 'StepsTime' } : {}),
+        ...(provider === 'openrouter' ? { 'X-Title': 'Time-Out' } : {}),
       },
       body: JSON.stringify(body),
     });
@@ -395,7 +395,7 @@ export function describeGoal(goal, idx, today = todayISO()) {
   return { text: lines.filter(Boolean).join('\n'), refs };
 }
 
-const SYSTEM_GOAL = `Tu es un coach de planification pour l'application StepsTime. On te donne un objectif EN COURS, avec ses étapes (référencées E1, E2…), leur avancement et leurs tâches.
+const SYSTEM_GOAL = `Tu es un coach de planification pour l'application Time-Out. On te donne un objectif EN COURS, avec ses étapes (référencées E1, E2…), leur avancement et leurs tâches.
 Ta mission : compléter le plan pour atteindre l'objectif d'ici l'échéance, sans refaire ce qui existe.
 Règles :
 - Réponds en français.
@@ -456,7 +456,7 @@ export async function suggestGoalUpdate(goal, idx, context = {}, { provider = ge
 const ok = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
 const clampDate = (d, a, b) => (d < a ? a : d > b ? b : d);
 
-const SYSTEM_MILESTONE = `Tu es un coach de planification pour l'application StepsTime. On te donne UNE étape d'un objectif, avec ses tâches faites et restantes.
+const SYSTEM_MILESTONE = `Tu es un coach de planification pour l'application Time-Out. On te donne UNE étape d'un objectif, avec ses tâches faites et restantes.
 Propose les tâches à AJOUTER pour terminer cette étape (ou, si l'utilisateur demande un redécoupage, la liste complète des tâches qui remplaceront les tâches restantes non commencées), avec une durée réaliste par séance (15 à 240 minutes, multiples de 5). Ne répète pas une tâche déjà faite.
 Si la date cible est dépassée ou intenable, propose une nouvelle date (AAAA-MM-JJ, entre aujourd'hui et l'échéance de l'objectif) ; sinon recopie la date actuelle. Réponds en français.`;
 

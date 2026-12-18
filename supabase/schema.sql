@@ -1,4 +1,4 @@
--- StepsTime : base Supabase pour la synchronisation PC ↔ téléphone.
+-- Time-Out : base Supabase pour la synchronisation PC ↔ téléphone.
 -- À exécuter une fois : Supabase → SQL Editor → New query → coller → Run.
 -- Le script peut être relancé sans risque.
 

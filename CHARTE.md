@@ -1,4 +1,4 @@
-# StepsTime — Charte graphique v1
+# Time-Out — Charte graphique v1
 
 Objectifs · étapes · temps. Référence visuelle de l'application, en mode clair et en mode sombre.
 Mise en œuvre : `tailwind.config.js` (jetons), `src/fonts.js` (polices), `src/index.css` (titres),

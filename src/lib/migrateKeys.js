@@ -1,4 +1,4 @@
-// Migration de l'ancien nom de l'application (« Jalons ») vers « StepsTime ».
+// Migration de l'ancien nom de l'application (« Jalons ») vers « Time-Out ».
 // Importé en tout premier (main.jsx), avant tout module qui lit le stockage : les données rangées
 // sous « jalons-… » sont recopiées sous « stepstime-… » puis les anciennes clés sont effacées.
 // Sans effet si la migration a déjà eu lieu. Le dossier de sauvegarde mémorisé (IndexedDB) suit aussi.

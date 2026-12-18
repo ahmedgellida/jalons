@@ -1,5 +1,5 @@
 /**
- * Logo StepsTime (charte v1) : fléchette plantée dans une cible, blanche sur carré violet.
+ * Logo Time-Out (charte v1) : fléchette plantée dans une cible, blanche sur carré violet.
  * Même dessin que les icônes de l'application (public/icon-*.png) et l'icône de l'onglet.
  */
 export function LogoGlyph({ className = 'h-4 w-4' }) {

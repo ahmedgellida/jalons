@@ -13,7 +13,8 @@ import { pullSupabase, pushSupabase } from './supabaseSync';
 
 export const SYNCED_COLLECTIONS = ['goals', 'milestones', 'tasks', 'timeEntries', 'commitments', 'reviews', 'protections', 'habits', 'habitLogs', 'priorities', 'dateChanges'];
 const GIST_FILE = 'stepstime-sync.json';
-const GIST_DESCRIPTION = 'StepsTime — synchronisation (données chiffrées)';
+const GIST_DESCRIPTION = 'Time-Out — synchronisation (données chiffrées)';
+const OLD_GIST_DESCRIPTION = 'StepsTime — synchronisation (données chiffrées)'; // avant le renommage en Time-Out
 // Anciens noms (l'application s'appelait « Jalons ») : encore reconnus en lecture.
 const LEGACY_GIST_FILE = 'jalons-sync.json';
 const LEGACY_GIST_DESCRIPTION = 'Jalons — synchronisation (données chiffrées)';
@@ -237,6 +238,7 @@ export async function findGist(token) {
     const list = await gh(token, `/gists?per_page=100&page=${page}`);
     const hit =
       list.find((g) => g.description === GIST_DESCRIPTION && g.files?.[GIST_FILE]) ||
+      list.find((g) => g.description === OLD_GIST_DESCRIPTION && g.files?.[GIST_FILE]) ||
       list.find((g) => g.description === LEGACY_GIST_DESCRIPTION && g.files?.[LEGACY_GIST_FILE]);
     if (hit) return hit.id;
     if (list.length < 100) return null;

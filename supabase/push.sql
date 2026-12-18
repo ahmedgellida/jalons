@@ -1,4 +1,4 @@
--- StepsTime : rappels même application fermée (notifications push).
+-- Time-Out : rappels même application fermée (notifications push).
 -- À exécuter une fois, après schema.sql : SQL Editor → New query → coller → Run.
 -- Le script peut être relancé sans risque. Il ne contient aucun secret : le secret partagé avec la
 -- fonction d'envoi est ajouté à part (fichier push-activation.sql, gardé hors du dépôt).
