@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
-  BarChart3, CalendarDays, CheckCircle2, FileDown, ChevronLeft, ChevronRight, Clock, Flame, Gauge, Info, Lightbulb, Moon, Repeat, Table2, Target, TrendingDown, TrendingUp,
+  BarChart3, CalendarDays, CheckCircle2, FileDown, ChevronLeft, ChevronRight, Clock, Flame, Gauge, Info, Lightbulb, Lock, Moon, Repeat, Table2, Target, TrendingDown, TrendingUp,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore, useUI } from '../store/store';
-import { WEEKDAYS } from '../lib/constants';
+import { COMMITMENT_TYPES, WEEKDAYS } from '../lib/constants';
+import { commitmentTimeStats } from '../lib/taskAnchor';
 import { addDays, fmtDate, fmtMinutes, parseISO, todayISO } from '../lib/dates';
 import { OTHER_COLOR, chartTheme, goalColor, seriesColor } from '../lib/chartColors';
 import { addMonths, monthInsights, monthLabel, monthOf, monthStats, monthTrend, ramadanReport } from '../lib/stats';
@@ -162,6 +163,8 @@ export default function Stats() {
   const prev = useMemo(() => monthStats(state, idx, addMonths(ym, -1), T), [state, idx, ym, T]);
   const trend = useMemo(() => monthTrend(state, idx, ym, 6, T), [state, idx, ym, T]);
   const tips = monthInsights(m, prev, state, idx);
+  const cstats = useMemo(() => commitmentTimeStats(state, `${ym}-01`, `${ym}-31`), [state, ym]);
+  const commitRows = (state.commitments || []).filter((c) => cstats[c.id]).map((c) => ({ c, ...cstats[c.id] }));
 
   // Séries du graphique : objectifs ayant du temps sur la période, dans l'ordre des objectifs (couleur stable).
   const trendGoals = state.goals.filter((g) => trend.some((r) => r[g.id]));
@@ -380,6 +383,28 @@ export default function Stats() {
           )}
         </Card>
       </div>
+
+      {commitRows.length > 0 && (
+        <section>
+          <SectionTitle icon={Lock}>Temps passé pendant les activités obligatoires · {monthLabel(ym)}</SectionTitle>
+          <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {commitRows.map(({ c, planned, real, tasks, done }) => (
+              <div key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
+                <span className={cx('h-2.5 w-2.5 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
+                <span className="min-w-0 flex-1 truncate font-medium">{c.title}</span>
+                <span className="text-xs tabular-nums text-zinc-500" title="Temps réel mesuré au chronomètre / temps prévu des tâches rattachées">
+                  {fmtMinutes(real) || '0 min'} réel / {fmtMinutes(planned) || '0 min'} prévu · {done}/{tasks} tâche{tasks > 1 ? 's' : ''}
+                </span>
+                <div className="min-w-16 flex-1 sm:w-28 sm:flex-none">
+                  <ProgressBar value={planned ? Math.round((real / planned) * 100) : 0} size="sm" barClass={real > planned ? 'bg-amber-500' : 'bg-indigo-500'} />
+                </div>
+                <span className="w-12 text-right text-xs font-semibold tabular-nums">{planned ? `${Math.round((real / planned) * 100)} %` : '—'}</span>
+              </div>
+            ))}
+          </Card>
+          <p className="mt-1.5 text-[11px] text-zinc-400">Tâches « à faire pendant » une activité obligatoire : temps du chronomètre comparé à l'estimation.</p>
+        </section>
+      )}
 
       {m.habits.length > 0 && (
         <section>

@@ -4,7 +4,7 @@ import { useStore } from '../store/store';
 import { RECURRENCE, TASK_STATUS } from '../lib/constants';
 import { fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin } from '../lib/dates';
 import { frequencyLabel, timeLabel } from '../lib/habits';
-import { ANCHORS, anchorError, anchorOf, anchorPeriod, nextAnchorSlot, windowLabel } from '../lib/taskAnchor';
+import { ANCHORS, anchorError, anchorOf, anchorPeriod, nextAnchorSlot, overloadWarning, windowLabel } from '../lib/taskAnchor';
 import { Button, DurationInput, Field, Modal, cx, inputCls } from './ui';
 
 export default function TaskFormModal({ task, defaults = {}, onClose }) {
@@ -28,6 +28,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
   const period = anchorPeriod(state, form);
   const win = period?.window || null;
   const anchorMsg = anchorError(state, form);
+  const overMsg = anchorMsg ? '' : overloadWarning(state, form, task?.id);
   // Place la tâche au début du créneau du prochain jour où l'élément a lieu (durée réduite si besoin).
   const slot = form.anchor && form.anchor !== 'goal' ? nextAnchorSlot(state, form) : null;
   const putInSlot = () => {
@@ -186,6 +187,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
             ) : period && (form.date || form.anchor === 'goal') ? (
               <p className="mt-2 text-xs text-emerald-700 dark:text-emerald-400">✓ La tâche est bien pendant {period.label}.</p>
             ) : null)}
+            {overMsg && <p className="mt-1 text-xs text-red-600 dark:text-red-400">⚠ {overMsg}</p>}
           </div>
           <Field label="Date planifiée" hint="Laisser vide pour « à programmer »">
             <input

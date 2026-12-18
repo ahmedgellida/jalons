@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useGoalColor } from '../lib/useGoalColor';
-import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat, Lock } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat, Lock, Wand2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, COMMITMENT_TYPES, TASK_STATUS } from '../lib/constants';
 import { commitmentsForDay, effectiveProtections, protectedIntervals } from '../lib/capacity';
-import { anchorOf, placeOnDate } from '../lib/taskAnchor';
+import { anchorDayLoad, anchorOf, anchorPeriod, fillCommitment, placeOnDate } from '../lib/taskAnchor';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
@@ -61,22 +61,46 @@ const commitRange = (c) => `${c.start}–${c.end}${c.overnight ? ' (+1 j)' : ''}
 
 /** Activités obligatoires d'un jour : pastilles compactes (semaine) ou blocs (jour). */
 function CommitChips({ date, compact = false }) {
+  const { state } = useStore();
+  const { openModal } = useUI();
   const list = useDayCommitments(date);
   if (!list.length) return null;
+  const add = (c) =>
+    openModal('task', { defaults: { date, startTime: c.start, anchor: 'commitment', commitmentId: c.id, estimatedMinutes: Math.min(60, c.minutes) } });
   return (
     <div className={cx(compact ? 'mb-1.5 space-y-0.5 px-1' : 'flex flex-wrap gap-1')}>
-      {list.map((c) => (
-        <a
-          key={c.id}
-          href="#/capacity"
-          title={`Activité obligatoire : ${c.title} · ${commitRange(c)} (${fmtMinutes(c.minutes)}) — modifier dans Solde-time`}
-          className="flex max-w-full items-center gap-1 rounded border border-dashed border-zinc-300 bg-white/70 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900/60 dark:text-zinc-300"
-        >
-          <span className={cx('h-2 w-2 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
-          <span className="min-w-0 flex-1 truncate">{compact ? c.title : `${c.title} · ${commitRange(c)} · ${fmtMinutes(c.minutes)}`}</span>
-          {compact && <span className="shrink-0 tabular-nums text-zinc-400">{c.start}</span>}
-        </a>
-      ))}
+      {list.map((c) => {
+        const used = anchorDayLoad(state, 'commitment', c.id, date);
+        const over = used > c.minutes;
+        return (
+          <div
+            key={c.id}
+            className={cx(
+              'flex max-w-full items-center rounded border border-dashed bg-white/70 text-[10px] font-medium text-zinc-600 dark:bg-zinc-900/60 dark:text-zinc-300',
+              over ? 'border-red-400 dark:border-red-500/60' : 'border-zinc-300 dark:border-zinc-700'
+            )}
+          >
+            <a
+              href="#/capacity"
+              title={`Activité obligatoire : ${c.title} · ${commitRange(c)} (${fmtMinutes(c.minutes)})${used ? ` · tâches : ${fmtMinutes(used)}${over ? ' — dépassement' : ''}` : ''} — modifier dans Solde-time`}
+              className="flex min-w-0 flex-1 items-center gap-1 py-0.5 pl-1.5 hover:text-zinc-900 dark:hover:text-white"
+            >
+              <span className={cx('h-2 w-2 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
+              <span className="min-w-0 flex-1 truncate">{compact ? c.title : `${c.title} · ${commitRange(c)} · ${fmtMinutes(c.minutes)}`}</span>
+              {compact && over && <span className="shrink-0 text-red-600 dark:text-red-400">⚠</span>}
+            </a>
+            <button
+              type="button"
+              title={`Ajouter une tâche pendant « ${c.title} »`}
+              aria-label={`Ajouter une tâche pendant « ${c.title} »`}
+              onClick={() => add(c)}
+              className="shrink-0 rounded px-1 py-0.5 text-zinc-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-500/10"
+            >
+              <Plus className="h-3 w-3" />
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -395,8 +419,68 @@ function DayHabits({ date }) {
   );
 }
 
+const nowMin = () => {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
+};
+
+/** Bloc d'une activité obligatoire ou d'un événement dans la vue Jour, avec ses tâches rattachées. */
+function DayBlock({ b, tasks, onAdd, onFill }) {
+  const used = tasks.reduce((s, t) => s + (Number(t.estimatedMinutes) || 0), 0);
+  const over = used > b.minutes;
+  const Head = b.kind === 'commitment' ? 'a' : 'div';
+  return (
+    <li className="relative flex gap-3">
+      <span className={cx('absolute -left-[21px] top-3 h-2.5 w-2.5 ring-4 ring-zinc-50 dark:ring-zinc-950', b.kind === 'habit' ? 'rounded-full' : 'rounded-sm', b.dot)} />
+      <div className="w-12 shrink-0 pt-2 text-right text-xs tabular-nums text-zinc-500">
+        <div className="font-semibold">{b.start}</div>
+        <div className="text-zinc-400">{b.end}{b.overnight && <sup>+1</sup>}</div>
+      </div>
+      <div className={cx('min-w-0 flex-1 rounded-lg border border-dashed text-sm text-zinc-600 dark:text-zinc-300', b.kind === 'habit' ? 'border-emerald-300 bg-emerald-50/40 dark:border-emerald-500/30 dark:bg-emerald-500/5' : 'border-zinc-300 bg-zinc-50/70 dark:border-zinc-700 dark:bg-zinc-900/40')}>
+        <div className="flex items-center gap-2 py-1 pl-3 pr-1">
+          <Head {...(b.kind === 'commitment' ? { href: '#/capacity', title: 'Activité obligatoire — modifier dans Solde-time' } : {})} className="flex min-w-0 flex-1 items-center gap-2 py-1 hover:text-zinc-900 dark:hover:text-white">
+            {b.icon === 'lock' ? <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" /> : <Repeat2 className="h-3.5 w-3.5 shrink-0 text-emerald-500" />}
+            <span className="min-w-0 flex-1 truncate font-medium">{b.title}</span>
+            <span className={cx('shrink-0 text-xs tabular-nums', over ? 'font-semibold text-red-600 dark:text-red-400' : 'text-zinc-400')} title={over ? `Dépassement : ${fmtMinutes(used)} de tâches pour ${fmtMinutes(b.minutes)}` : undefined}>
+              {used ? `${over ? '⚠ ' : ''}${fmtMinutes(used)} / ${fmtMinutes(b.minutes)}` : `${b.sub} · ${fmtMinutes(b.minutes)}`}
+            </span>
+          </Head>
+          {onFill && (
+            <IconButton title={`Remplir « ${b.title} » avec les tâches à programmer`} onClick={onFill}>
+              <Wand2 />
+            </IconButton>
+          )}
+          <IconButton title={`Ajouter une tâche pendant « ${b.title} »`} onClick={onAdd}>
+            <Plus />
+          </IconButton>
+        </div>
+        {over && (
+          <p className="border-t border-dashed border-red-200 px-3 py-1 text-[11px] text-red-600 dark:border-red-500/30 dark:text-red-400">
+            Dépassement de {fmtMinutes(used - b.minutes)} : les tâches prévues ne tiennent pas dans « {b.title} ».
+          </p>
+        )}
+        {tasks.length > 0 && (
+          <div className="space-y-1.5 border-t border-dashed border-zinc-300 p-2 dark:border-zinc-700">
+            {tasks.map((t) => (
+              <div key={t.id} className="flex gap-2">
+                <div className="w-11 shrink-0 pt-2.5 text-right text-[11px] tabular-nums">
+                  <div className="font-semibold text-zinc-700 dark:text-zinc-200">{t.startTime}</div>
+                  <div className="text-zinc-400">{minToTime((timeToMin(t.startTime) + t.estimatedMinutes) % 1440)}</div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <TaskRow task={t} showGoal draggable />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
 function DayView({ date }) {
-  const { state } = useStore();
+  const { state, actions } = useStore();
   const { openModal } = useUI();
   const { keep } = useFilter();
   const tasks = state.tasks.filter((t) => t.date === date && keep(t)).sort(byTime);
@@ -405,20 +489,44 @@ function DayView({ date }) {
   const planned = tasks.reduce((s, t) => s + t.estimatedMinutes, 0);
   const prot = protectedIntervals(effectiveProtections(state), date);
   const commits = useDayCommitments(date);
-  // Tâches rattachées à une activité affichée : rangées à l'intérieur de son bloc.
-  const inBlock = (t) => anchorOf(t) === 'commitment' && commits.some((c) => c.id === t.commitmentId);
-  const nested = (c) => timed.filter((t) => anchorOf(t) === 'commitment' && t.commitmentId === c.id);
   const anchorTag = (t) => {
     const k = anchorOf(t);
     const x = k === 'habit' ? state.habits?.find((h) => h.id === t.habitId) : k === 'commitment' ? state.commitments?.find((c) => c.id === t.commitmentId) : null;
     return x ? `Pendant « ${x.title} »` : '';
   };
-  const addIn = (c) =>
-    openModal('task', { defaults: { date, startTime: c.start, anchor: 'commitment', commitmentId: c.id, estimatedMinutes: Math.min(60, c.minutes) } });
+  const tasksOf = (kind, id) => timed.filter((t) => anchorOf(t) === kind && (kind === 'habit' ? t.habitId : t.commitmentId) === id);
+  // Blocs : activités obligatoires affichées, et événements qui ont des tâches rattachées ce jour-là.
+  const blocks = [
+    ...commits.map((c) => ({
+      kind: 'commitment', id: c.id, title: c.title, at: c.startMin, start: c.start, end: c.end, overnight: c.overnight, minutes: c.minutes,
+      dot: COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400', sub: COMMITMENT_TYPES[c.type]?.label?.split(' ')[0] || 'Obligatoire', icon: 'lock',
+    })),
+    ...(state.habits || [])
+      .filter((h) => !h.archived && tasksOf('habit', h.id).length)
+      .map((h) => ({ h, w: anchorPeriod(state, { anchor: 'habit', habitId: h.id, date })?.window }))
+      .filter(({ w }) => w)
+      .map(({ h, w }) => ({
+        kind: 'habit', id: h.id, title: h.title, at: w.a, start: minToTime(w.a), end: minToTime(w.b % 1440), overnight: w.b > 1440, minutes: w.b - w.a,
+        dot: 'bg-emerald-500', sub: 'Événement', icon: 'event',
+      })),
+  ];
+  const inBlock = (t) => blocks.some((b) => anchorOf(t) === b.kind && (b.kind === 'habit' ? t.habitId : t.commitmentId) === b.id);
+  const addIn = (b) =>
+    openModal('task', {
+      defaults: { date, startTime: b.start, anchor: b.kind, ...(b.kind === 'habit' ? { habitId: b.id } : { commitmentId: b.id }), estimatedMinutes: Math.min(60, b.minutes) },
+    });
+  const fill = (b) => {
+    const from = date === todayISO() ? Math.ceil(nowMin() / 5) * 5 : 0;
+    const moves = fillCommitment(state, b.id, date, { keep, from });
+    if (!moves.length) return window.alert(`Aucune tâche « à programmer » ne tient dans les créneaux libres de « ${b.title} » ce jour-là.`);
+    const list = moves.map((m) => `• ${m.startTime} – ${m.task.title} (${fmtMinutes(m.minutes)})`).join('\n');
+    if (!window.confirm(`Placer ${moves.length} tâche(s) pendant « ${b.title} » le ${fmtDate(date)} ?\n\n${list}`)) return;
+    for (const m of moves) actions.updateTask(m.task.id, m.patch);
+  };
   const rows = [
     ...timed.filter((t) => !inBlock(t)).map((t) => ({ k: 't', at: timeToMin(t.startTime), t })),
-    ...commits.map((c) => ({ k: 'c', at: c.startMin, c })),
-  ].sort((a, b) => a.at - b.at || (a.k === 'c') - (b.k === 'c'));
+    ...blocks.map((b) => ({ k: 'b', at: b.at, b })),
+  ].sort((a, b) => a.at - b.at || (a.k === 'b') - (b.k === 'b'));
 
   return (
     <DropZone date={date} className="space-y-4 rounded-xl transition">
@@ -431,41 +539,8 @@ function DayView({ date }) {
 
       {rows.length > 0 && (
         <ol className="relative space-y-2 border-l border-zinc-200 pl-4 dark:border-zinc-800">
-          {rows.map(({ k, t, c }) => k === 'c' ? (
-            <li key={`c-${c.id}`} className="relative flex gap-3">
-              <span className={cx('absolute -left-[21px] top-3 h-2.5 w-2.5 rounded-sm ring-4 ring-zinc-50 dark:ring-zinc-950', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
-              <div className="w-12 shrink-0 pt-2 text-right text-xs tabular-nums text-zinc-500">
-                <div className="font-semibold">{c.start}</div>
-                <div className="text-zinc-400">{c.end}{c.overnight && <sup>+1</sup>}</div>
-              </div>
-              <div className="min-w-0 flex-1 rounded-lg border border-dashed border-zinc-300 bg-zinc-50/70 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
-                <div className="flex items-center gap-2 py-1 pl-3 pr-1">
-                  <a href="#/capacity" title="Activité obligatoire — modifier dans Solde-time" className="flex min-w-0 flex-1 items-center gap-2 py-1 hover:text-zinc-900 dark:hover:text-white">
-                    <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                    <span className="min-w-0 flex-1 truncate font-medium">{c.title}</span>
-                    <span className="shrink-0 text-xs text-zinc-400">{COMMITMENT_TYPES[c.type]?.label?.split(' ')[0] || 'Obligatoire'} · {fmtMinutes(c.minutes)}</span>
-                  </a>
-                  <IconButton title={`Ajouter une tâche pendant « ${c.title} »`} onClick={() => addIn(c)}>
-                    <Plus />
-                  </IconButton>
-                </div>
-                {nested(c).length > 0 && (
-                  <div className="space-y-1.5 border-t border-dashed border-zinc-300 p-2 dark:border-zinc-700">
-                    {nested(c).map((t) => (
-                      <div key={t.id} className="flex gap-2">
-                        <div className="w-11 shrink-0 pt-2.5 text-right text-[11px] tabular-nums">
-                          <div className="font-semibold text-zinc-700 dark:text-zinc-200">{t.startTime}</div>
-                          <div className="text-zinc-400">{minToTime((timeToMin(t.startTime) + t.estimatedMinutes) % 1440)}</div>
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <TaskRow task={t} showGoal draggable />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </li>
+          {rows.map(({ k, t, b }) => k === 'b' ? (
+            <DayBlock key={`${b.kind}-${b.id}`} b={b} tasks={tasksOf(b.kind, b.id)} onAdd={() => addIn(b)} onFill={b.kind === 'commitment' ? () => fill(b) : null} />
           ) : (
             <li key={t.id} className="relative flex gap-3">
               <span className={cx('absolute -left-[21px] top-3.5 h-2.5 w-2.5 rounded-full ring-4 ring-zinc-50 dark:ring-zinc-950', TASK_STATUS[t.status].dot)} />

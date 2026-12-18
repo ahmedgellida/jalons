@@ -149,3 +149,85 @@ export function commitmentLoad(state, from, to) {
   return out;
 }
 
+
+/** Minutes de tâches déjà rattachées au même élément le même jour (hors `excludeId`). */
+export function anchorDayLoad(state, kind, id, date, excludeId = null) {
+  if (!id || !date) return 0;
+  const key = kind === 'habit' ? 'habitId' : 'commitmentId';
+  return (state.tasks || [])
+    .filter((t) => t.id !== excludeId && t.date === date && anchorOf(t) === kind && t[key] === id)
+    .reduce((s, t) => s + (Number(t.estimatedMinutes) || 0), 0);
+}
+
+/** Avertissement (non bloquant) si les tâches de l'élément dépassent sa durée ce jour-là, sinon ''. */
+export function overloadWarning(state, form, excludeId = null) {
+  const kind = anchorOf(form);
+  if ((kind !== 'habit' && kind !== 'commitment') || !form.date) return '';
+  const p = anchorPeriod(state, form);
+  if (!p?.window) return '';
+  const len = p.window.b - p.window.a;
+  const total = anchorDayLoad(state, kind, kind === 'habit' ? form.habitId : form.commitmentId, form.date, excludeId) + (Number(form.estimatedMinutes) || 0);
+  if (total <= len) return '';
+  const h = (m) => (m % 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m / 60} h`);
+  return `Avec les autres tâches de ce jour, ${h(total)} de tâches sont prévues pendant ${p.label}, qui ne dure que ${h(len)}.`;
+}
+
+const PRIO = { critical: 0, high: 1, medium: 2, low: 3 };
+
+/**
+ * « Remplir l'activité » : place les tâches à programmer dans les créneaux libres d'une activité obligatoire, un jour donné.
+ * Renvoie [{ task, startTime, minutes, patch }] (rien n'est modifié).
+ * Options : keep(t) filtre les tâches (ex. filtre d'objectif du planning), from = minute de départ (aujourd'hui : maintenant).
+ */
+export function fillCommitment(state, commitmentId, date, { keep = () => true, from = 0, gap = 5 } = {}) {
+  const p = anchorPeriod(state, { anchor: 'commitment', commitmentId, date });
+  if (!p?.window) return [];
+  const busy = [];
+  for (const t of state.tasks || []) {
+    if (t.date !== date || !t.startTime) continue;
+    let s = timeToMin(t.startTime);
+    if (s < p.window.a && p.window.b > 1440) s += 1440;
+    busy.push([s, s + (Number(t.estimatedMinutes) || 0) + gap]);
+  }
+  const goals = Object.fromEntries((state.goals || []).map((g) => [g.id, g]));
+  const ms = Object.fromEntries((state.milestones || []).map((m) => [m.id, m]));
+  const target = (t) => (t.milestoneId && ms[t.milestoneId]?.targetDate) || goals[t.goalId]?.deadline || '9999-12-31';
+  const queue = (state.tasks || [])
+    .filter((t) => !t.date && t.status !== 'done' && keep(t))
+    .filter((t) => !['habit', 'commitment'].includes(anchorOf(t)) || (anchorOf(t) === 'commitment' && t.commitmentId === commitmentId))
+    .filter((t) => anchorOf(t) !== 'goal' || !anchorError(state, { ...t, date }))
+    .sort((a, b) => (PRIO[goals[a.goalId]?.priority] ?? 2) - (PRIO[goals[b.goalId]?.priority] ?? 2) || target(a).localeCompare(target(b)));
+  const out = [];
+  for (const t of queue) {
+    const minutes = Number(t.estimatedMinutes) || 30;
+    const begin = fitInWindow(p.window, minutes, busy, from);
+    if (begin == null) continue;
+    busy.push([begin, begin + minutes + gap]);
+    const startTime = minToTime(begin % 1440);
+    const patch = { date, startTime, ...(anchorOf(t) === 'goal' ? {} : { anchor: 'commitment', commitmentId }) };
+    out.push({ task: t, startTime, minutes, patch });
+  }
+  return out.sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+/** Par activité obligatoire, sur [from, to] : temps prévu (tâches rattachées) et temps réel (chronomètre). */
+export function commitmentTimeStats(state, from, to) {
+  const byTask = {};
+  for (const t of state.tasks || []) if (anchorOf(t) === 'commitment' && t.commitmentId) byTask[t.id] = t.commitmentId;
+  const out = {};
+  const row = (id) => (out[id] ||= { planned: 0, real: 0, tasks: 0, done: 0 });
+  for (const t of state.tasks || []) {
+    const id = byTask[t.id];
+    if (!id || !t.date || t.date < from || t.date > to) continue;
+    const r = row(id);
+    r.planned += Number(t.estimatedMinutes) || 0;
+    r.tasks += 1;
+    if (t.status === 'done') r.done += 1;
+  }
+  for (const e of state.timeEntries || []) {
+    const id = byTask[e.taskId];
+    if (!id || !e.date || e.date < from || e.date > to) continue;
+    row(id).real += Number(e.minutes) || 0;
+  }
+  return out;
+}

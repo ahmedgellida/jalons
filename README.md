@@ -148,6 +148,12 @@ Goal 1 ──< Milestone 1 ──< Task 1 ──< TimeEntry
   - bouton « + » sur chaque bloc obligatoire : nouvelle tâche pré-remplie (date, heure de début, rattachement) ;
   - Solde-time : « Tâches cette semaine : X sur Y h » avec une barre, par activité (`commitmentLoad`) ;
   - objectif : l'échéance de l'étape choisie limite aussi la date.
+- **Activités obligatoires et événements, suite** (issue #22) :
+  - vue Semaine : bouton « + » sur chaque pastille d'activité (tâche pré-remplie) et ⚠ en cas de dépassement ;
+  - vue Jour : les tâches rattachées à un événement s'affichent dans un bloc de l'événement (composant `DayBlock`) ;
+  - dépassement : « 10 h / 9 h » en rouge dans le bloc, et avertissement non bloquant dans la fiche tâche (`overloadWarning`) ;
+  - Statistiques : « Temps passé pendant les activités obligatoires » — chronomètre comparé à l'estimation des tâches rattachées, par mois (`commitmentTimeStats`) ;
+  - bouton « Remplir » (baguette) sur chaque bloc d'activité de la vue Jour : place les tâches « à programmer » (priorité puis échéance, filtre d'objectif respecté) dans les créneaux libres, après confirmation (`fillCommitment`).
 - **Navigation horizontale** (`src/components/Sidebar.jsx` → `TopNav`, `src/components/MobileNav.jsx`) : la barre latérale gauche est remplacée, selon les usages de référence (Material Design 3 : barre de navigation pour 3 à 5 destinations sur mobile ; Apple HIG : barre d'onglets en bas sur iPhone ; barres d'en-tête horizontales des applications web), par une barre en haut sur ordinateur (logo, Aujourd'hui, Planning, Solde-time, Statistiques ; thème, synchronisation, paramètres, compte à droite) et des onglets en bas sur téléphone (mêmes 4 destinations, plus de menu « Plus » ; thème et synchronisation dans l'en-tête). (issue #17)
 - **« Temps disponible » devient « Solde-time » ; « Mes objectifs » quitte le menu** (`src/components/Sidebar.jsx`, `src/views/Capacity.jsx`) : nouveau nom de la page (menu, titre, renvois) ; le menu ne garde que Aujourd'hui, Planning, Solde-time et Statistiques. Objectifs : bouton « Mes objectifs » sur Aujourd'hui et bouton flottant « Nouvel objectif ». (issue #16)
 - **Menu de gauche allégé** (`src/components/Sidebar.jsx`) : Vue d'ensemble, Plan long terme et Revue hebdo retirés du menu (restent : Aujourd'hui, Planning, Temps disponible, Statistiques, Mes objectifs) ; accessibles par les boutons en bas de la page Aujourd'hui (et le rappel de revue pour la Revue hebdo). (issue #15)
