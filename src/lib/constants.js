@@ -56,6 +56,7 @@ export const DEFAULT_SETTINGS = {
   sessionMax: 60, // durée maximale d'une session élémentaire (min)
   fillGap: 5, // pause (min) laissée par « Remplir » entre deux tâches placées
   autoFill: false, // remplir automatiquement chaque matin les activités / événements qui ont l'option
+  autoFillUntil: '', // heure limite (« HH:MM ») ; vide : toute la journée
   autoFillDate: null, // dernier jour rempli automatiquement (une fois par jour, tous appareils)
   autoEstimate: false, // ajuster les estimations chaque semaine selon le temps réel
   estimateAdjustedAt: null,

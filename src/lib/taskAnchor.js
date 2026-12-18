@@ -444,3 +444,38 @@ export function autoFillDay(state, date, { from = 0, keep } = {}) {
   plan.moves.sort((x, y) => (x.date || '9999').localeCompare(y.date || '9999') || (x.startTime || '').localeCompare(y.startTime || ''));
   return plan;
 }
+
+/** Heure limite du remplissage automatique (« HH:MM ») ou '' (toute la journée). */
+export const autoFillUntilOf = (settings) => (/^\d\d:\d\d$/.test(settings?.autoFillUntil || '') ? settings.autoFillUntil : '');
+
+/** Le remplissage automatique peut-il encore avoir lieu à la minute `nowMin` ? */
+export const autoFillOpen = (settings, nowMin) => {
+  const u = autoFillUntilOf(settings);
+  return !u || nowMin < timeToMin(u);
+};
+
+/**
+ * Notification du matin annonçant le remplissage automatique d'un jour (application fermée) :
+ * { time, title, body } ou null. Calculée sur l'appareil à partir des données synchronisées ;
+ * les sessions sont placées à l'ouverture de l'application (avant l'heure limite s'il y en a une).
+ */
+export function autoFillNotice(state, date, morningTime = '08:00') {
+  const s = state.settings || {};
+  if (!s.autoFill || s.autoFillDate === date) return null;
+  const until = autoFillUntilOf(s);
+  let fire = timeToMin(morningTime);
+  if (until && fire >= timeToMin(until)) fire = Math.max(0, timeToMin(until) - 30);
+  const plan = autoFillDay(state, date, { from: fire });
+  const placed = plan.moves.filter((m) => !m.left);
+  if (!placed.length) return null;
+  const n = placed.length;
+  const list = placed
+    .slice(0, 3)
+    .map((m) => `${m.startTime} ${m.title}${m.item ? ` (${m.item})` : ''}`)
+    .join(' · ');
+  return {
+    time: minToTime(fire),
+    title: `Remplissage du matin : ${n} session${n > 1 ? 's' : ''} prête${n > 1 ? 's' : ''}`,
+    body: `${list}${n > 3 ? ` · +${n - 3}` : ''}. Ouvrez StepsTime${until ? ` avant ${until}` : ''} pour les placer.`,
+  };
+}

@@ -513,10 +513,26 @@ export default function Capacity() {
                 <span>
                   <span className="font-medium">Remplir automatiquement chaque matin</span>
                   <span className="block text-xs text-zinc-500">
-                    À la première ouverture de la journée, les activités et événements qui ont l'option « Remplissage par des tâches élémentaires » reçoivent vos tâches à programmer (à partir de l'heure actuelle). Un bandeau permet d'annuler.
+                    À la première ouverture de la journée, les activités et événements qui ont l'option « Remplissage par des tâches élémentaires » reçoivent vos tâches à programmer (à partir de l'heure actuelle). Un bandeau permet d'annuler. Si les rappels sont activés, une notification du matin annonce les sessions prévues.
                   </span>
                 </span>
               </label>
+              {settings.autoFill && (
+                <Field
+                  label="Seulement avant (facultatif)"
+                  className="col-span-2"
+                  hint={settings.autoFillUntil ? `Ouverture après ${settings.autoFillUntil} : pas de remplissage ce jour-là.` : 'Vide : à la première ouverture, quelle que soit l’heure.'}
+                >
+                  <div className="flex items-center gap-2">
+                    <input type="time" aria-label="Heure limite du remplissage automatique" className={inputCls} value={settings.autoFillUntil || ''} onChange={(e) => actions.updateSettings({ autoFillUntil: e.target.value || '' })} />
+                    {settings.autoFillUntil && (
+                      <Button size="sm" variant="ghost" onClick={() => actions.updateSettings({ autoFillUntil: '' })}>
+                        Sans limite
+                      </Button>
+                    )}
+                  </div>
+                </Field>
+              )}
             </div>
             <Field label={`Part du temps libre consacrée aux objectifs : ${settings.allocationPct} %`} hint="Le reste est préservé pour le repos, les imprévus et les loisirs.">
               <input

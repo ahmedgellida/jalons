@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CalendarCheck, Undo2, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { todayISO } from '../lib/dates';
-import { autoFillDay } from '../lib/taskAnchor';
+import { autoFillDay, autoFillOpen } from '../lib/taskAnchor';
 import { Button, IconButton } from './ui';
 
 /**
@@ -29,6 +29,7 @@ export default function AutoFillBanner() {
       if (!s.settings.autoFill || s.settings.autoFillDate === T) return;
       const now = new Date();
       const from = Math.ceil((now.getHours() * 60 + now.getMinutes()) / 5) * 5;
+      if (!autoFillOpen(s.settings, now.getHours() * 60 + now.getMinutes())) return; // après l'heure limite : rien aujourd'hui
       const plan = autoFillDay(s, T, { from });
       actions.updateSettings({ autoFillDate: T });
       const count = plan.moves.filter((m) => !m.left).length;

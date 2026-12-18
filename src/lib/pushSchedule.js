@@ -13,6 +13,7 @@ import { DEFAULT_REMINDERS, EXACT_SUFFIX, GRACE, wantsExact } from './reminders'
 import { holidayEveNotification, holidaysOf } from './holidays';
 import { checkNotification, datesToCheck } from './dateChecks';
 import { eventNotices } from './eventReminders';
+import { autoFillNotice } from './taskAnchor';
 
 export const PUSH_DAYS = 3;
 const open = (t) => t.status !== 'done' && t.status !== 'postponed';
@@ -74,6 +75,10 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
 
 
     for (const e of eventNotices(state, date)) push(e.key, at(date, morning), e.title, e.body, e.url);
+
+    // Remplissage automatique du matin : annonce des sessions qui seront placées à l'ouverture.
+    const af = autoFillNotice(state, date, morning);
+    if (af) push(`af:${date}`, at(date, af.time), af.title, af.body, './#/planner');
 
     if (c.morning && tasks.length) {
       const total = tasks.reduce((s, t) => s + (t.estimatedMinutes || 0), 0);
