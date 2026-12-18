@@ -2,7 +2,7 @@
 // du matin, le jour du rappel (jour de l'événement moins remindDays). Utilisé par les rappels locaux
 // (lib/reminders.js) et le programme serveur (lib/pushSchedule.js). Clé : `ev:${id}:${date de l'événement}`.
 import { addDays, fmtDate } from './dates';
-import { doneDates, effectiveHabits, isScheduled } from './habits';
+import { atDate, doneDates, effectiveHabits, isScheduled } from './habits';
 import { EVENT_CATEGORIES, categoryOf, eventEmoji, remindDaysOf } from './events';
 
 /** Rappels d'événements à envoyer le jour `fireDate` : [{ key, title, body, url, date }]. */
@@ -22,7 +22,7 @@ export function eventNotices(state, fireDate) {
       key: `ev:${h.id}:${date}`,
       date,
       title: `${eventEmoji(h, religion)} ${h.title}`,
-      body: [h.time ? `${when} à ${h.time}` : when, EVENT_CATEGORIES[categoryOf(h)].label].join(' · '),
+      body: [atDate(h, date).time ? `${when} à ${atDate(h, date).time}` : when, EVENT_CATEGORIES[categoryOf(h)].label].join(' · '),
       url: './#/habits',
     });
   }

@@ -43,6 +43,13 @@ export function frequencyLabel(h) {
   if (h.frequency === 'daily') return 'Tous les jours';
   if (h.frequency === 'weekly') return `${h.timesPerWeek} fois par semaine`;
   const d = [...(h.days || [])].sort();
+  if (hasDayTimes(h))
+    return d
+      .map((x) => {
+        const t = h.dayTimes[x];
+        return t?.time ? `${DAY_SHORT[x]} ${t.time}${t.endTime ? `–${t.endTime}` : ''}` : DAY_SHORT[x];
+      })
+      .join(', ');
   if (d.join() === '0,1,2,3,4') return 'Du lundi au vendredi';
   if (d.join() === '5,6') return 'Le week-end';
   return d.map((x) => DAY_SHORT[x]).join(', ');
@@ -131,8 +138,23 @@ export function spanMinutes(start, end) {
   return m || null;
 }
 
-/** « 07:00–07:30 » ou « à 07:00 ». */
-export const timeLabel = (h) => (h.time ? (h.endTime ? `${h.time}–${h.endTime}` : `à ${h.time}`) : null);
+/** Horaires propres à chaque jour (« certains jours » avec heures différentes) ? */
+export const hasDayTimes = (h) => h?.frequency === 'days' && h.dayTimes && Object.keys(h.dayTimes).length > 0;
+
+/** « 07:00–07:30 » ou « à 07:00 » (null si les horaires varient selon le jour : voir frequencyLabel). */
+export const timeLabel = (h) => (hasDayTimes(h) ? null : h.time ? (h.endTime ? `${h.time}–${h.endTime}` : `à ${h.time}`) : null);
+
+/**
+ * L'événement tel qu'il se présente ce jour-là : pour « certains jours » avec des horaires par jour (dayTimes),
+ * l'heure de début, de fin et la durée du jour remplacent celles par défaut.
+ */
+export function atDate(h, date) {
+  if (!hasDayTimes(h)) return h;
+  const dt = h.dayTimes[weekdayOf(date)] || {};
+  const time = dt.time || null;
+  const endTime = time && dt.endTime ? dt.endTime : null;
+  return { ...h, dayTimes: undefined, time, endTime, minutes: spanMinutes(time, endTime) ?? h.minutes };
+}
 
 const lastDayOfMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 /** Même jour du mois que la date d'ancrage (le 31 → dernier jour des mois plus courts ; 29 février → 28). */
@@ -303,13 +325,15 @@ export function habitsForDay(state, date = todayISO()) {
       const s = habitStats(h, done[h.id], date);
       return s.doneToday || s.thisWeek < s.target;
     })
+    .map((h) => atDate(h, date))
     .sort((a, b) => (a.time || '99').localeCompare(b.time || '99') || a.title.localeCompare(b.title));
 }
 
 /** Plages réservées par les habitudes à heure fixe (quotidiennes ou certains jours) : [début, fin, habitude]. */
 export function habitIntervals(habits = [], date) {
   const out = [];
-  for (const h of habits) {
+  for (const h0 of habits) {
+    const h = atDate(h0, date);
     if (h.archived || !h.time || !h.minutes || h.frequency === 'weekly' || !isScheduled(h, date)) continue;
     const s = timeToMin(h.time);
     out.push([s, Math.min(1440, s + h.minutes), h]);
@@ -411,7 +435,7 @@ export function dayHabits(state, date, { today = todayISO(), keep = () => true }
       st = date < today ? 'open' : 'todo';
     } else if (isScheduled(h, date)) st = date < today ? 'missed' : 'todo';
     else continue;
-    out.push({ habit: h, done: isDone, state: st, week });
+    out.push({ habit: atDate(h, date), done: isDone, state: st, week });
   }
   return out.sort((a, b) => (a.habit.time || '99').localeCompare(b.habit.time || '99') || a.habit.title.localeCompare(b.habit.title));
 }

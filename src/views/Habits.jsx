@@ -3,7 +3,7 @@ import { useGoalColor } from '../lib/useGoalColor';
 import { Archive, ArchiveRestore, CalendarClock, CalendarOff, Check, Flame, ListTodo, Pencil, Plus, Repeat, Sparkles, Trash2, Trophy } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { WEEKDAYS } from '../lib/constants';
-import { activePause, doneDates, effectiveHabits, frequencyLabel, habitStats, inPause, isScheduled, nextOccurrence, pauseEnd, pauseLabel, timeLabel } from '../lib/habits';
+import { activePause, atDate, doneDates, effectiveHabits, frequencyLabel, habitStats, inPause, isScheduled, nextOccurrence, pauseEnd, pauseLabel, timeLabel } from '../lib/habits';
 import { CATEGORY_ORDER, EVENT_CATEGORIES, categoryOf, eventEmoji, isEventFrequency, typesOf } from '../lib/events';
 import { FEASTS, RELIGIONS } from '../lib/feasts';
 import { ReligionPrompt } from '../components/ReligionPicker';
@@ -78,7 +78,8 @@ function HabitTasks({ habit }) {
   const add = () => {
     let d = T;
     for (let i = 0; i < 14 && !isScheduled(habit, d); i++) d = addDays(d, 1);
-    openModal('task', { defaults: { habitId: habit.id, goalId: habit.goalId || '', date: d, startTime: habit.time || null, ...(habit.minutes ? { estimatedMinutes: habit.minutes } : {}) } });
+    const hd = atDate(habit, d);
+    openModal('task', { defaults: { habitId: habit.id, goalId: habit.goalId || '', date: d, startTime: hd.time || null, ...(hd.minutes ? { estimatedMinutes: hd.minutes } : {}) } });
   };
   const list = showDone ? [...open, ...doneList] : open;
   return (

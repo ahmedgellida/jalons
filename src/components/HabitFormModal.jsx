@@ -31,6 +31,10 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
     x.remindDays = remindDaysOf(x);
     // Anciennes habitudes : heure de début + durée → heure de fin déduite.
     if (x.time && !x.endTime && x.minutes) x.endTime = minToTime(timeToMin(x.time) + Number(x.minutes));
+    // Horaires par jour (« certains jours ») : ceux enregistrés, sinon l'horaire commun recopié sur chaque jour.
+    const dt = {};
+    for (let i = 0; i < 7; i++) dt[i] = { time: x.dayTimes?.[i]?.time ?? (x.dayTimes ? '' : x.time || ''), endTime: x.dayTimes?.[i]?.endTime ?? (x.dayTimes ? '' : x.endTime || '') };
+    x.dayTimes = dt;
     return { ...x, pauses: (x.pauses || []).map((p) => ({ ...p })) };
   });
   const [error, setError] = useState('');
@@ -73,14 +77,30 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       const y = { ...x, kind: t.key, title, frequency: t.f, feast: t.feast || '', minutes: t.m ?? x.minutes };
       if (t.days) y.days = t.days;
       if (t.time) Object.assign(y, { time: t.time, endTime: t.m ? minToTime(timeToMin(t.time) + t.m) : '' });
+      if (t.f === 'days') y.dayTimes = Object.fromEntries(Object.keys(x.dayTimes).map((k) => [k, (y.days || []).includes(Number(k)) ? { time: y.time || '', endTime: y.endTime || '' } : x.dayTimes[k]]));
       if (isEventFrequency(t.f) !== isEventFrequency(x.frequency)) y.remindDays = isEventFrequency(t.f) ? 1 : -1;
       return y;
     });
   const pickFrequency = (v) =>
-    setF((x) => ({ ...x, frequency: v, ...(isEventFrequency(v) !== isEventFrequency(x.frequency) && { remindDays: isEventFrequency(v) ? 1 : -1 }) }));
+    setF((x) => {
+      const y = { ...x, frequency: v, ...(isEventFrequency(v) !== isEventFrequency(x.frequency) && { remindDays: isEventFrequency(v) ? 1 : -1 }) };
+      // Passage à « certains jours » : l'horaire commun est proposé pour chaque jour sans horaire.
+      if (v === 'days' && x.time) y.dayTimes = Object.fromEntries(Object.entries(x.dayTimes).map(([k, t]) => [k, t.time ? t : { time: x.time, endTime: x.endTime || '' }]));
+      return y;
+    });
   const feastOptions = religion && religion !== 'none' ? FEASTS[religion] || [] : Object.values(FEASTS).flat();
   const preview = isEvent && (f.frequency !== 'feast' || f.feast) ? nextOccurrence({ ...f, pauses: [] }, T, 800) : null;
-  const toggleDay = (d) => setF((x) => ({ ...x, days: x.days?.includes(d) ? x.days.filter((y) => y !== d) : [...(x.days || []), d].sort() }));
+  const toggleDay = (d) =>
+    setF((x) => {
+      if (x.days?.includes(d)) return { ...x, days: x.days.filter((y) => y !== d) };
+      // Jour ajouté sans horaire : reprend celui du dernier jour coché qui en a un.
+      const from = [...(x.days || [])].reverse().find((y) => x.dayTimes[y]?.time);
+      const dayTimes = !x.dayTimes[d]?.time && from !== undefined ? { ...x.dayTimes, [d]: { ...x.dayTimes[from] } } : x.dayTimes;
+      return { ...x, days: [...(x.days || []), d].sort(), dayTimes };
+    });
+  const setDayTime = (d, k) => (e) => setF((x) => ({ ...x, dayTimes: { ...x.dayTimes, [d]: { ...x.dayTimes[d], [k]: e.target.value } } }));
+  const copyToAll = (d) => setF((x) => ({ ...x, dayTimes: Object.fromEntries(Object.keys(x.dayTimes).map((k) => [k, (x.days || []).includes(Number(k)) ? { ...x.dayTimes[d] } : x.dayTimes[k]])) }));
+  const perDay = f.frequency === 'days';
 
   const submit = (e) => {
     e.preventDefault();
@@ -88,9 +108,28 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
     if (isEvent && f.frequency !== 'feast' && !f.startDate) return setError('Indiquez la date de l’événement.');
     if (f.frequency === 'feast' && !f.feast) return setError('Choisissez la fête.');
     if (f.frequency === 'days' && !f.days?.length) return setError('Sélectionnez au moins un jour.');
-    const timed = f.frequency !== 'weekly';
+    const timed = f.frequency !== 'weekly' && !perDay;
     if (timed && f.endTime && !f.time) return setError("Indiquez l'heure de début.");
     if (timed && f.time && f.endTime && !auto) return setError("L'heure de fin doit être différente de l'heure de début.");
+    // Horaires par jour : un seul horaire commun s'ils sont tous identiques, sinon dayTimes { jour: { time, endTime } }.
+    let perDayData = null;
+    if (perDay) {
+      const days = [...f.days].sort();
+      for (const d of days) {
+        const t = f.dayTimes[d] || {};
+        if (t.endTime && !t.time) return setError(`${WEEKDAYS[d]} : indiquez l'heure de début.`);
+        if (t.time && t.endTime && !spanMinutes(t.time, t.endTime)) return setError(`${WEEKDAYS[d]} : l'heure de fin doit être différente de l'heure de début.`);
+      }
+      const norm = (d) => ({ time: f.dayTimes[d]?.time || '', endTime: f.dayTimes[d]?.time ? f.dayTimes[d]?.endTime || '' : '' });
+      const same = days.every((d) => norm(d).time === norm(days[0]).time && norm(d).endTime === norm(days[0]).endTime);
+      const first = norm(days.find((d) => norm(d).time) ?? days[0]);
+      perDayData = {
+        time: first.time || null,
+        endTime: first.time && first.endTime ? first.endTime : null,
+        minutes: spanMinutes(first.time, first.endTime) ?? Math.max(0, Number(f.minutes) || 0),
+        dayTimes: same ? null : Object.fromEntries(days.map((d) => [d, { time: norm(d).time || null, endTime: norm(d).endTime || null }])),
+      };
+    }
     const bad = pausesError(f.pauses);
     if (bad) return setError(bad);
     const data = {
@@ -101,13 +140,15 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       remindDays: Number(f.remindDays),
       ...(isEvent && f.frequency !== 'feast' && { startDate: f.startDate }),
       ...(f.frequency === 'feast' && !editing && { startDate: T }),
-      goalId: f.goalId || null,
+      goalId: f.goalId || null, // lien éventuel conservé (plus modifiable depuis la fiche)
       frequency: f.frequency,
       days: f.frequency === 'days' ? f.days : [],
       timesPerWeek: f.frequency === 'weekly' ? Math.min(7, Math.max(1, Number(f.timesPerWeek) || 1)) : null,
       minutes: auto ?? Math.max(0, Number(f.minutes) || 0),
       time: timed && f.time ? f.time : null,
       endTime: timed && f.time && f.endTime ? f.endTime : null,
+      dayTimes: null,
+      ...perDayData,
       pauses: isEvent ? [] : cleanPauses(f.pauses),
       useSharedPauses: f.useSharedPauses !== false,
       ...(f.pauseHolidays !== undefined && { pauseHolidays: f.pauseHolidays }),
@@ -125,7 +166,6 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       'flex-1 rounded px-2 py-1.5 text-xs font-medium transition sm:text-sm',
       active ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
     );
-  const goals = state.goals.filter((g) => g.status !== 'done' || g.id === f.goalId);
 
   return (
     <Modal
@@ -228,21 +268,40 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
           </p>
         )}
 
-        {f.frequency === 'days' && (
-          <div className="flex gap-1">
-            {WEEKDAYS.map((d, i) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => toggleDay(i)}
-                className={cx(
-                  'h-8 flex-1 rounded-md text-xs font-medium transition',
-                  f.days?.includes(i) ? 'bg-indigo-600 text-white' : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300'
-                )}
-              >
-                {d}
-              </button>
-            ))}
+        {perDay && (
+          <div>
+            <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Jours et horaires</span>
+            <div className="divide-y divide-zinc-100 rounded-lg border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+              {WEEKDAYS.map((d, i) => {
+                const on = f.days?.includes(i);
+                const t = f.dayTimes[i] || {};
+                const span = spanMinutes(t.time, t.endTime);
+                return (
+                  <div key={d} className={cx('flex flex-wrap items-center gap-x-2 gap-y-1 px-2.5 py-1.5', !on && 'opacity-60')}>
+                    <label className="flex w-20 shrink-0 cursor-pointer items-center gap-2 text-sm font-medium">
+                      <input type="checkbox" checked={Boolean(on)} onChange={() => toggleDay(i)} />
+                      {d}
+                    </label>
+                    {on ? (
+                      <>
+                        <input type="time" aria-label={`${d} : début`} className={cx(inputCls, '!w-[6.5rem] !py-1')} value={t.time || ''} onChange={setDayTime(i, 'time')} />
+                        <span className="text-xs text-zinc-400">→</span>
+                        <input type="time" aria-label={`${d} : fin`} className={cx(inputCls, '!w-[6.5rem] !py-1')} value={t.endTime || ''} onChange={setDayTime(i, 'endTime')} />
+                        <span className="text-[11px] tabular-nums text-zinc-500">{span ? fmtMinutes(span) : ''}</span>
+                        {t.time && f.days.length > 1 && (
+                          <button type="button" className="ml-auto text-[11px] text-indigo-600 hover:underline dark:text-indigo-400" onClick={() => copyToAll(i)} title="Appliquer cet horaire à tous les jours cochés">
+                            Copier sur tous
+                          </button>
+                        )}
+                      </>
+                    ) : (
+                      <span className="text-xs text-zinc-400">—</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-1 text-xs text-zinc-500">Cochez les jours, puis indiquez les heures de chacun (facultatives). Chaque créneau est réservé dans le plan, avec un rappel.</p>
           </div>
         )}
         {f.frequency === 'weekly' && (
@@ -251,6 +310,14 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
           </Field>
         )}
 
+        {perDay ? (
+          !f.days?.some((d) => f.dayTimes[d]?.time) && (
+            <Field label="Durée (min)" hint="Sans horaire, indiquez seulement la durée.">
+              <input type="number" min="0" step="5" className={inputCls} value={f.minutes} onChange={set('minutes')} />
+            </Field>
+          )
+        ) : (
+        <>
         <div className="grid grid-cols-3 gap-3">
           <Field label="Début">
             <input type="time" className={inputCls} value={f.time || ''} onChange={set('time')} disabled={f.frequency === 'weekly'} />
@@ -278,6 +345,8 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
               ? `Durée calculée automatiquement : ${fmtMinutes(auto)}. Ce créneau est réservé dans le plan, avec un rappel.`
               : 'Horaires facultatifs : renseignez le début et la fin, la durée se calcule toute seule.'}
         </p>
+        </>
+        )}
 
         <Field label="Rappel" hint={isEvent ? 'Notification à l’heure du résumé du matin.' : 'Les routines ont déjà leur rappel à l’heure de début ; vous pouvez ajouter un rappel à l’avance.'}>
           <select className={inputCls} value={f.remindDays} onChange={set('remindDays')}>
@@ -353,25 +422,6 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
         </div>
         )}
 
-        <Field label="Objectif lié (facultatif)">
-          <select className={inputCls} value={f.goalId || ''} onChange={set('goalId')}>
-            <option value="">Aucun</option>
-            {goals.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.title}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {f.goalId && (
-          <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-0.5" checked={f.countsForGoal !== false} onChange={(e) => setF((x) => ({ ...x, countsForGoal: e.target.checked }))} />
-            <span>
-              Compter ce temps dans l'objectif
-              <span className="block text-xs text-zinc-500">Chaque jour coché ajoute sa durée au temps investi de l'objectif (statistiques, revue, tableau de bord).</span>
-            </span>
-          </label>
-        )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
     </Modal>

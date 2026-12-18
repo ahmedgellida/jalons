@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useStore } from '../store/store';
 import { RECURRENCE, TASK_STATUS } from '../lib/constants';
 import { addDays, fmtDate, fmtMinutes, slotLabel, todayISO } from '../lib/dates';
-import { frequencyLabel, isScheduled, timeLabel } from '../lib/habits';
+import { atDate, frequencyLabel, isScheduled, timeLabel } from '../lib/habits';
 import { Button, DurationInput, Field, Modal, inputCls } from './ui';
 
 export default function TaskFormModal({ task, defaults = {}, onClose }) {
@@ -20,13 +20,16 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
   const goal = form.goalId ? idx.goalById[form.goalId] : null;
   const goals = state.goals.filter((g) => idx.goalStats[g.id]?.health !== 'done' || g.id === form.goalId);
   const habits = (state.habits || []).filter((h) => !h.archived || h.id === form.habitId);
-  const habit = form.habitId ? habits.find((h) => h.id === form.habitId) : null;
+  const habit0 = form.habitId ? habits.find((h) => h.id === form.habitId) : null;
+  // Horaire du jour choisi (les horaires peuvent varier selon le jour de la semaine).
+  const habit = habit0 ? atDate(habit0, form.date || todayISO()) : null;
   const inSlot = habit?.time && form.startTime === habit.time;
   // Créneau de l'habitude : prochain jour prévu à partir de la date choisie (ou d'aujourd'hui).
   const putInSlot = () => {
     let d = form.date || todayISO();
-    for (let i = 0; i < 14 && !isScheduled(habit, d); i++) d = addDays(d, 1);
-    setForm((f) => ({ ...f, date: d, startTime: habit.time, estimatedMinutes: habit.minutes ? Math.min(Number(f.estimatedMinutes) || habit.minutes, habit.minutes) : f.estimatedMinutes }));
+    for (let i = 0; i < 14 && !isScheduled(habit0, d); i++) d = addDays(d, 1);
+    const h = atDate(habit0, d);
+    setForm((f) => ({ ...f, date: d, startTime: h.time, estimatedMinutes: h.minutes ? Math.min(Number(f.estimatedMinutes) || h.minutes, h.minutes) : f.estimatedMinutes }));
   };
 
   const submit = (e) => {
