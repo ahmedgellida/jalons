@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, CalendarPlus, Check, Clock, LayoutDashboard, Lock, Moon, Pause, Play, Plus, Repeat, Sparkles, Sun, Sunrise, Target } from 'lucide-react';
+import { ArrowRight, CalendarPlus, Check, Clock, LayoutDashboard, Lock, Moon, Pause, Play, Plus, Repeat, Sparkles, Sun, Sunrise, Target, Route, ClipboardCheck } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
 import { commitmentIntervals, effectiveProtections, protectedIntervals, weekdayOf } from '../lib/capacity';
@@ -242,6 +242,12 @@ export default function Today() {
         </Button>
         <Button size="sm" variant="ghost" onClick={() => navigate('goals')}>
           <Target className="h-4 w-4" /> Mes objectifs
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => navigate('plan')}>
+          <Route className="h-4 w-4" /> Plan long terme
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => navigate('review')}>
+          <ClipboardCheck className="h-4 w-4" /> Revue hebdo
         </Button>
       </div>
     </div>
