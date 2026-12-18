@@ -119,7 +119,7 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
       push(n.key, at(date, morning), n.title, n.body, n.url);
     }
 
-    // Veille d'un jour férié, d'un pont ou de vacances scolaires.
+    // Veille d'un jour férié, ou d'un pont.
     const he = holidayEveNotification(state, date);
     if (he) push(he.key, at(date, holidaysOf(state.settings).eveTime || '19:00'), he.title, he.body, he.url);
 

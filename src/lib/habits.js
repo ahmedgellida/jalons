@@ -69,22 +69,17 @@ export function inPause(p, date) {
 export const leavePeriods = (protections = []) =>
   protections.filter((p) => p.kind === 'dates' && p.allDay && p.from).map((p) => ({ from: p.from, to: p.to || p.from, label: p.title, yearly: Boolean(p.yearly), leave: true }));
 
-const holGroup = (p) => (p.kind === 'school' ? 'school' : 'holiday');
-
 /**
  * Périodes communes applicables à une habitude :
  *  - périodes communes (settings.habitPauses) si useSharedPauses !== false ;
  *  - jours fériés / ponts : pauseHolidays true → toujours, false → jamais, absent → réglage général (si périodes communes) ;
- *  - vacances scolaires : pauseSchool, même logique ;
  *  - congés (temps protégés journée entière) : si pauseLeaves.
  */
 export function sharedPausesFor(h, { own = [], hol = [], all = [], leaves = [] } = {}) {
   const useShared = h.useSharedPauses !== false;
   const out = useShared ? [...own] : [];
-  for (const [g, pref] of [['holiday', h.pauseHolidays], ['school', h.pauseSchool]]) {
-    if (pref === true) out.push(...all.filter((p) => holGroup(p) === g));
-    else if (pref === undefined && useShared) out.push(...hol.filter((p) => holGroup(p) === g));
-  }
+  if (h.pauseHolidays === true) out.push(...all);
+  else if (h.pauseHolidays === undefined && useShared) out.push(...hol);
   if (h.pauseLeaves) out.push(...leaves);
   return out;
 }
@@ -97,7 +92,7 @@ export function effectiveHabits(state) {
   const own = state?.settings?.habitPauses || [];
   const hol = holidayPauses(state?.settings, 'habits');
   const prot = state?.protections || NO_PROT;
-  const wantsAll = habits.some((h) => h.pauseHolidays || h.pauseSchool);
+  const wantsAll = habits.some((h) => h.pauseHolidays);
   const all = wantsAll ? allHolidayPeriods(state?.settings) : null;
   const wantsLeaves = habits.some((h) => h.pauseLeaves);
   if (!own.length && !hol.length && !wantsAll && !wantsLeaves) return habits;

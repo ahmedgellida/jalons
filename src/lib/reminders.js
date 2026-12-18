@@ -235,7 +235,7 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
     }
   }
 
-  // Veille d'un jour férié, d'un pont ou de vacances scolaires : à l'heure choisie (3 h de fenêtre).
+  // Veille d'un jour férié, ou d'un pont : à l'heure choisie (3 h de fenêtre).
   const he = holidayEveNotification(state, today);
   if (he) {
     const at = timeToMin(holidaysOf(state.settings).eveTime || '19:00');

@@ -11,7 +11,7 @@ import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/date
 import { CheckButton } from '../components/HabitCheck';
 import { HABIT_PRESETS } from '../components/HabitFormModal';
 import PauseEditor, { cleanPauses, pausesError } from '../components/PauseEditor';
-import { HOLIDAY_LABELS, SCHOOL_CALENDARS, confirmHoliday, holidayList, schoolCalendarOf, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
+import { confirmHoliday, holidayList, holidayPauses, holidaysOf, religiousSupported } from '../lib/holidays';
 import { Button, Card, EmptyState, IconButton, Modal, SectionTitle, cx, inputCls } from '../components/ui';
 
 const WEEKS = 12;
@@ -259,7 +259,7 @@ function HabitCard({ habit, done }) {
   );
 }
 
-/** Jours fériés du Maroc, ponts et vacances scolaires : activation, effets, exclusions, décalages, rappel de la veille. */
+/** Jours fériés du Maroc et ponts : activation, effets, exclusions, décalages, rappel de la veille. */
 function HolidaysEditor({ value, onChange, settings }) {
   const T = todayISO();
   const off = new Set(value.off || []);
@@ -274,20 +274,9 @@ function HolidaysEditor({ value, onChange, settings }) {
     set({ shift: next });
   };
   const day = (iso) => fmtDate(iso, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-  const [editing, setEditing] = useState(null);
   const confirmed = new Set(value.confirmed || []);
   const confirm = (id) => onChange(confirmHoliday({ ...settings, holidays: value }, id, !confirmed.has(id)));
-  const editDates = (h, patch) => {
-    const next = { ...(value.schoolEdits || {}) };
-    if (!patch) delete next[h.id];
-    else {
-      const e = { from: h.from, to: h.to, ...patch };
-      if (e.from && e.to && e.to >= e.from) next[h.id] = e;
-    }
-    set({ schoolEdits: next });
-  };
   const mini = 'rounded border border-zinc-200 px-1.5 text-xs dark:border-zinc-700';
-  const cal = schoolCalendarOf(value);
   const chk = (k, label, def = true) => (
     <label className="flex items-center gap-2">
       <input type="checkbox" checked={def ? value[k] !== false : Boolean(value[k])} onChange={(e) => set({ [k]: e.target.checked })} />
@@ -296,7 +285,6 @@ function HolidaysEditor({ value, onChange, settings }) {
   );
   const KIND = {
     bridge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
-    school: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
   };
   return (
     <div className="space-y-3 rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
@@ -314,26 +302,7 @@ function HolidaysEditor({ value, onChange, settings }) {
           </div>
         )}
       </div>
-      <div>
-        <label className="flex items-center gap-2 font-medium">
-          <input type="checkbox" checked={Boolean(value.school)} onChange={(e) => set({ school: e.target.checked })} />
-          Vacances scolaires ({cal.year})
-        </label>
-        {value.school && (
-          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 pl-6">
-            <select className={inputCls} style={{ width: 'auto' }} value={value.schoolSystem || 'public'} onChange={(e) => set({ schoolSystem: e.target.value })}>
-              {Object.entries(SCHOOL_CALENDARS).map(([k, c]) => (
-                <option key={k} value={k}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            {chk('schoolHabits', 'Routines en pause', false)}
-            {chk('schoolTasks', 'Bloquer aussi les tâches')}
-          </div>
-        )}
-      </div>
-      {(value.enabled || value.school) && (
+      {value.enabled && (
         <>
           <label className="flex flex-wrap items-center gap-2">
             <input type="checkbox" checked={value.eve !== false} onChange={(e) => set({ eve: e.target.checked })} />
@@ -350,7 +319,7 @@ function HolidaysEditor({ value, onChange, settings }) {
                   <span className="min-w-0 flex-1">
                     <span className="block">
                       {h.label}
-                      {KIND[h.kind] && <span className={cx('ml-1.5 rounded px-1 text-[10px]', KIND[h.kind])}>{h.kind === 'bridge' ? 'pont' : 'vacances'}</span>}
+                      {KIND[h.kind] && <span className={cx('ml-1.5 rounded px-1 text-[10px]', KIND[h.kind])}>pont</span>}
                     </span>
                     <span className="text-xs text-zinc-500">
                       {day(h.from)}
@@ -359,11 +328,6 @@ function HolidaysEditor({ value, onChange, settings }) {
                       {h.key === 'fitr' && !h.confirmed && settings?.ramadan?.shift?.[`ramadan-${h.id.slice(5)}`] ? (
                         <span className="block text-[11px] text-zinc-400">Suit le début du Ramadan (réglé page Temps disponible)</span>
                       ) : null}
-                      {h.kind === 'school' &&
-                        (h.edited
-                          ? ' · dates modifiées'
-                          : `${h.shift ? ` · décalés de ${h.shift > 0 ? '+' : ''}${h.shift} j avec l’Aïd` : ''}${h.tentative ? ' · à confirmer' : h.linked ? ' · confirmés' : ''}`)}
-                      {h.linked && !h.edited && <span className="block text-[11px] text-zinc-400">Suivent l’{HOLIDAY_LABELS[h.linked.split('-')[0]]} des jours fériés (décalage et confirmation)</span>}
                     </span>
                   </span>
                   {!off.has(h.key) && (
@@ -378,34 +342,7 @@ function HolidaysEditor({ value, onChange, settings }) {
                           </button>
                         </>
                       )}
-                      {h.linked && !h.edited && (
-                        <>
-                          {!confirmed.has(h.linked) && (
-                            <>
-                              <button type="button" className={mini} onClick={() => shift(h.linked, -1)} title="Avancer l’Aïd et ses congés d’un jour">
-                                −1 j
-                              </button>
-                              <button type="button" className={mini} onClick={() => shift(h.linked, 1)} title="Retarder l’Aïd et ses congés d’un jour">
-                                +1 j
-                              </button>
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            className={cx(mini, confirmed.has(h.linked) && 'border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300')}
-                            onClick={() => confirm(h.linked)}
-                            title="Confirme la date de l’Aïd et de ses congés"
-                          >
-                            {confirmed.has(h.linked) ? '✓ Confirmée' : 'Date confirmée'}
-                          </button>
-                        </>
-                      )}
-                      {h.kind === 'school' && (
-                        <button type="button" className={mini} onClick={() => setEditing(editing === h.id ? null : h.id)} title="Modifier les dates">
-                          Dates
-                        </button>
-                      )}
-                      {(h.religious || (!h.linked && (h.tentative || (h.kind === 'school' && confirmed.has(h.id))))) && (
+                      {h.religious && (
                         <button
                           type="button"
                           className={cx(mini, confirmed.has(h.id) && 'border-emerald-300 text-emerald-700 dark:border-emerald-700 dark:text-emerald-300')}
@@ -418,19 +355,6 @@ function HolidaysEditor({ value, onChange, settings }) {
                     </span>
                   )}
                 </div>
-                {editing === h.id && (
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-6 text-xs">
-                    du
-                    <input type="date" className={inputCls} style={{ width: '9.5rem' }} value={h.from} onChange={(e) => editDates(h, { from: e.target.value })} />
-                    au
-                    <input type="date" className={inputCls} style={{ width: '9.5rem' }} value={h.to} onChange={(e) => editDates(h, { to: e.target.value })} />
-                    {h.edited && (
-                      <button type="button" className={mini} onClick={() => editDates(h, null)}>
-                        Rétablir
-                      </button>
-                    )}
-                  </div>
-                )}
               </li>
             ))}
           </ul>
@@ -438,10 +362,6 @@ function HolidaysEditor({ value, onChange, settings }) {
             {religiousSupported()
               ? 'Fêtes religieuses : dates calculées sur le calendrier hégirien, à ± 1 jour près ; ajustez-les dès l’annonce officielle (observation du croissant).'
               : 'Ce navigateur ne sait pas calculer le calendrier hégirien : seules les fêtes nationales sont ajoutées.'}
-            {value.school &&
-              (value.schoolSystem === 'aefe'
-                ? ' Mission française : calendrier de l’enseignement français au Maroc (1er juin 2026) ; « Dates » pour l’adapter à votre établissement.'
-                : ' Enseignement public : décision du ministère du 3 juillet 2026 ; congés de l’Aïd prévisionnels, à confirmer.')}
           </p>
         </>
       )}
@@ -552,7 +472,7 @@ export default function Habits() {
   const shared = holidays.length ? [...own, ...holidays] : own;
   const sharedNow = shared.find((p) => inPause(p, T0));
   const sharedNext = own.filter((p) => !p.yearly && p.from > T0).sort((a, b) => a.from.localeCompare(b.from))[0];
-  const nextHoliday = holidays.find((p) => p.from > T0 && p.kind !== 'school');
+  const nextHoliday = holidays.find((p) => p.from > T0);
   const done = useMemo(() => doneDates(state.habitLogs), [state.habitLogs]);
   const habits = effectiveHabits(state);
   const active = habits.filter((h) => !h.archived);

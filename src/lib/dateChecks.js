@@ -1,4 +1,4 @@
-// Alerte « vérifiez la date » : fêtes religieuses, début du Ramadan et congés scolaires encore estimés
+// Alerte « vérifiez la date » : fêtes religieuses et début du Ramadan encore estimés
 // (« à confirmer ») qui commencent dans les CHECK_DAYS prochains jours. Le Maroc fixe ces dates à
 // l'observation du croissant, annoncée la veille ou l'avant-veille : l'alerte propose de décaler
 // d'un jour ou de confirmer, sans passer par les réglages.
@@ -22,17 +22,6 @@ export function datesToCheck(settings, today = todayISO(), days = CHECK_DAYS) {
     if (h.kind === 'holiday' && h.religious && !h.confirmed && near(h.from)) {
       out.push({ id: h.id, target: 'holidays', label: h.label, from: h.from, to: h.to, shift: h.shift || 0, canShift: true });
       ids.add(h.id);
-    }
-  }
-  for (const h of list) {
-    if (h.kind !== 'school' || !h.tentative || !near(h.from)) continue;
-    if (h.linked) {
-      // Congés liés à une fête : vérifiés avec elle (alerte de la fête si les jours fériés sont activés).
-      if (ids.has(h.linked) || cfg.confirmed?.includes(h.linked)) continue;
-      out.push({ id: h.linked, target: 'holidays', label: h.label, from: h.from, to: h.to, shift: h.shift || 0, canShift: true });
-      ids.add(h.linked);
-    } else {
-      out.push({ id: h.id, target: 'holidays', label: h.label, from: h.from, to: h.to, shift: 0, canShift: false });
     }
   }
   if (ramadanOf(settings).enabled) {

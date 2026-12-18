@@ -8,7 +8,7 @@ import { Button, IconButton } from './ui';
 const LATER_KEY = 'stepstime-datecheck-later';
 
 /**
- * Alerte « vérifiez la date » : une fête religieuse, le début du Ramadan ou des congés scolaires encore estimés
+ * Alerte « vérifiez la date » : une fête religieuse ou le début du Ramadan encore estimés
  * commencent dans les 3 prochains jours. Décaler d'un jour ou confirmer directement ; « Plus tard » : jusqu'à
  * la prochaine ouverture de l'application.
  */
