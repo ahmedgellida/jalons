@@ -7,6 +7,7 @@
 // de maintenant, en respectant la part du temps libre allouée aux objectifs chaque jour.
 // Ordre : priorité de l'objectif, date cible de l'étape, date d'origine.
 import { addDays, diffDays, minToTime, timeToMin, todayISO } from './dates';
+import { anchorOf, anchorPeriod, fitInWindow } from './taskAnchor';
 import { blockedIntervals, freeSlots, protectedIntervals, total, weekdayOf, effectiveProtections } from './capacity';
 import { commitmentsOn } from './ramadan';
 import { effectiveHabits } from './habits';
@@ -112,8 +113,34 @@ export function reschedule(state, idx, now = new Date(), { tasks } = {}) {
   for (const t of queue) {
     const minutes = up5((t.estimatedMinutes || 30) - (idx.actualByTask[t.id] || 0));
     let done = false;
+    const kind = anchorOf(t);
+    if (kind === 'habit' || kind === 'commitment') {
+      // Tâche à faire pendant un événement / une activité : on la replace dans un créneau de cet élément.
+      for (const d of days) {
+        if (keepDay && d.date < t.date) continue;
+        const p = anchorPeriod(state, { ...t, date: d.date });
+        if (!p || p.off) continue;
+        if (!p.window) {
+          moves.push({ task: t, minutes, from: { date: t.date, startTime: t.startTime }, to: { date: d.date, startTime: t.startTime }, lateForMilestone: false });
+          done = true;
+          break;
+        }
+        const len = Math.min(minutes, p.window.b - p.window.a);
+        const begin = fitInWindow(p.window, len, occupied[d.date] || [], d.date === today ? startMin : 0);
+        if (begin == null) continue;
+        (occupied[d.date] ||= []).push([begin, begin + len]);
+        moves.push({ task: t, minutes: len, from: { date: t.date, startTime: t.startTime }, to: { date: d.date, startTime: minToTime(begin % 1440) }, lateForMilestone: false, exact: true });
+        done = true;
+        break;
+      }
+      if (!done) unplaced.push(t);
+      continue;
+    }
+    const limit = kind === 'goal' ? anchorPeriod(state, t) : null;
     for (const d of days) {
       if (keepDay && d.date < t.date) continue;
+      if (limit?.dateMin && d.date < limit.dateMin) continue;
+      if (limit?.dateMax && d.date > limit.dateMax) break;
       if (d.budget < minutes) continue;
       // Début arrondi aux 5 min suivantes (les fins de prière tombent à la minute près).
       const slot = d.slots.find(([a, b]) => b - ceil5(a) >= minutes);
@@ -139,7 +166,7 @@ export function movesToPatches(moves) {
   const undo = {};
   for (const m of moves) {
     const t = m.task;
-    apply[t.id] = { date: m.to.date, startTime: m.to.startTime, estimatedMinutes: Math.max(t.estimatedMinutes || 0, m.minutes), reschedules: (t.reschedules || 0) + 1, keepProtected: false };
+    apply[t.id] = { date: m.to.date, startTime: m.to.startTime, estimatedMinutes: m.exact ? m.minutes : Math.max(t.estimatedMinutes || 0, m.minutes), reschedules: (t.reschedules || 0) + 1, keepProtected: false };
     undo[t.id] = { date: t.date, startTime: t.startTime, estimatedMinutes: t.estimatedMinutes, reschedules: t.reschedules || 0, status: t.status, keepProtected: Boolean(t.keepProtected) };
   }
   return { apply, undo };

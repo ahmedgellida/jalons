@@ -58,7 +58,12 @@ export function anchorPeriod(state, form) {
   if (kind === 'goal') {
     const g = (state.goals || []).find((x) => x.id === form.goalId);
     if (!g) return null;
-    return { kind, item: g, label: `l'objectif « ${g.title} »`, dateMin: g.startDate || null, dateMax: g.deadline || null, window: null, off: false };
+    // Étape choisie : son échéance limite aussi la date (la plus proche des deux).
+    const m = form.milestoneId ? (state.milestones || []).find((x) => x.id === form.milestoneId && x.goalId === g.id) : null;
+    const md = m?.targetDate || null;
+    const dateMax = md && (!g.deadline || md < g.deadline) ? md : g.deadline || null;
+    const label = md && dateMax === md ? `l'étape « ${m.title} »` : `l'objectif « ${g.title} »`;
+    return { kind, item: g, milestone: m, label, dateMin: g.startDate || null, dateMax, window: null, off: false };
   }
   return null;
 }
@@ -100,3 +105,47 @@ export function nextAnchorSlot(state, form, from = form.date || todayISO()) {
   }
   return null;
 }
+
+/** Premier début possible (minutes) dans le créneau `win` pour `minutes`, en évitant `busy` ([a,b]) et avant `from`. */
+export function fitInWindow(win, minutes, busy = [], from = 0) {
+  let start = Math.max(win.a, from);
+  const sorted = [...busy].sort((x, y) => x[0] - y[0]);
+  for (const [a, b] of sorted) {
+    if (start + minutes <= a) break;
+    if (b > start) start = b;
+  }
+  return start + minutes <= win.b ? start : null;
+}
+
+/**
+ * Déplacement d'une tâche à une autre date (glisser-déposer, « Demain »…) en respectant son rattachement.
+ * Renvoie { patch } (date, et si besoin heure/durée ramenées dans le créneau) ou { error }.
+ */
+export function placeOnDate(state, task, date) {
+  const kind = anchorOf(task);
+  if (!kind) return { patch: { date } };
+  const moved = { ...task, date };
+  const p = anchorPeriod(state, moved);
+  if (!p) return { patch: { date } };
+  if (kind === 'goal') {
+    const err = anchorError(state, moved);
+    return err ? { error: err } : { patch: { date } };
+  }
+  if (p.off) return { error: anchorError(state, moved) };
+  if (!p.window) return { patch: { date } };
+  if (task.startTime && !anchorError(state, moved)) return { patch: { date } };
+  const len = p.window.b - p.window.a;
+  const minutes = Math.min(Number(task.estimatedMinutes) || len, len);
+  return { patch: { date, startTime: minToTime(p.window.a % 1440), estimatedMinutes: minutes }, adjusted: true };
+}
+
+/** Minutes de tâches rattachées à chaque activité obligatoire sur une période (dates incluses). */
+export function commitmentLoad(state, from, to) {
+  const out = {};
+  for (const t of state.tasks || []) {
+    if (anchorOf(t) !== 'commitment' || !t.commitmentId || !t.date || t.date < from || t.date > to) continue;
+    out[t.commitmentId] = (out[t.commitmentId] || 0) + (Number(t.estimatedMinutes) || 0);
+  }
+  return out;
+}
+

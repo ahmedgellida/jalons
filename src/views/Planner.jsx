@@ -1,10 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useGoalColor } from '../lib/useGoalColor';
 import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat, Lock } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, COMMITMENT_TYPES, TASK_STATUS } from '../lib/constants';
 import { commitmentsForDay, effectiveProtections, protectedIntervals } from '../lib/capacity';
+import { anchorOf, placeOnDate } from '../lib/taskAnchor';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
@@ -20,6 +21,21 @@ const FilterCtx = createContext({ keep: () => true, keepGoal: () => true });
 const useFilter = () => useContext(FilterCtx);
 /** Habitudes affichées dans les vues Mois et Année : '' = aucune, 'all' = toutes, sinon l'id d'une habitude. */
 const HabitCtx = createContext('');
+
+/**
+ * Déplace une tâche à une date en respectant son rattachement (événement, activité obligatoire, objectif) :
+ * l'heure est ramenée dans le créneau si besoin ; sinon le déplacement est refusé avec un message.
+ */
+export function moveTask(state, actions, id, date) {
+  const task = state.tasks.find((t) => t.id === id);
+  if (!task) return;
+  const r = placeOnDate(state, task, date);
+  if (r.error) {
+    window.alert(`Déplacement impossible : ${r.error}`);
+    return;
+  }
+  actions.scheduleTask(id, r.patch);
+}
 /** Activités obligatoires affichées : 'all', '' (aucune) ou liste d'identifiants. */
 const CommitCtx = createContext('all');
 const COMMIT_KEY = 'stepstime-planner-commitments';
@@ -266,7 +282,7 @@ function WeekCard({ task }) {
 }
 
 function DropZone({ date, children, className }) {
-  const { actions } = useStore();
+  const { state, actions } = useStore();
   const [over, setOver] = useState(false);
   return (
     <div
@@ -280,7 +296,7 @@ function DropZone({ date, children, className }) {
         e.preventDefault();
         setOver(false);
         const id = e.dataTransfer.getData('text/task-id');
-        if (id) actions.scheduleTask(id, { date });
+        if (id) moveTask(state, actions, id, date);
       }}
       className={cx(className, over && 'bg-indigo-50 ring-2 ring-inset ring-indigo-400 dark:bg-indigo-500/10')}
     >
@@ -389,8 +405,18 @@ function DayView({ date }) {
   const planned = tasks.reduce((s, t) => s + t.estimatedMinutes, 0);
   const prot = protectedIntervals(effectiveProtections(state), date);
   const commits = useDayCommitments(date);
+  // Tâches rattachées à une activité affichée : rangées à l'intérieur de son bloc.
+  const inBlock = (t) => anchorOf(t) === 'commitment' && commits.some((c) => c.id === t.commitmentId);
+  const nested = (c) => timed.filter((t) => anchorOf(t) === 'commitment' && t.commitmentId === c.id);
+  const anchorTag = (t) => {
+    const k = anchorOf(t);
+    const x = k === 'habit' ? state.habits?.find((h) => h.id === t.habitId) : k === 'commitment' ? state.commitments?.find((c) => c.id === t.commitmentId) : null;
+    return x ? `Pendant « ${x.title} »` : '';
+  };
+  const addIn = (c) =>
+    openModal('task', { defaults: { date, startTime: c.start, anchor: 'commitment', commitmentId: c.id, estimatedMinutes: Math.min(60, c.minutes) } });
   const rows = [
-    ...timed.map((t) => ({ k: 't', at: timeToMin(t.startTime), t })),
+    ...timed.filter((t) => !inBlock(t)).map((t) => ({ k: 't', at: timeToMin(t.startTime), t })),
     ...commits.map((c) => ({ k: 'c', at: c.startMin, c })),
   ].sort((a, b) => a.at - b.at || (a.k === 'c') - (b.k === 'c'));
 
@@ -412,11 +438,33 @@ function DayView({ date }) {
                 <div className="font-semibold">{c.start}</div>
                 <div className="text-zinc-400">{c.end}{c.overnight && <sup>+1</sup>}</div>
               </div>
-              <a href="#/capacity" title="Activité obligatoire — modifier dans Solde-time" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-dashed border-zinc-300 bg-zinc-50/70 px-3 py-2 text-sm text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
-                <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                <span className="min-w-0 flex-1 truncate font-medium">{c.title}</span>
-                <span className="shrink-0 text-xs text-zinc-400">{COMMITMENT_TYPES[c.type]?.label?.split(' ')[0] || 'Obligatoire'} · {fmtMinutes(c.minutes)}</span>
-              </a>
+              <div className="min-w-0 flex-1 rounded-lg border border-dashed border-zinc-300 bg-zinc-50/70 text-sm text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
+                <div className="flex items-center gap-2 py-1 pl-3 pr-1">
+                  <a href="#/capacity" title="Activité obligatoire — modifier dans Solde-time" className="flex min-w-0 flex-1 items-center gap-2 py-1 hover:text-zinc-900 dark:hover:text-white">
+                    <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <span className="min-w-0 flex-1 truncate font-medium">{c.title}</span>
+                    <span className="shrink-0 text-xs text-zinc-400">{COMMITMENT_TYPES[c.type]?.label?.split(' ')[0] || 'Obligatoire'} · {fmtMinutes(c.minutes)}</span>
+                  </a>
+                  <IconButton title={`Ajouter une tâche pendant « ${c.title} »`} onClick={() => addIn(c)}>
+                    <Plus />
+                  </IconButton>
+                </div>
+                {nested(c).length > 0 && (
+                  <div className="space-y-1.5 border-t border-dashed border-zinc-300 p-2 dark:border-zinc-700">
+                    {nested(c).map((t) => (
+                      <div key={t.id} className="flex gap-2">
+                        <div className="w-11 shrink-0 pt-2.5 text-right text-[11px] tabular-nums">
+                          <div className="font-semibold text-zinc-700 dark:text-zinc-200">{t.startTime}</div>
+                          <div className="text-zinc-400">{minToTime((timeToMin(t.startTime) + t.estimatedMinutes) % 1440)}</div>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <TaskRow task={t} showGoal draggable />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </li>
           ) : (
             <li key={t.id} className="relative flex gap-3">
@@ -427,6 +475,7 @@ function DayView({ date }) {
               </div>
               <div className="min-w-0 flex-1">
                 <TaskRow task={t} showGoal draggable />
+                {anchorTag(t) && <p className="mt-1 text-[11px] text-zinc-500">⏱ {anchorTag(t)}</p>}
                 {inProtected(prot, t) && (
                   <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400">
                     <ShieldCheck className="h-3 w-3" /> Programmée sur un temps protégé
@@ -808,7 +857,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
                       onDrop={(e) => {
                         e.preventDefault();
                         const id = e.dataTransfer.getData('text/task-id');
-                        if (id) actions.scheduleTask(id, { date: d });
+                        if (id) moveTask(state, actions, id, d);
                       }}
                       className={cx(
                         'relative flex aspect-square items-center justify-center rounded tabular-nums transition hover:ring-1 hover:ring-indigo-400',
@@ -886,8 +935,8 @@ function Backlog({ anchor }) {
           </div>
         </div>
         <div className="mt-2 flex flex-wrap gap-1 pl-4">
-          <Button size="sm" variant="ghost" onClick={() => actions.scheduleTask(t.id, { date: T })}>Aujourd'hui</Button>
-          <Button size="sm" variant="ghost" onClick={() => actions.scheduleTask(t.id, { date: addDays(T, 1) })}>Demain</Button>
+          <Button size="sm" variant="ghost" onClick={() => moveTask(state, actions, t.id, T)}>Aujourd'hui</Button>
+          <Button size="sm" variant="ghost" onClick={() => moveTask(state, actions, t.id, addDays(T, 1))}>Demain</Button>
           <Button size="sm" variant="ghost" onClick={() => openModal('schedule', { taskId: t.id, date: anchor })}>
             <CalendarPlus className="h-3.5 w-3.5" /> Créneau…
           </Button>
@@ -967,7 +1016,9 @@ export default function Planner() {
   };
 
   // Dépôt d'une tâche glissée au doigt sur un jour.
-  useEffect(() => setTouchDropHandler((id, date) => actions.scheduleTask(id, { date })), [actions]);
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  useEffect(() => setTouchDropHandler((id, date) => moveTask(stateRef.current, actions, id, date)), [actions]);
 
   const title =
     mode === 'day'

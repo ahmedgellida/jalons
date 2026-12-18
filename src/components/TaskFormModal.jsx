@@ -13,7 +13,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
   const [form, setForm] = useState(
     task ? { ...task, anchor: anchorOf(task), commitmentId: task.commitmentId || '' } : {
       title: '', notes: '', goalId: defaults.goalId || '', milestoneId: defaults.milestoneId || null, habitId: defaults.habitId || '',
-      anchor: defaults.habitId ? 'habit' : '', commitmentId: '',
+      anchor: defaults.anchor ?? (defaults.habitId ? 'habit' : ''), commitmentId: defaults.commitmentId || '',
       date: defaults.date || null, startTime: defaults.startTime || null, estimatedMinutes: defaults.estimatedMinutes || 60, status: 'planned', recurrence: 'none', until: null,
     }
   );
@@ -166,9 +166,9 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
             )}
             {form.anchor === 'goal' && (
               <p className="mt-2 text-xs text-zinc-500">
-                {goal
-                  ? <>La date doit être dans la période de l'objectif{goal.startDate || goal.deadline ? <> : {goal.startDate ? `du ${fmtDate(goal.startDate)} ` : ''}{goal.deadline ? `au ${fmtDate(goal.deadline)}` : '(sans échéance)'}</> : ''}.</>
-                  : "Choisissez l'objectif dans le champ « Objectif » ci-dessus."}
+                {goal && period
+                  ? <>La date doit être dans la période de {period.label}{period.dateMin || period.dateMax ? <> : {period.dateMin ? `du ${fmtDate(period.dateMin)} ` : ''}{period.dateMax ? `au ${fmtDate(period.dateMax)}` : '(sans échéance)'}</> : ''}.</>
+                  : "Choisissez l'objectif dans le champ « Objectif » ci-dessus (et éventuellement l'étape, dont l'échéance limite aussi la date)."}
               </p>
             )}
             {form.anchor && form.anchor !== 'goal' && period && (

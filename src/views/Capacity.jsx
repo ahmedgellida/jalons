@@ -3,7 +3,8 @@ import { PROTECTION_PRESETS } from '../components/ProtectionFormModal';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
 import { commitmentIntervals, commitmentWeeklyMinutes, effectiveProtections, weeklyCapacity } from '../lib/capacity';
-import { addDays, fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
+import { addDays, fmtDate, fmtHours, fmtMinutes, minToTime, timeToMin, todayISO, weekDays } from '../lib/dates';
+import { commitmentLoad } from '../lib/taskAnchor';
 import { effectiveHabits, pauseLabel } from '../lib/habits';
 import { CITIES, PRAYERS, prayerTimes } from '../lib/prayer';
 import { nextRamadan, ramadanOf } from '../lib/ramadan';
@@ -268,6 +269,8 @@ export default function Capacity() {
   const sharedProt = effectiveProtections(state).filter((p) => p.shared && !p.holiday);
   const nextHoliday = effectiveProtections(state).filter((p) => p.holiday && p.to >= todayISO()).sort((a, b) => a.from.localeCompare(b.from))[0];
   const cap = weeklyCapacity(commitments, settings, undefined, effectiveProtections(state), effectiveHabits(state));
+  const wk = weekDays(todayISO());
+  const taskLoad = commitmentLoad(state, wk[0], wk[6]);
   const T = todayISO();
   const setSetting = (k, num) => (e) => actions.updateSettings({ [k]: num ? Math.max(0, Number(e.target.value) || 0) : e.target.value });
 
@@ -329,7 +332,7 @@ export default function Capacity() {
           <SectionTitle icon={Lock}>Activités obligatoires ({commitments.length})</SectionTitle>
           {commitments.length ? (
             <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {commitments.map((c) => (
+              {commitments.map((c) => { const used = taskLoad[c.id] || 0; const wcap = commitmentWeeklyMinutes(c); return (
                 <div key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
                   <span className={cx('h-8 w-1.5 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar)} />
                   <div className="min-w-0 flex-1">
@@ -341,6 +344,14 @@ export default function Capacity() {
                         {timeToMin(c.end) <= timeToMin(c.start) && ' (+1 j)'}
                       </span>
                     </div>
+                    {used > 0 && (
+                      <div className="mt-1.5 max-w-xs" title="Tâches « à faire pendant » cette activité, semaine en cours">
+                        <div className="mb-0.5 text-[11px] text-zinc-500">
+                          Tâches cette semaine : <span className={cx('font-medium tabular-nums', used > wcap ? 'text-red-600 dark:text-red-400' : 'text-zinc-700 dark:text-zinc-300')}>{fmtMinutes(used)}</span> sur {fmtHours(wcap)}
+                        </div>
+                        <ProgressBar value={Math.min(100, Math.round((used / wcap) * 100))} />
+                      </div>
+                    )}
                   </div>
                   <div className="order-last flex w-full gap-0.5 pl-[18px] sm:order-none sm:w-auto sm:pl-0">
                     {WEEKDAYS.map((d, i) => (
@@ -369,7 +380,7 @@ export default function Capacity() {
                     </IconButton>
                   </div>
                 </div>
-              ))}
+              ); })}
             </Card>
           ) : (
             <EmptyState icon={Lock} title="Aucune activité obligatoire" text="Commencez par le sommeil et le travail : ce sont les plus grands blocs." />

@@ -1,21 +1,26 @@
 import { useState } from 'react';
 import { useStore } from '../store/store';
 import { addDays, slotLabel, todayISO } from '../lib/dates';
+import { anchorError } from '../lib/taskAnchor';
 import { Button, DurationInput, Field, Modal, inputCls, cx } from './ui';
 
 const SLOTS = ['08:00', '09:00', '10:00', '11:00', '14:00', '15:00', '16:00', '18:00'];
 
 /** Planification rapide : date + créneau horaire + durée. */
 export default function ScheduleModal({ taskId, date: defaultDate, onClose }) {
-  const { idx, actions } = useStore();
+  const { state, idx, actions } = useStore();
   const task = idx.taskById[taskId];
   const [date, setDate] = useState(task?.date || defaultDate || todayISO());
   const [startTime, setStartTime] = useState(task?.startTime || '09:00');
   const [duration, setDuration] = useState(task?.estimatedMinutes || 60);
+  const [error, setError] = useState('');
   if (!task) return null;
 
   const submit = (e) => {
     e.preventDefault();
+    // Tâche rattachée : elle doit rester dans le créneau de l'événement / l'activité, ou la période de l'objectif.
+    const err = anchorError(state, { ...task, date, startTime: startTime || null, estimatedMinutes: duration });
+    if (err) return setError(err);
     actions.scheduleTask(task.id, { date, startTime: startTime || null, estimatedMinutes: duration });
     onClose();
   };
@@ -80,6 +85,7 @@ export default function ScheduleModal({ taskId, date: defaultDate, onClose }) {
             Créneau : <span className="font-semibold">{slotLabel(startTime, duration)}</span>
           </p>
         )}
+        {error && <p className="text-sm text-amber-700 dark:text-amber-400">⚠ {error}</p>}
       </form>
     </Modal>
   );
