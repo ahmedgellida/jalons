@@ -1,12 +1,15 @@
-// Palette catégorielle validée (lisibilité daltonisme) — couleur attribuée selon l'ordre
-// de l'objectif (jamais selon son rang dans un graphique), avec une variante pour le mode sombre.
-const LIGHT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
-const DARK = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
+// Palette catégorielle de la charte v1 (primaire #5B4CE6 en tête), validée pour le daltonisme
+// (écart entre voisines ≥ 10 en deutéranopie / protanopie, clair sur blanc et sombre sur #111827).
+// Couleur attribuée selon l'ordre de l'objectif (jamais selon son rang dans un graphique) ;
+// un 8e objectif et au-delà passent en « autre » (gris). Ambre et vert ont moins de 3:1 sur blanc :
+// les graphiques gardent légende et libellés.
+const LIGHT = ['#5B4CE6', '#10B981', '#E8590C', '#3B82F6', '#F59E0B', '#DB2777', '#0891B2'];
+const DARK = ['#7F70EC', '#059669', '#EA580C', '#3B82F6', '#D97706', '#DB2777', '#0891B2'];
 
 /** Couleurs de séries dans l'ordre fixe de la palette (pour des séries qui ne sont pas des objectifs). */
 export const seriesColor = (i, theme) => (theme === 'dark' ? DARK : LIGHT)[i];
 
-export const OTHER_COLOR = { light: '#a1a1aa', dark: '#71717a' };
+export const OTHER_COLOR = { light: '#9CA3B2', dark: '#6B7280' };
 
 export function goalColor(goals, goalId, theme) {
   const i = goals.findIndex((g) => g.id === goalId);
@@ -16,5 +19,5 @@ export function goalColor(goals, goalId, theme) {
 
 export const chartTheme = (theme) =>
   theme === 'dark'
-    ? { grid: '#27272a', axis: '#71717a', text: '#d4d4d8', tooltipBg: '#18181b', tooltipBorder: '#3f3f46', estimate: '#52525b', actual: '#338ced', cursor: 'rgba(255,255,255,0.04)' }
-    : { grid: '#f4f4f5', axis: '#a1a1aa', text: '#3f3f46', tooltipBg: '#ffffff', tooltipBorder: '#e4e4e7', estimate: '#d4d4d8', actual: '#257de0', cursor: 'rgba(0,0,0,0.03)' };
+    ? { grid: '#1F2937', axis: '#6B7280', text: '#CDD2DD', tooltipBg: '#111827', tooltipBorder: '#374151', estimate: '#4B5563', actual: '#7F70EC', cursor: 'rgba(255,255,255,0.04)' }
+    : { grid: '#F1F3F8', axis: '#9CA3B2', text: '#374151', tooltipBg: '#ffffff', tooltipBorder: '#E3E6EE', estimate: '#CDD2DD', actual: '#5B4CE6', cursor: 'rgba(91,76,230,0.05)' };

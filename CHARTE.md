@@ -22,6 +22,32 @@ Les échelles `indigo` (primaire) et `zinc` (gris froids) de Tailwind sont redé
 `tailwind.config.js` : toutes les classes existantes suivent la charte. Alias disponibles :
 `primary`, `primary-dark`, `primary-soft`, `success`, `warning`, `info`.
 
+### Couleurs des objectifs (graphiques, tâches, menu)
+
+Chaque objectif reçoit une couleur selon son ordre de création, la même partout (`src/lib/chartColors.js`,
+hook `src/lib/useGoalColor.js`) : anneau dans le menu, bordure gauche des cartes d'objectif et des tâches,
+planning, plan long terme, graphiques et bilans.
+
+| Ordre | Clair | Sombre |
+|---|---|---|
+| 1 | `#5B4CE6` violet (primaire) | `#7F70EC` |
+| 2 | `#10B981` vert | `#059669` |
+| 3 | `#E8590C` orange | `#EA580C` |
+| 4 | `#3B82F6` bleu | `#3B82F6` |
+| 5 | `#F59E0B` ambre | `#D97706` |
+| 6 | `#DB2777` rose | `#DB2777` |
+| 7 | `#0891B2` cyan | `#0891B2` |
+| 8 et + | `#9CA3B2` gris « autre » | `#6B7280` |
+
+Palette validée pour le daltonisme (écart entre couleurs voisines ≥ 10 en deutéranopie et protanopie,
+en clair sur blanc et en sombre sur `#111827`). L'ambre et le vert contrastent moins de 3:1 sur blanc :
+les graphiques gardent légendes et libellés, toujours écrits dans la couleur du texte (jamais celle de la série).
+Barres empilées séparées par un trait de 2 px de la couleur du fond. Tâche sans objectif : bleu information ;
+tâche d'habitude : vert succès.
+
+**Catégories** (badges) : Travail `#5B4CE6`, Personnel `#DB2777`, Finance `#3B82F6`, Santé `#10B981`,
+Apprentissage `#F59E0B`.
+
 Règles :
 - une seule couleur d'action par écran : le primaire ; les autres couleurs indiquent un état ;
 - un état n'est jamais signalé par la couleur seule (icône ou texte avec) ;
@@ -59,6 +85,10 @@ et n'appelle aucun service externe.
   bordure gauche à la couleur de l'objectif (vert pour les habitudes), case à cocher, étiquette
   (objectif ou « Habitude · durée ») ; créneaux fixes (sommeil, trajets…) en pointillés.
 - **Sélecteurs à onglets** (Jour / Semaine / Mois / Année…) : onglet actif plein primaire.
+- **Titres de page** : H1 Plus Jakarta Sans 24 px gras, sous-titre gris 14 px en dessous.
+- **Tuiles de chiffres clés** : icône dans une pastille primaire douce (`indigo-50` / `indigo-500/15`),
+  valeur en Plus Jakarta Sans gras à chiffres tabulaires ; ton rouge ou ambre seulement pour un état.
+- **Cartes d'objectif** : bordure gauche de 4 px à la couleur de l'objectif.
 - **Bouton flottant** « + » : cercle primaire en bas à droite.
 
 ## Modes clair et sombre

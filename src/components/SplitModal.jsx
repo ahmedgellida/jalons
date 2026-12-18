@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useGoalColor } from '../lib/useGoalColor';
 import { Scissors } from 'lucide-react';
 import { useStore } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
@@ -17,6 +18,7 @@ const partsLabel = (parts) => {
  * taskIds : tâches précises (bouton d'une tâche, tâches sans créneau) ; sinon toutes les candidates.
  */
 export default function SplitModal({ taskIds, onClose }) {
+  const goalColorOf = useGoalColor();
   const { state, idx, actions } = useStore();
   const max = state.settings.sessionMax || 60;
   const single = taskIds?.length === 1 ? idx.taskById[taskIds[0]] : null;
@@ -97,7 +99,7 @@ export default function SplitModal({ taskIds, onClose }) {
                       aria-label={`Découper ${t.title}`}
                     />
                   )}
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[goal?.category]?.color }} />
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: goalColorOf(goal) }} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{t.title}</div>
                     <div className="mt-0.5 text-xs text-zinc-500">

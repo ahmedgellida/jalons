@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useGoalColor } from '../lib/useGoalColor';
 import { Archive, ArchiveRestore, CalendarOff, Check, Flame, ListTodo, Pencil, Plus, Repeat, Trash2, Trophy } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, WEEKDAYS } from '../lib/constants';
@@ -126,6 +127,7 @@ function HabitTasks({ habit }) {
 }
 
 function HabitCard({ habit, done }) {
+  const goalColorOf = useGoalColor();
   const { idx, actions } = useStore();
   const { openModal } = useUI();
   const T = todayISO();
@@ -139,14 +141,14 @@ function HabitCard({ habit, done }) {
         {!habit.archived && canToday && <CheckButton habit={habit} date={T} done={st.doneToday} />}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            {goal && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[goal.category]?.color }} />}
+            {goal && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: goalColorOf(goal) }} />}
             <h3 className="truncate font-semibold">{habit.title}</h3>
           </div>
           <p className="mt-0.5 text-xs text-zinc-500">
             {[frequencyLabel(habit), timeLabel(habit), habit.minutes ? fmtMinutes(habit.minutes) : null, goal?.title].filter(Boolean).join(' · ')}
           </p>
           {!habit.archived && activePause(habit, T) && (
-            <p className="mt-1 inline-block rounded bg-sky-50 px-1.5 py-0.5 text-[11px] font-medium text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
+            <p className="mt-1 inline-block rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
               En pause{activePause(habit, T).label ? ` (${activePause(habit, T).label})` : ''} jusqu'au {fmtDate(pauseEnd(habit, T), { day: 'numeric', month: 'long' })}
             </p>
           )}
@@ -247,7 +249,7 @@ function HolidaysEditor({ value, onChange, settings }) {
   );
   const KIND = {
     bridge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
-    school: 'bg-sky-50 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300',
+    school: 'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300',
   };
   return (
     <div className="space-y-3 rounded-lg border border-zinc-200 p-3 text-sm dark:border-zinc-800">
@@ -463,7 +465,7 @@ export default function Habits() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-semibold tracking-tight">Habitudes</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Habitudes</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Les petites actions répétées qui font avancer vos objectifs. Une habitude avec une heure réserve son créneau : le plan n'y place pas de tâche.
           </p>
@@ -479,7 +481,7 @@ export default function Habits() {
       </div>
 
       {sharedNow ? (
-        <div className="flex items-center gap-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">
+        <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
           <CalendarOff className="h-4 w-4 shrink-0" />
           <span>
             Habitudes en pause{sharedNow.label ? ` (${sharedNow.label})` : ''} jusqu'au {fmtDate(pauseEnd({ pauses: [], _shared: shared }, T0), { day: 'numeric', month: 'long' })} : rien à cocher, les séries sont préservées

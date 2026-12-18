@@ -17,19 +17,19 @@ import { doneDates, habitsForDay } from '../lib/habits';
 
 function Kpi({ icon: Icon, label, value, sub, tone = 'default', children }) {
   const tones = {
-    default: 'text-zinc-500 bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-400',
+    default: 'text-indigo-600 bg-indigo-50 dark:bg-indigo-500/15 dark:text-indigo-300',
     danger: 'text-red-600 bg-red-50 dark:bg-red-500/10 dark:text-red-400',
     warning: 'text-amber-600 bg-amber-50 dark:bg-amber-500/10 dark:text-amber-400',
   };
   return (
     <Card className="p-4">
       <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
-        <span className={cx('flex h-6 w-6 items-center justify-center rounded-md', tones[tone])}>
-          <Icon className="h-3.5 w-3.5" />
+        <span className={cx('flex h-7 w-7 items-center justify-center rounded-lg', tones[tone])}>
+          <Icon className="h-4 w-4" />
         </span>
         {label}
       </div>
-      <div className="mt-3 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      <div className="mt-3 font-display text-2xl font-bold tabular-nums tracking-tight">{value}</div>
       {sub && <div className="mt-1 text-xs text-zinc-500">{sub}</div>}
       {children}
     </Card>
@@ -102,7 +102,7 @@ export default function Dashboard() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs font-medium capitalize text-zinc-500">{fmtDate(T, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Tableau de bord</h1>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">Tableau de bord</h1>
         </div>
         <div className="flex gap-2">
           <Button onClick={() => openModal('task')}>
@@ -132,7 +132,7 @@ export default function Dashboard() {
       {/* Premier lancement : guide de démarrage */}
       {state.goals.length === 0 && (
         <Card className="overflow-hidden">
-          <div className="bg-gradient-to-br from-indigo-500 to-violet-600 px-5 py-4 text-white">
+          <div className="bg-gradient-to-br from-indigo-500 to-indigo-600 px-5 py-4 text-white">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <Sparkles className="h-4 w-4" /> Bienvenue dans StepsTime
             </div>
@@ -169,7 +169,7 @@ export default function Dashboard() {
       {/* Données d'exemple encore présentes */}
       {state.goals.some((g) => isDemoId(g.id)) && state.goals.length > 0 && (
         <div className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-2.5 text-sm dark:border-zinc-800 dark:bg-zinc-900">
-          <FlaskConical className="h-4 w-4 shrink-0 text-violet-500" />
+          <FlaskConical className="h-4 w-4 shrink-0 text-indigo-500" />
           <span className="flex-1">
             {state.goals.filter((g) => isDemoId(g.id)).length} objectif(s) d'exemple sont affichés. Retirez-les pour ne garder que les vôtres.
           </span>
@@ -341,7 +341,7 @@ export default function Dashboard() {
                     <XAxis type="number" tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} unit=" h" />
                     <YAxis type="category" dataKey="name" width={120} tick={{ fill: ct.text, fontSize: 11 }} axisLine={false} tickLine={false} />
                     <Tooltip cursor={{ fill: ct.cursor }} content={<ChartTooltip ct={ct} />} />
-                    <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 11, color: ct.text }} />
+                    <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
                     <Bar dataKey="estime" name="Estimé" fill={ct.estimate} radius={[0, 4, 4, 0]} maxBarSize={12} />
                     <Bar dataKey="reel" name="Réel" fill={ct.actual} radius={[0, 4, 4, 0]} maxBarSize={12} />
                   </BarChart>
@@ -368,7 +368,7 @@ export default function Dashboard() {
                     cursor={{ fill: ct.cursor }}
                     content={<ChartTooltip ct={ct} formatLabel={(d) => fmtDate(d, { weekday: 'long', day: 'numeric', month: 'short' })} />}
                   />
-                  <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 11, color: ct.text }} />
+                  <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
                   {state.goals.map((g, i) => (
                     <Bar
                       key={g.id}
@@ -377,7 +377,7 @@ export default function Dashboard() {
                       stackId="w"
                       fill={goalColor(state.goals, g.id, state.theme)}
                       stroke={ct.tooltipBg}
-                      strokeWidth={1}
+                      strokeWidth={2}
                       radius={i === state.goals.length - 1 ? [4, 4, 0, 0] : 0}
                       maxBarSize={28}
                     />

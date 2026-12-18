@@ -1,4 +1,5 @@
 import { BarChart3, CalendarDays, ClipboardCheck, Repeat, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, SunMedium, Target } from 'lucide-react';
+import { useGoalColor } from '../lib/useGoalColor';
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
@@ -60,6 +61,7 @@ function ProgressRing({ value = 0, color = '#5B4CE6' }) {
 }
 
 export default function Sidebar({ onNavigate }) {
+  const goalColorOf = useGoalColor();
   const { state, idx, actions } = useStore();
   const { route, navigate, openModal } = useUI();
   const go = (view, id) => {
@@ -131,7 +133,7 @@ export default function Sidebar({ onNavigate }) {
                   : 'text-zinc-600 hover:bg-zinc-50 dark:text-zinc-400 dark:hover:bg-zinc-800/60'
               )}
             >
-              <ProgressRing value={idx.goalStats[g.id].progress} color={CATEGORIES[g.category]?.color} />
+              <ProgressRing value={idx.goalStats[g.id].progress} color={goalColorOf(g)} />
               <span className="min-w-0 flex-1 truncate">{g.title}</span>
               <span className="text-[11px] tabular-nums text-zinc-400">{idx.goalStats[g.id].progress}%</span>
             </button>

@@ -90,7 +90,7 @@ function begin() {
     borderRadius: '8px',
     font: '500 13px system-ui, sans-serif',
     color: '#fff',
-    background: '#4f46e5',
+    background: '#5B4CE6',
     boxShadow: '0 8px 24px rgba(0,0,0,.25)',
     opacity: '0.95',
   });

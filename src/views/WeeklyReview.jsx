@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useGoalColor } from '../lib/useGoalColor';
 import {
   AlertTriangle, BarChart3, CalendarClock, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, Clock, Flame, Gauge, Inbox,
   Info, Lightbulb, Save, Table2, Target, Timer,
@@ -50,7 +51,7 @@ function DayTooltip({ active, payload, label, ct }) {
 const TONES = {
   good: { icon: CheckCircle2, cls: 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200' },
   warning: { icon: AlertTriangle, cls: 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200' },
-  info: { icon: Info, cls: 'border-sky-200 bg-sky-50 text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-200' },
+  info: { icon: Info, cls: 'border-blue-200 bg-blue-50 text-blue-900 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-200' },
 };
 
 const FIELDS = [
@@ -60,6 +61,7 @@ const FIELDS = [
 ];
 
 export default function WeeklyReview() {
+  const goalColorOf = useGoalColor();
   const { state, idx, actions } = useStore();
   const { navigate, openModal } = useUI();
   const T = todayISO();
@@ -129,7 +131,7 @@ export default function WeeklyReview() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Revue hebdomadaire</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Revue hebdomadaire</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Semaine du {fmtDate(r.from, { day: 'numeric', month: 'long' })} au {fmtDate(r.to, { day: 'numeric', month: 'long', year: 'numeric' })}
             {isCurrent && ' · en cours'}
@@ -155,7 +157,7 @@ export default function WeeklyReview() {
           )}
         </Kpi>
         <Kpi icon={Clock} label="Temps investi" value={fmtHours(r.actualMin)} sub={`prévu ${fmtHours(r.plannedMin)} · capacité ${fmtHours(r.capacity)}${r.ongoing ? ` (${r.elapsedDays} j écoulés)` : ''}${habitLinkedMin ? ` · + ${fmtHours(habitLinkedMin)} d'habitudes liées` : ''}`}>
-          <ProgressBar className="mt-3" size="sm" value={r.capacity ? (r.actualMin / r.capacity) * 100 : 0} barClass="bg-sky-500" />
+          <ProgressBar className="mt-3" size="sm" value={r.capacity ? (r.actualMin / r.capacity) * 100 : 0} barClass="bg-blue-500" />
         </Kpi>
         <Kpi
           icon={Gauge}
@@ -236,7 +238,7 @@ export default function WeeklyReview() {
                   />
                   <YAxis tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} unit="h" />
                   <Tooltip cursor={{ fill: ct.cursor }} content={<DayTooltip ct={ct} />} />
-                  <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 11, color: ct.text }} />
+                  <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
                   <Bar dataKey="prevu" name="Prévu" fill={ct.estimate} radius={[4, 4, 0, 0]} maxBarSize={18} />
                   <Bar dataKey="reel" name="Réel" fill={ct.actual} radius={[4, 4, 0, 0]} maxBarSize={18} />
                 </BarChart>
@@ -257,7 +259,7 @@ export default function WeeklyReview() {
                 return (
                   <li key={g.goal.id}>
                     <div className="flex items-center gap-2">
-                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[g.goal.category]?.color }} />
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: goalColorOf(g.goal) }} />
                       <button type="button" onClick={() => navigate('goal', g.goal.id)} className="min-w-0 flex-1 truncate text-left text-sm font-medium hover:text-indigo-600">
                         {g.goal.title}
                       </button>

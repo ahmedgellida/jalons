@@ -63,7 +63,7 @@ export default function DepartureModal({ depKey, onClose }) {
         <EmptyState icon={Plane} title="Rien à ajuster" text="Aucune échéance ne tombe pendant une absence prévue ni juste au retour." />
       ) : (
         <div className="space-y-3">
-          <div className="flex items-start gap-2 rounded-lg bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:bg-sky-500/10 dark:text-sky-200">
+          <div className="flex items-start gap-2 rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-900 dark:bg-blue-500/10 dark:text-blue-200">
             <Plane className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               <strong>

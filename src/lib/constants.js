@@ -1,11 +1,11 @@
 // Libellés, couleurs et classes Tailwind (écrites en toutes lettres pour être détectées au build).
 
 export const CATEGORIES = {
-  work: { label: 'Travail', color: '#6366f1', badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30' },
-  personal: { label: 'Personnel', color: '#8b5cf6', badge: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30' },
-  finance: { label: 'Finance', color: '#0ea5e9', badge: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/30' },
-  health: { label: 'Santé', color: '#10b981', badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30' },
-  learning: { label: 'Apprentissage', color: '#f59e0b', badge: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30' },
+  work: { label: 'Travail', color: '#5B4CE6', badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30' },
+  personal: { label: 'Personnel', color: '#DB2777', badge: 'bg-pink-50 text-pink-700 ring-pink-200 dark:bg-pink-500/10 dark:text-pink-300 dark:ring-pink-500/30' },
+  finance: { label: 'Finance', color: '#3B82F6', badge: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30' },
+  health: { label: 'Santé', color: '#10B981', badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30' },
+  learning: { label: 'Apprentissage', color: '#F59E0B', badge: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30' },
 };
 
 export const PRIORITIES = {
@@ -75,10 +75,10 @@ export const WEEKDAYS_LONG = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi',
 export const COMMITMENT_TYPES = {
   sleep: { label: 'Sommeil', bar: 'bg-slate-400 dark:bg-slate-500', badge: 'bg-slate-100 text-slate-700 ring-slate-200 dark:bg-slate-500/10 dark:text-slate-300 dark:ring-slate-500/30' },
   work: { label: 'Travail / études', bar: 'bg-indigo-400 dark:bg-indigo-500', badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30' },
-  commute: { label: 'Transport', bar: 'bg-sky-400 dark:bg-sky-500', badge: 'bg-sky-50 text-sky-700 ring-sky-200 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/30' },
+  commute: { label: 'Transport', bar: 'bg-blue-400 dark:bg-blue-500', badge: 'bg-blue-50 text-blue-700 ring-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:ring-blue-500/30' },
   meals: { label: 'Repas', bar: 'bg-amber-400 dark:bg-amber-500', badge: 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/30' },
   family: { label: 'Famille & foyer', bar: 'bg-rose-400 dark:bg-rose-500', badge: 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/30' },
-  routine: { label: 'Routine & soins', bar: 'bg-violet-400 dark:bg-violet-500', badge: 'bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30' },
+  routine: { label: 'Routine & soins', bar: 'bg-indigo-400 dark:bg-indigo-500', badge: 'bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30' },
   ramadan: { label: 'Ramadan (shour, ftour, tarawih)', internal: true, bar: 'bg-emerald-500 dark:bg-emerald-400', badge: 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/30' },
   prayer: { label: 'Prière', bar: 'bg-teal-500 dark:bg-teal-400', badge: 'bg-teal-50 text-teal-700 ring-teal-200 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/30' },
   other: { label: 'Autre', bar: 'bg-zinc-400 dark:bg-zinc-500', badge: 'bg-zinc-100 text-zinc-700 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700' },

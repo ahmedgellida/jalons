@@ -20,7 +20,7 @@ function YearHeatmap({ y }) {
   const start = addDays(first, -((parseISO(first).getDay() + 6) % 7));
   const weeks = Math.ceil((((parseISO(`${y.year}-12-31`) - parseISO(start)) / 86400000) + 1) / 7);
   const max = Math.max(0, ...Object.values(y.byDay));
-  const shade = (min) => (!min ? '#f4f4f5' : min >= max * 0.75 ? '#4338ca' : min >= max * 0.5 ? '#6366f1' : min >= max * 0.25 ? '#a5b4fc' : '#e0e7ff');
+  const shade = (min) => (!min ? '#F1F3F8' : min >= max * 0.75 ? '#4839C8' : min >= max * 0.5 ? '#5B4CE6' : min >= max * 0.25 ? '#AA9FF3' : '#E4E0FC');
   const cols = Array.from({ length: weeks }, (_, w) => Array.from({ length: 7 }, (_, d) => addDays(start, w * 7 + d)));
   return (
     <div>
@@ -51,7 +51,7 @@ function YearHeatmap({ y }) {
                   <div
                     key={d}
                     title={`${fmtDate(d)} : ${fmtMinutes(y.byDay[d] || 0) || '0 min'}`}
-                    style={{ width: CELL, height: CELL, borderRadius: 2, background: out ? 'transparent' : d > T ? '#fff' : shade(y.byDay[d]), border: !out && d > T ? '1px solid #f4f4f5' : 'none' }}
+                    style={{ width: CELL, height: CELL, borderRadius: 2, background: out ? 'transparent' : d > T ? '#fff' : shade(y.byDay[d]), border: !out && d > T ? '1px solid #F1F3F8' : 'none' }}
                   />
                 );
               })}
@@ -61,7 +61,7 @@ function YearHeatmap({ y }) {
       </div>
       <div className="mt-1 flex items-center justify-end gap-1 text-[7.5px] text-zinc-500">
         Moins
-        {['#f4f4f5', '#e0e7ff', '#a5b4fc', '#6366f1', '#4338ca'].map((c) => (
+        {['#F1F3F8', '#E4E0FC', '#AA9FF3', '#5B4CE6', '#4839C8'].map((c) => (
           <span key={c} style={{ width: CELL, height: CELL, borderRadius: 2, background: c, display: 'inline-block' }} />
         ))}
         Plus
@@ -168,9 +168,9 @@ export default function AnnualReport({ year }) {
           <div className="flex h-[150px] w-full items-center justify-center rounded border border-dashed border-zinc-300 text-[11px] text-zinc-500">Aucun temps enregistré cette année.</div>
         ) : (
           <BarChart width={720} height={200} data={y.months} margin={{ left: -14, right: 4, top: 4, bottom: 0 }} barCategoryGap="24%">
-            <CartesianGrid vertical={false} stroke="#e4e4e7" />
-            <XAxis dataKey="label" tick={{ fill: '#52525b', fontSize: 9 }} axisLine={false} tickLine={false} />
-            <YAxis tick={{ fill: '#52525b', fontSize: 9 }} axisLine={false} tickLine={false} unit="h" allowDecimals={false} />
+            <CartesianGrid vertical={false} stroke="#E3E6EE" />
+            <XAxis dataKey="label" tick={{ fill: '#4B5563', fontSize: 9 }} axisLine={false} tickLine={false} />
+            <YAxis tick={{ fill: '#4B5563', fontSize: 9 }} axisLine={false} tickLine={false} unit="h" allowDecimals={false} />
             <Legend iconType="square" iconSize={7} wrapperStyle={{ fontSize: 9 }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
             {series.map((sr, i) => (
               <Bar key={sr.id} dataKey={sr.id} name={sr.name} stackId="y" fill={sr.fill} stroke="#fff" strokeWidth={1.5} radius={i === series.length - 1 ? [3, 3, 0, 0] : 0} isAnimationActive={false} />

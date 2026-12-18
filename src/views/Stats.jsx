@@ -15,12 +15,12 @@ function Kpi({ icon: Icon, label, value, sub, trend }) {
   return (
     <Card className="p-4">
       <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
-        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
-          <Icon className="h-3.5 w-3.5" />
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+          <Icon className="h-4 w-4" />
         </span>
         {label}
       </div>
-      <div className="mt-3 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      <div className="mt-3 font-display text-2xl font-bold tabular-nums tracking-tight">{value}</div>
       {sub && (
         <div className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
           {trend === 'up' && <TrendingUp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />}
@@ -176,7 +176,7 @@ export default function Stats() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Statistiques</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Statistiques</h1>
           <p className="mt-1 text-sm text-zinc-500">Bilan du mois et tendance sur 6 mois.</p>
         </div>
         <div className="flex flex-wrap items-center gap-1">

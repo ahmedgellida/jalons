@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import { useGoalColor } from '../lib/useGoalColor';
 import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
@@ -82,6 +83,7 @@ const DRAG_CLS = 'select-none [-webkit-touch-callout:none]';
 
 /** Carte compacte utilisée dans la vue semaine. */
 function WeekCard({ task }) {
+  const goalColorOf = useGoalColor();
   const { state, idx, actions } = useStore();
   const { openModal } = useUI();
   const goal = idx.goalById[task.goalId];
@@ -98,7 +100,7 @@ function WeekCard({ task }) {
         'group cursor-pointer rounded-md border-l-[3px] bg-white px-2 py-1.5 text-xs shadow-sm ring-1 ring-zinc-200 transition hover:ring-zinc-300 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-700',
         running && 'ring-2 ring-indigo-500/40'
       )}
-      style={{ borderLeftColor: CATEGORIES[goal?.category]?.color }}
+      style={{ borderLeftColor: goalColorOf(goal) }}
     >
       <div className="flex items-start gap-1">
         <span className={cx('mt-1 h-1.5 w-1.5 shrink-0 rounded-full', TASK_STATUS[task.status].dot)} title={TASK_STATUS[task.status].label} />
@@ -474,7 +476,7 @@ function MonthView({ anchor, onPickDay }) {
                 {/* Téléphone : points colorés ; grand écran : titres */}
                 <div className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
                   {tasks.slice(0, 6).map((t) => (
-                    <span key={t.id} className={cx('h-1.5 w-1.5 rounded-full', t.status === 'done' && 'opacity-30')} style={{ background: t.goalId ? goalColor(state.goals, t.goalId, state.theme) : '#a1a1aa' }} />
+                    <span key={t.id} className={cx('h-1.5 w-1.5 rounded-full', t.status === 'done' && 'opacity-30')} style={{ background: t.goalId ? goalColor(state.goals, t.goalId, state.theme) : '#9CA3B2' }} />
                   ))}
                   {tasks.length > 6 && <span className="text-[9px] leading-none text-zinc-400">+{tasks.length - 6}</span>}
                 </div>
@@ -512,7 +514,7 @@ function MonthChip({ task }) {
       title={`${task.title}${task.startTime ? ` · ${task.startTime}` : ''} · ${fmtMinutes(task.estimatedMinutes)}${goal ? ` · ${goal.title}` : ''}`}
       className={cx(DRAG_CLS, 'flex cursor-pointer items-center gap-1 truncate rounded px-1 py-0.5 text-[11px] hover:bg-zinc-100 dark:hover:bg-zinc-800', done && 'text-zinc-400 line-through')}
     >
-      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: goal ? goalColor(state.goals, goal.id, state.theme) : '#a1a1aa' }} />
+      <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: goal ? goalColor(state.goals, goal.id, state.theme) : '#9CA3B2' }} />
       {task.startTime && <span className="shrink-0 tabular-nums text-zinc-400">{task.startTime}</span>}
       <span className="truncate">{task.title}</span>
     </div>
@@ -617,12 +619,12 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
                       className={cx(
                         'relative flex aspect-square items-center justify-center rounded tabular-nums transition hover:ring-1 hover:ring-indigo-400',
                         hd ? HABIT_BG[hl] : LOAD_BG[lv],
-                        !(hd ? hl : lv) && (p ? 'text-sky-700 dark:text-sky-400' : 'text-zinc-600 dark:text-zinc-300'),
+                        !(hd ? hl : lv) && (p ? 'text-blue-700 dark:text-blue-400' : 'text-zinc-600 dark:text-zinc-300'),
                         d === T && 'font-bold ring-2 ring-indigo-600 dark:ring-indigo-400'
                       )}
                     >
                       {Number(d.slice(8))}
-                      {p && <span className="absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-sky-500" />}
+                      {p && <span className="absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-blue-500" />}
                       {dl.length > 0 && <span className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-amber-500 ring-1 ring-white dark:ring-zinc-900" />}
                     </button>
                   );
@@ -650,7 +652,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
             <span>≤ 1 h · ≤ 3 h · plus</span>
           </span>
         )}
-        <span className="flex items-center gap-1"><span className="inline-block h-[2px] w-3 rounded-full bg-sky-500" /> Férié, congé ou vacances</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-[2px] w-3 rounded-full bg-blue-500" /> Férié, congé ou vacances</span>
         <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-500" /> Échéance</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm ring-2 ring-indigo-600" /> Aujourd’hui</span>
       </div>
@@ -660,6 +662,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
 
 /** Panneau latéral : tâches à programmer et tâches en retard. */
 function Backlog({ anchor }) {
+  const goalColorOf = useGoalColor();
   const { state, idx, actions } = useStore();
   const { openModal } = useUI();
   const { keep } = useFilter();
@@ -677,7 +680,7 @@ function Backlog({ anchor }) {
         className="cursor-grab select-none rounded-lg [-webkit-touch-callout:none] border border-zinc-200 bg-white p-2.5 active:cursor-grabbing dark:border-zinc-800 dark:bg-zinc-900"
       >
         <div className="flex items-start gap-2">
-          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[goal?.category]?.color }} />
+          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: goalColorOf(goal) }} />
           <div className="min-w-0 flex-1">
             <div className="text-sm font-medium leading-snug">{t.title}</div>
             <div className="mt-0.5 truncate text-[11px] text-zinc-500">
@@ -777,7 +780,7 @@ export default function Planner() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="hidden text-2xl font-semibold tracking-tight sm:block">Planificateur</h1>
+          <h1 className="hidden text-2xl font-bold tracking-tight sm:block">Planificateur</h1>
           <p className="text-base font-semibold capitalize text-zinc-800 sm:mt-1 sm:text-sm sm:font-normal sm:text-zinc-500 dark:text-zinc-100 sm:dark:text-zinc-400">{title}</p>
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">

@@ -94,7 +94,7 @@ export default function AiSection() {
                 onClick={() => switchTo(id)}
                 className={cx(
                   'rounded-md border px-2.5 py-1.5 text-left transition',
-                  provider === id ? 'border-violet-500 bg-violet-50 dark:bg-violet-500/10' : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700'
+                  provider === id ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-500/10' : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-700'
                 )}
               >
                 <span className="block text-sm font-medium">{p.label}</span>

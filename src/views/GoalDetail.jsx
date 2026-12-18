@@ -17,7 +17,7 @@ function Stat({ label, children, sub }) {
   return (
     <Card className="p-4">
       <div className="text-xs font-medium text-zinc-500">{label}</div>
-      <div className="mt-2 text-xl font-semibold tabular-nums tracking-tight">{children}</div>
+      <div className="mt-2 font-display text-xl font-bold tabular-nums tracking-tight">{children}</div>
       {sub && <div className="mt-2">{sub}</div>}
     </Card>
   );
@@ -187,7 +187,7 @@ function MilestoneCard({ m, index, count, expanded, onToggle, dnd, onMove }) {
           {m.status !== 'done' && (
             <IconButton
               title={m.targetDate < todayISO() ? "IA : redécouper l'étape en retard" : "IA : proposer les tâches de l'étape"}
-              className={cx('hover:!text-violet-600', (!tasks.length || m.targetDate < todayISO()) && 'text-violet-500')}
+              className={cx('hover:!text-indigo-600', (!tasks.length || m.targetDate < todayISO()) && 'text-indigo-500')}
               onClick={() => openModal('aiGoal', { goalId: m.goalId, milestoneId: m.id })}
             >
               <Sparkles />
@@ -282,13 +282,13 @@ export default function GoalDetail({ goalId }) {
             </Badge>
             <Badge className={health.badge}>{health.label}</Badge>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight">{goal.title}</h1>
+          <h1 className="text-2xl font-bold tracking-tight">{goal.title}</h1>
           {goal.description && <p className="mt-1.5 text-sm text-zinc-500">{goal.description}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           {s.health !== 'done' && (
             <Button onClick={() => openModal('aiGoal', { goalId: goal.id })} title="Proposer ce qui manque : tâches, nouvelles étapes, dates à revoir">
-              <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" /> Compléter avec l'IA
+              <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> Compléter avec l'IA
             </Button>
           )}
           <Button onClick={() => openModal('goal', { goal })}>
@@ -317,7 +317,7 @@ export default function GoalDetail({ goalId }) {
         </Stat>
         <Stat
           label={`Temps passé / estimé${goal.estimateMode === 'manual' ? ' (manuel)' : ''}`}
-          sub={<ProgressBar value={timeRatio} barClass={timeRatio > 100 ? 'bg-amber-500' : 'bg-sky-500'} />}
+          sub={<ProgressBar value={timeRatio} barClass={timeRatio > 100 ? 'bg-amber-500' : 'bg-blue-500'} />}
         >
           {fmtMinutes(s.actual)}
           <span className="text-sm font-normal text-zinc-500"> / {fmtMinutes(s.estimated)}</span>

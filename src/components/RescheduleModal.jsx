@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useGoalColor } from '../lib/useGoalColor';
 import { AlertTriangle, ArrowRight, CalendarClock, Scissors, ShieldCheck } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
@@ -22,6 +23,7 @@ const dayLabel = (iso) => {
 
 /** Aperçu et application de la replanification des tâches en retard. */
 export default function RescheduleModal({ kind = 'late', onClose }) {
+  const goalColorOf = useGoalColor();
   const { state, idx, actions } = useStore();
   const { openModal } = useUI();
   const prot = kind === 'protected';
@@ -77,7 +79,7 @@ export default function RescheduleModal({ kind = 'late', onClose }) {
                 const goal = idx.goalById[m.task.goalId];
                 return (
                   <li key={m.task.id} className="flex items-start gap-2.5 px-3 py-2">
-                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[goal?.category]?.color }} />
+                    <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: goalColorOf(goal) }} />
                     <div className="min-w-0 flex-1">
                       <div className="truncate font-medium">{m.task.title}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-zinc-500">

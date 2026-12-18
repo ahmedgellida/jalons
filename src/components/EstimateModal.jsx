@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useGoalColor } from '../lib/useGoalColor';
 import { Gauge } from 'lucide-react';
 import { useStore } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
@@ -11,6 +12,7 @@ const pct = (f) => `${f >= 1 ? '+' : '−'}${Math.round(Math.abs(f - 1) * 100)} 
 
 /** Aperçu et application de l'ajustement des estimations. */
 export default function EstimateModal({ onClose }) {
+  const goalColorOf = useGoalColor();
   const { state, idx, actions } = useStore();
   const cal = useMemo(() => calibrate(state, idx), [state, idx]);
   const all = useMemo(() => proposals(state, idx, cal), [state, idx, cal]);
@@ -91,7 +93,7 @@ export default function EstimateModal({ onClose }) {
                   ) : (
                     <span className="w-[13px]" />
                   )}
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[g.goal?.category]?.color }} />
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: goalColorOf(g.goal) }} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{g.goal?.title || 'Sans objectif'}</div>
                     <div className="mt-0.5 text-xs text-zinc-500">

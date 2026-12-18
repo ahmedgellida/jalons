@@ -83,7 +83,7 @@ function AiPlanEditor({ plan, setPlan, startDate, deadline }) {
   const REC = { none: '', daily: ' · chaque jour', weekly: ' · chaque semaine' };
   return (
     <div className="space-y-2">
-      {plan.summary && <p className="rounded-md bg-violet-50 px-3 py-2 text-xs text-violet-900 dark:bg-violet-500/10 dark:text-violet-200">{plan.summary}</p>}
+      {plan.summary && <p className="rounded-md bg-indigo-50 px-3 py-2 text-xs text-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-200">{plan.summary}</p>}
       {plan.milestones.map((m, i) => (
         <div key={m.id} className="rounded-md border border-zinc-200 p-2 dark:border-zinc-800">
           <div className="flex items-center gap-2">
@@ -296,9 +296,9 @@ export default function GoalFormModal({ goal, onClose }) {
         </label>
 
         {!editing && (
-          <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-3 dark:border-violet-500/30 dark:bg-violet-500/5">
+          <div className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/5">
             <div className="flex flex-wrap items-center gap-2">
-              <Sparkles className="h-4 w-4 text-violet-600 dark:text-violet-400" />
+              <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
               <span className="flex-1 text-sm font-medium">Étapes et durées proposées par l'IA</span>
               <Button size="sm" variant={aiPlan ? 'secondary' : 'primary'} onClick={askAi} disabled={aiState.busy}>
                 {aiState.busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}

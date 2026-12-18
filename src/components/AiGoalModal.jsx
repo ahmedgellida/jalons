@@ -17,7 +17,7 @@ function TaskList({ tasks, onChange }) {
     <ul className="space-y-1">
       {tasks.map((t, k) => (
         <li key={k} className={cx('flex items-center gap-2 text-xs', t.off && 'opacity-50')}>
-          <input type="checkbox" className="accent-violet-600" checked={!t.off} onChange={(e) => set(k, { off: !e.target.checked })} aria-label={`Garder ${t.title}`} />
+          <input type="checkbox" className="accent-indigo-600" checked={!t.off} onChange={(e) => set(k, { off: !e.target.checked })} aria-label={`Garder ${t.title}`} />
           <span className="min-w-0 flex-1 truncate" title={t.title}>
             {t.title}
             <span className="text-zinc-400">{REC[t.recurrence]}</span>
@@ -163,7 +163,7 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
             </p>
             {milestone && (
               <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-0.5 accent-violet-600" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
+                <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={replace} onChange={(e) => setReplace(e.target.checked)} />
                 <span>
                   Redécouper l'étape
                   <span className="block text-xs text-zinc-500">
@@ -218,12 +218,12 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
 
         {plan && (
           <div className="space-y-2">
-            {plan.summary && <p className="rounded-md bg-violet-50 px-3 py-2 text-xs text-violet-900 dark:bg-violet-500/10 dark:text-violet-200">{plan.summary}</p>}
+            {plan.summary && <p className="rounded-md bg-indigo-50 px-3 py-2 text-xs text-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-200">{plan.summary}</p>}
             {milestone ? (
               <div className="space-y-2 rounded-md border border-zinc-200 p-2 dark:border-zinc-800">
                 {plan.newDate && (
                   <label className="flex items-center gap-2 text-xs">
-                    <input type="checkbox" className="accent-violet-600" checked={plan.newDate} onChange={() => setPlan((p) => ({ ...p, newDate: false }))} />
+                    <input type="checkbox" className="accent-indigo-600" checked={plan.newDate} onChange={() => setPlan((p) => ({ ...p, newDate: false }))} />
                     Nouvelle date cible : {fmtDate(milestone.targetDate)} → <strong>{fmtDate(plan.targetDate)}</strong>
                   </label>
                 )}
@@ -239,16 +239,16 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
                 const set = (patch) => setPlan((p) => ({ ...p, milestones: p.milestones.map((x, j) => (j === i ? { ...x, ...patch } : x)) }));
                 const cur = m.milestoneId ? idx.milestoneById[m.milestoneId] : null;
                 return (
-                  <div key={i} className={cx('space-y-2 rounded-md border p-2', cur ? 'border-zinc-200 dark:border-zinc-800' : 'border-violet-300 dark:border-violet-500/40', !m.on && 'opacity-60')}>
+                  <div key={i} className={cx('space-y-2 rounded-md border p-2', cur ? 'border-zinc-200 dark:border-zinc-800' : 'border-indigo-300 dark:border-indigo-500/40', !m.on && 'opacity-60')}>
                     <div className="flex items-center gap-2">
-                      <input type="checkbox" className="accent-violet-600" checked={m.on} onChange={(e) => set({ on: e.target.checked })} aria-label="Appliquer" />
+                      <input type="checkbox" className="accent-indigo-600" checked={m.on} onChange={(e) => set({ on: e.target.checked })} aria-label="Appliquer" />
                       <Flag className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
                       {cur ? (
                         <span className="min-w-0 flex-1 truncate font-medium">{cur.title}</span>
                       ) : (
                         <input className={cx(inputCls, 'flex-1 !py-1')} value={m.title} onChange={(e) => set({ title: e.target.value })} aria-label="Titre de la nouvelle étape" />
                       )}
-                      <span className={cx('shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase', cur ? 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800' : 'bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300')}>
+                      <span className={cx('shrink-0 rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase', cur ? 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800' : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300')}>
                         {cur ? 'existante' : 'nouvelle'}
                       </span>
                     </div>
@@ -256,7 +256,7 @@ export default function AiGoalModal({ goalId, milestoneId, onClose }) {
                       {cur ? (
                         m.targetDate !== cur.targetDate ? (
                           <label className="flex items-center gap-2">
-                            <input type="checkbox" className="accent-violet-600" checked={m.newDate} onChange={(e) => set({ newDate: e.target.checked })} />
+                            <input type="checkbox" className="accent-indigo-600" checked={m.newDate} onChange={(e) => set({ newDate: e.target.checked })} />
                             Nouvelle date : {fmtDate(cur.targetDate)} → <strong>{fmtDate(m.targetDate)}</strong>
                           </label>
                         ) : (

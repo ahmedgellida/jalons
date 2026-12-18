@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useGoalColor } from '../lib/useGoalColor';
 import { createPortal } from 'react-dom';
 import {
   CalendarDays, CalendarPlus, CalendarSync, CheckCircle2, Scissors, Circle, Clock, Hourglass, MoreHorizontal, Pencil, Play, Repeat, SkipForward, Square, Timer, Trash2,
@@ -11,6 +12,7 @@ import { Badge, IconButton, cx } from './ui';
 import { touchDragProps } from '../lib/touchDrag';
 
 export default function TaskRow({ task, showGoal = false, draggable = false }) {
+  const goalColorOf = useGoalColor();
   const { state, idx, actions } = useStore();
   const { openModal } = useUI();
   const goal = idx.goalById[task.goalId];
@@ -51,8 +53,9 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
         e.dataTransfer.effectAllowed = 'move';
       }}
       {...(draggable ? touchDragProps(task.id, task.title) : {})}
+      style={{ borderLeftColor: goal ? goalColorOf(goal) : habit ? '#10B981' : '#3B82F6' /* charte : couleur de l'objectif */ }}
       className={cx(
-        'group flex items-start gap-3 rounded-lg border bg-white px-3 py-2.5 transition-colors dark:bg-zinc-900',
+        'group flex items-start gap-3 rounded-lg border border-l-4 bg-white px-3 py-2.5 transition-colors dark:bg-zinc-900',
         running
           ? 'border-indigo-300 ring-2 ring-indigo-500/20 dark:border-indigo-500/50'
           : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700',
@@ -105,7 +108,7 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
           )}
           {showGoal && goal && (
             <span className="inline-flex min-w-0 items-center gap-1.5">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[goal.category]?.color }} />
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: goalColorOf(goal) }} />
               <span className="truncate">
                 {goal.title}
                 {milestone && <span className="text-zinc-400"> › {milestone.title}</span>}

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useGoalColor } from '../lib/useGoalColor';
 import { AlertTriangle, CalendarCheck, CalendarClock, CheckCircle2, Flag, Info, Sparkles, Undo2, Wand2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
@@ -8,7 +9,10 @@ import { diffDays, fmtDate, fmtHours, fmtMinutes, minToTime, startOfWeek, timeTo
 import { effectiveHabits } from '../lib/habits';
 import { Badge, Button, Card, EmptyState, Field, SectionTitle, cx, inputCls } from '../components/ui';
 
-const Dot = ({ goal }) => <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: CATEGORIES[goal?.category]?.color }} />;
+function Dot({ goal }) {
+  const goalColorOf = useGoalColor();
+  return <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: goalColorOf(goal) }} />;
+}
 
 function Feasibility({ s }) {
   if (s.unplaced > 0) return <Badge className="bg-red-50 text-red-700 ring-red-200 dark:bg-red-500/10 dark:text-red-300 dark:ring-red-500/30"><AlertTriangle className="h-3 w-3" /> Capacité insuffisante</Badge>;
@@ -58,7 +62,7 @@ function ShortTerm({ items, idx }) {
                       {ms && ` › ${ms.title}`}
                     </div>
                   </div>
-                  {p.virtual && <Badge className="bg-violet-50 text-violet-700 ring-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:ring-violet-500/30">nouvelle</Badge>}
+                  {p.virtual && <Badge className="bg-indigo-50 text-indigo-700 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/30">nouvelle</Badge>}
                 </div>
               );
             })}
@@ -218,7 +222,7 @@ export default function LongPlan() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-semibold tracking-tight">Plan à court, moyen et long terme</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Plan à court, moyen et long terme</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Proposition générée à partir de votre temps disponible : le travail restant de chaque objectif est découpé en sessions
             élémentaires et étalé de façon à respecter la date cible de chaque étape puis l'échéance (moins une marge de sécurité).

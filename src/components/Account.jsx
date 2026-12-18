@@ -40,7 +40,7 @@ export function AccountChip({ className }) {
       title={`Mon compte${cfg.email ? ` (${cfg.email})` : ''}`}
       className={cx('flex items-center gap-2 rounded-full border border-zinc-200 bg-white py-1 pl-1 pr-3 text-sm hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800', className)}
     >
-      <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-xs font-bold text-white">
+      <span className="relative flex h-7 w-7 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-indigo-600 text-xs font-bold text-white">
         {initialOf(name)}
         <span
           className={cx(

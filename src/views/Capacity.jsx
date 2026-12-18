@@ -289,7 +289,7 @@ export default function Capacity() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-semibold tracking-tight">Temps disponible</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Temps disponible</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Recensez vos activités obligatoires (sommeil, travail, trajets, repas, famille…). Le temps restant détermine la capacité réelle
             à consacrer à vos grands objectifs.
@@ -402,7 +402,7 @@ export default function Capacity() {
               <p className="mb-2 flex flex-wrap items-center gap-1 text-xs text-zinc-500">
                 <span className="font-medium text-zinc-600 dark:text-zinc-300">Périodes communes :</span>
                 {sharedProt.map((p) => (
-                  <span key={p.id} className="rounded bg-sky-50 px-1.5 py-0.5 text-sky-700 dark:bg-sky-950/50 dark:text-sky-300">
+                  <span key={p.id} className="rounded bg-blue-50 px-1.5 py-0.5 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300">
                     {pauseLabel({ ...p, label: p.title })}
                   </span>
                 ))}

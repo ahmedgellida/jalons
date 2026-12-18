@@ -3,10 +3,12 @@ import { useStore, useUI } from '../store/store';
 import { CATEGORIES, HEALTH, MILESTONE_STATUS, PRIORITIES } from '../lib/constants';
 import { countdownLabel, fmtDate, fmtMinutes } from '../lib/dates';
 import { Badge, Card, ProgressBar, cx } from './ui';
+import { useGoalColor } from '../lib/useGoalColor';
 
 export default function GoalCard({ goal }) {
   const { idx } = useStore();
   const { navigate } = useUI();
+  const goalColorOf = useGoalColor();
   const s = idx.goalStats[goal.id];
   const milestones = idx.milestonesByGoal[goal.id];
   const cat = CATEGORIES[goal.category];
@@ -15,7 +17,8 @@ export default function GoalCard({ goal }) {
 
   return (
     <Card
-      className="group flex cursor-pointer flex-col p-4 transition hover:-translate-y-0.5 hover:shadow-md"
+      className="group flex cursor-pointer flex-col border-l-4 p-4 transition hover:-translate-y-0.5 hover:shadow-md"
+      style={{ borderLeftColor: goalColorOf(goal) }}
       onClick={() => navigate('goal', goal.id)}
     >
       <div className="mb-3 flex items-start justify-between gap-2">
@@ -86,7 +89,7 @@ export default function GoalCard({ goal }) {
             <span className="text-zinc-400"> / {fmtMinutes(s.estimated)}</span>
           </span>
         </div>
-        <ProgressBar value={timeRatio} size="sm" barClass={timeRatio > 100 ? 'bg-amber-500' : 'bg-sky-500'} />
+        <ProgressBar value={timeRatio} size="sm" barClass={timeRatio > 100 ? 'bg-amber-500' : 'bg-blue-500'} />
         {s.habitTime > 0 && (
           <p className="mt-1.5 flex items-center gap-1 text-[11px] text-zinc-500">
             <Repeat className="h-3 w-3" /> + {fmtMinutes(s.habitTime)} d'habitudes · {fmtMinutes(s.invested)} investies au total

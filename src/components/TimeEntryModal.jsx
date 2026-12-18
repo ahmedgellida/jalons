@@ -38,7 +38,7 @@ export default function TimeEntryModal({ taskId, onClose }) {
       <ProgressBar
         className="mt-1.5"
         value={task.estimatedMinutes ? (actual / task.estimatedMinutes) * 100 : 0}
-        barClass={actual > task.estimatedMinutes ? 'bg-amber-500' : 'bg-sky-500'}
+        barClass={actual > task.estimatedMinutes ? 'bg-amber-500' : 'bg-blue-500'}
       />
 
       <form onSubmit={submit} className="mt-5 space-y-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">

@@ -23,7 +23,7 @@ function Heatmap({ m }) {
   const T = todayISO();
   const offset = (parseISO(m.first).getDay() + 6) % 7;
   const max = Math.max(0, ...Object.values(m.byDay));
-  const shade = (min) => (!min ? '#f4f4f5' : min >= max * 0.75 ? '#4338ca' : min >= max * 0.5 ? '#6366f1' : min >= max * 0.25 ? '#a5b4fc' : '#e0e7ff');
+  const shade = (min) => (!min ? '#F1F3F8' : min >= max * 0.75 ? '#4839C8' : min >= max * 0.5 ? '#5B4CE6' : min >= max * 0.25 ? '#AA9FF3' : '#E4E0FC');
   const cells = [...Array(offset).fill(null), ...Array.from({ length: m.days }, (_, i) => addDays(m.first, i))];
   return (
     <div style={{ width: 230 }}>
@@ -36,7 +36,7 @@ function Heatmap({ m }) {
             <div
               key={d}
               className="flex h-[26px] flex-col items-center justify-center rounded text-[8px] leading-none"
-              style={{ background: d > T ? '#fff' : shade(m.byDay[d]), color: m.byDay[d] >= max * 0.5 ? '#fff' : '#52525b', border: d > T ? '1px solid #f4f4f5' : 'none' }}
+              style={{ background: d > T ? '#fff' : shade(m.byDay[d]), color: m.byDay[d] >= max * 0.5 ? '#fff' : '#4B5563', border: d > T ? '1px solid #F1F3F8' : 'none' }}
             >
               <span>{Number(d.slice(8))}</span>
               {m.byDay[d] ? <span className="mt-[1px] text-[7px] opacity-90">{Math.round((m.byDay[d] / 60) * 10) / 10}h</span> : null}
@@ -192,9 +192,9 @@ export default function MonthlyReport({ ym }) {
               </div>
             ) : (
             <BarChart width={460} height={190} data={trend} margin={{ left: -14, right: 4, top: 4, bottom: 0 }} barCategoryGap="28%">
-              <CartesianGrid vertical={false} stroke="#e4e4e7" />
-              <XAxis dataKey="label" tick={{ fill: '#52525b', fontSize: 9 }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fill: '#52525b', fontSize: 9 }} axisLine={false} tickLine={false} unit="h" allowDecimals={false} />
+              <CartesianGrid vertical={false} stroke="#E3E6EE" />
+              <XAxis dataKey="label" tick={{ fill: '#4B5563', fontSize: 9 }} axisLine={false} tickLine={false} />
+              <YAxis tick={{ fill: '#4B5563', fontSize: 9 }} axisLine={false} tickLine={false} unit="h" allowDecimals={false} />
               <Legend iconType="square" iconSize={7} wrapperStyle={{ fontSize: 9 }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
               {series.map((sr, i) => (
                 <Bar key={sr.id} dataKey={sr.id} name={sr.name} stackId="m" fill={sr.fill} stroke="#fff" strokeWidth={1.5} radius={i === series.length - 1 ? [3, 3, 0, 0] : 0} isAnimationActive={false} />
