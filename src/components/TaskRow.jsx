@@ -72,7 +72,14 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
       </button>
 
       <div className="min-w-0 flex-1">
-        <div className={cx('text-sm font-medium', done && 'text-zinc-400 line-through dark:text-zinc-500')}>{task.title}</div>
+        <button
+          type="button"
+          onClick={() => openModal('task', { task })}
+          title="Modifier ou supprimer la tâche"
+          className={cx('block max-w-full text-left text-sm font-medium hover:text-indigo-600 dark:hover:text-indigo-400', done && 'text-zinc-400 line-through dark:text-zinc-500')}
+        >
+          {task.title}
+        </button>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
           <Badge className={st.badge} dot={st.dot}>
             {st.label}

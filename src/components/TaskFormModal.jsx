@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { useStore } from '../store/store';
 import { RECURRENCE, TASK_STATUS } from '../lib/constants';
 import { addDays, fmtDate, fmtMinutes, slotLabel, todayISO } from '../lib/dates';
@@ -60,6 +61,20 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
       title={editing ? 'Modifier la tâche' : 'Nouvelle tâche'}
       footer={
         <>
+          {editing && (
+            <Button
+              variant="ghost"
+              className="mr-auto !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
+              onClick={() => {
+                const spent = idx.actualByTask?.[task.id] || 0;
+                if (!window.confirm(`Supprimer la tâche « ${task.title} » ?${spent ? `\nLe temps déjà saisi (${fmtMinutes(spent)}) sera aussi supprimé.` : ''}`)) return;
+                actions.deleteTask(task.id);
+                onClose();
+              }}
+            >
+              <Trash2 className="h-4 w-4" /> Supprimer
+            </Button>
+          )}
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" type="submit" form="task-form">
             {editing ? 'Enregistrer' : 'Ajouter la tâche'}
@@ -103,7 +118,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
                     setForm((f) => ({ ...f, habitId: e.target.value, ...(h?.goalId && !f.goalId ? { goalId: h.goalId, milestoneId: null } : {}) }));
                   }}
                 >
-                  <option value="">Aucune</option>
+                  <option value="">Aucun</option>
                   {habits.map((h) => (
                     <option key={h.id} value={h.id}>
                       {h.title} — {[frequencyLabel(h), timeLabel(h)].filter(Boolean).join(', ')}
