@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Trash2 } from 'lucide-react';
 import { useStore } from '../store/store';
 import { WEEKDAYS } from '../lib/constants';
 import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
@@ -171,6 +172,21 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       title={editing ? "Modifier l'événement" : 'Nouvel événement'}
       footer={
         <>
+          {editing && (
+            <Button
+              variant="ghost"
+              className="mr-auto !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
+              onClick={() => {
+                const tasks = state.tasks.filter((t) => t.habitId === habit.id).length;
+                const msg = `Supprimer l’événement « ${habit.title} »${isEventFrequency(habit.frequency) ? ' (toutes ses dates)' : ' et tout son historique'} ?${tasks ? `\n${tasks} tâche${tasks > 1 ? 's' : ''} rattachée${tasks > 1 ? 's' : ''} ser${tasks > 1 ? 'ont' : 'a'} conservée${tasks > 1 ? 's' : ''}.` : ''}`;
+                if (!window.confirm(msg)) return;
+                actions.deleteHabit(habit.id);
+                onClose();
+              }}
+            >
+              <Trash2 className="h-4 w-4" /> Supprimer
+            </Button>
+          )}
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" type="submit" form="habit-form">
             {editing ? 'Enregistrer' : 'Ajouter'}
