@@ -56,7 +56,7 @@ function splitUrl(raw) {
   return { url: u.href, device: device || null, sig: sig || null };
 }
 
-// Style des alertes choisi dans StepsTime (Réglages → Rappels), copié par la page dans le cache :
+// Style des alertes choisi dans Time-Out (Réglages → Rappels), copié par la page dans le cache :
 // alarm = vibration longue et nouvelle alerte à chaque rappel ; keep = reste affichée jusqu'au toucher.
 async function notifPrefs() {
   try {
@@ -77,24 +77,24 @@ function notifStyle(key, p) {
   };
 }
 
-// Rappel envoyé par le serveur (application fermée). Si StepsTime est affiché à l'écran, le rappel
+// Rappel envoyé par le serveur (application fermée). Si Time-Out est affiché à l'écran, le rappel
 // apparaît déjà dans l'application : pas de notification en double (sauf rappel de test).
 self.addEventListener('push', (e) => {
   let d = {};
   try {
     d = e.data ? e.data.json() : {};
   } catch {
-    d = { title: 'StepsTime', body: e.data ? e.data.text() : '' };
+    d = { title: 'Time-Out', body: e.data ? e.data.text() : '' };
   }
   const rowKey = String(d.tag || '');
   const key = baseKey(rowKey);
   const { url, device, sig } = splitUrl(d.url);
   e.waitUntil(
     Promise.all([self.clients.matchAll({ type: 'window', includeUncontrolled: true }), notifPrefs()]).then(([list, prefs]) => {
-      // Rappels locaux actifs sur cet appareil + StepsTime à l'écran : l'application sonne déjà.
+      // Rappels locaux actifs sur cet appareil + Time-Out à l'écran : l'application sonne déjà.
       const visible = list.some((c) => c.visibilityState === 'visible');
       if (visible && prefs.local !== false && !key.startsWith('test:')) return undefined;
-      return self.registration.showNotification(d.title || 'StepsTime', {
+      return self.registration.showNotification(d.title || 'Time-Out', {
         body: d.body || '',
         tag: key || undefined,
         icon: './icon-192.png',
