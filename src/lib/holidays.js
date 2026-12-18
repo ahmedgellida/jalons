@@ -101,11 +101,15 @@ export function confirmHoliday(settings, id, on = true) {
   return { ...cfg, confirmed: [...set], fitrPin: pin };
 }
 
+/** Années couvertes autour de l'année Y : la précédente et les 5 suivantes (jours fériés reportés d'année en année). */
+export const YEARS_AHEAD = 5;
+export const yearsAround = (Y) => Array.from({ length: YEARS_AHEAD + 2 }, (_, i) => Y - 1 + i);
+
 const dow = (iso) => new Date(`${iso}T12:00:00Z`).getUTCDay(); // 0 = dimanche
 
 /**
  * Jours fériés (décalages appliqués) et ponts selon les réglages, de l'année précédente
- * à l'année suivante, triés : [{ key, id, label, from, to, kind: 'holiday'|'bridge', religious?, shift?, off? }].
+ * aux 5 années suivantes (yearsAround), triés : [{ key, id, label, from, to, kind: 'holiday'|'bridge', religious?, shift?, off? }].
  * `all` garde les éléments exclus (marqués off) pour l'écran de réglage.
  */
 export function holidayList(settings, today = todayISO(), all = false) {
@@ -115,7 +119,7 @@ export function holidayList(settings, today = todayISO(), all = false) {
   const confirmed = new Set(cfg.confirmed || []);
   const out = [];
   if (cfg.enabled) {
-    const hol = [Y - 1, Y, Y + 1].flatMap(holidaysForYear).map((h) => {
+    const hol = yearsAround(Y).flatMap(holidaysForYear).map((h) => {
       const s = h.religious ? holidayShift(settings, h.id) : 0;
       return {
         ...h,

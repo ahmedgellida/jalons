@@ -12,6 +12,7 @@ import { goalColor } from '../lib/chartColors';
 import { setTouchDropHandler, touchDragProps } from '../lib/touchDrag';
 import { datedEventsByDate, dayHabits, frequencyLabel, habitDayRate, habitDays, timeLabel } from '../lib/habits';
 import { eventEmoji } from '../lib/events';
+import { holidayList, holidaysOf } from '../lib/holidays';
 import { CheckButton } from '../components/HabitCheck';
 
 /** Filtre par objectif : '' = tout, 'none' = tâches sans objectif, sinon l'id de l'objectif. */
@@ -27,6 +28,21 @@ function useHabitDays(dates) {
   const { keep } = useFilter();
   if (!sel) return null;
   return habitDays(state, dates, { habitId: sel === 'all' ? null : sel, keep });
+}
+
+/**
+ * Jours fériés et ponts (s'ils sont activés) autour de l'année affichée : { 'AAAA-MM-JJ': libellé }.
+ * Calculés pour l'année regardée, donc présents quelle que soit l'année (2028, 2030…), même s'ils ne bloquent pas les tâches.
+ */
+function useHolidayMap(anchor) {
+  const { state } = useStore();
+  const y = anchor.slice(0, 4);
+  return useMemo(() => {
+    const out = {};
+    if (!holidaysOf(state.settings).enabled) return out;
+    for (const h of holidayList(state.settings, `${y}-07-01`)) for (let d = h.from; d <= h.to; d = addDays(d, 1)) out[d] ||= h.label;
+    return out;
+  }, [state.settings, y]);
 }
 
 /** Événements datés (anniversaires, échéances…) entre deux dates, selon le choix « Événements affichés ». */
@@ -468,6 +484,7 @@ function MonthView({ anchor, onPickDay }) {
   const due = deadlinesByDate(state, idx, keepGoal);
   const hd = useHabitDays(days);
   const evs = useDatedEvents(days[0], days[days.length - 1]);
+  const hol = useHolidayMap(anchor);
   const single = useContext(HabitCtx) !== 'all';
   const ht = habitTotal(hd, days.filter((d) => d.startsWith(ym)));
   const monthTasks = Object.entries(byDate).filter(([d]) => d.startsWith(ym)).flatMap(([, l]) => l);
@@ -507,6 +524,11 @@ function MonthView({ anchor, onPickDay }) {
                 {p && (
                   <div className="mt-0.5 truncate rounded bg-indigo-50 px-1 text-[10px] text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300" title={`Temps protégé : ${p[2].title}`}>
                     {p[2].title}
+                  </div>
+                )}
+                {hol[d] && hol[d] !== p?.[2].title && (
+                  <div className="mt-0.5 truncate rounded bg-blue-50 px-1 text-[10px] text-blue-700 dark:bg-blue-500/10 dark:text-blue-300" title={`Jour férié : ${hol[d]}`}>
+                    {hol[d]}
                   </div>
                 )}
                 {dl.length > 0 && (
@@ -605,6 +627,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
   for (let d = `${y}-01-01`; d <= `${y}-12-31`; d = addDays(d, 1)) allDays.push(d);
   const hd = useHabitDays(allDays);
   const evs = useDatedEvents(`${y}-01-01`, `${y}-12-31`);
+  const hol = useHolidayMap(anchor);
   const yh = habitTotal(hd, allDays);
   const load = {};
   const count = {};
@@ -656,6 +679,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
                     fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' }),
                     count[d] ? `${count[d]} tâche${count[d] > 1 ? 's' : ''}${load[d] ? ` · ${fmtMinutes(load[d])} restantes` : ''}` : null,
                     p ? p[2].title : null,
+                    hol[d] && hol[d] !== p?.[2].title ? `Jour férié : ${hol[d]}` : null,
                     ...dl.map((x) => `${x.kind} : ${x.title}`),
                     ...(evs[d] || []).map((h) => `${eventEmoji(h, state.settings.religion)} ${h.title}`),
                     habitTip(hr),
@@ -676,12 +700,12 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
                       className={cx(
                         'relative flex aspect-square items-center justify-center rounded tabular-nums transition hover:ring-1 hover:ring-indigo-400',
                         hd ? HABIT_BG[hl] : LOAD_BG[lv],
-                        !(hd ? hl : lv) && (p ? 'text-blue-700 dark:text-blue-400' : 'text-zinc-600 dark:text-zinc-300'),
+                        !(hd ? hl : lv) && (p || hol[d] ? 'text-blue-700 dark:text-blue-400' : 'text-zinc-600 dark:text-zinc-300'),
                         d === T && 'font-bold ring-2 ring-indigo-600 dark:ring-indigo-400'
                       )}
                     >
                       {Number(d.slice(8))}
-                      {p && <span className="absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-blue-500" />}
+                      {(p || hol[d]) && <span className="absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-blue-500" />}
                       {dl.length > 0 && <span className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-amber-500 ring-1 ring-white dark:ring-zinc-900" />}
                       {evs[d] && <span className="absolute left-0 top-0 h-1.5 w-1.5 rounded-full bg-pink-500 ring-1 ring-white dark:ring-zinc-900" />}
                     </button>

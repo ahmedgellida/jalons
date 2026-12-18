@@ -5,7 +5,7 @@
 // { enabled, shift: { 'ramadan-1448': 1 }, work, workStart, workEnd, suhoor, ftour, tarawih } (minutes, 0 = aucun).
 import { addDays, timeToMin, todayISO } from './dates';
 import { prayerTimes } from './prayer';
-import { hijriParts, holidayShift, holidaysForYear, holidaysOf } from './holidays';
+import { YEARS_AHEAD, hijriParts, holidayShift, holidaysForYear, holidaysOf, yearsAround } from './holidays';
 
 export const DEFAULT_RAMADAN = {
   enabled: false, shift: {}, confirmed: [],
@@ -43,8 +43,8 @@ export function ramadanPeriods(settings, today = todayISO()) {
   const holder = settings?.ramadan || DEFAULT_RAMADAN;
   const hit = periodCache.get(holder);
   if (hit?.key === key) return hit.out;
-  const fitr = [Y - 1, Y, Y + 1, Y + 2].flatMap(holidaysForYear).filter((h) => h.key === 'fitr');
-  const out = [Y - 1, Y, Y + 1].flatMap(startsInYear).map((r) => {
+  const fitr = [...yearsAround(Y), Y + YEARS_AHEAD + 1].flatMap(holidaysForYear).filter((h) => h.key === 'fitr');
+  const out = yearsAround(Y).flatMap(startsInYear).map((r) => {
     const s = cfg.shift?.[r.id] || 0;
     const f = fitr.find((x) => x.id === `fitr-${r.hy}`);
     const from = addDays(r.from, s);
