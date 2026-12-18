@@ -153,6 +153,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       ...(f.pauseHolidays !== undefined && { pauseHolidays: f.pauseHolidays }),
       pauseLeaves: Boolean(f.pauseLeaves),
       countsForGoal: f.countsForGoal !== false,
+      fill: Boolean(f.fill),
     };
     if (editing) actions.updateHabit(habit.id, data);
     else actions.addHabit(data);
@@ -360,6 +361,16 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
         </p>
         </>
         )}
+
+        <label className="flex cursor-pointer items-start gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
+          <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={Boolean(f.fill)} onChange={(e) => setF((x) => ({ ...x, fill: e.target.checked }))} />
+          <span>
+            <span className="font-medium">Remplissage par des tâches élémentaires</span>
+            <span className="block text-xs text-zinc-500">
+              Pendant cet événement, « Remplir » (planning) peut placer des sessions courtes de vos tâches à programmer. Nécessite une heure de début et de fin.
+            </span>
+          </span>
+        </label>
 
         <Field label="Rappel" hint={isEvent ? 'Notification à l’heure du résumé du matin.' : 'Les routines ont déjà leur rappel à l’heure de début ; vous pouvez ajouter un rappel à l’avance.'}>
           <select className={inputCls} value={f.remindDays} onChange={set('remindDays')}>

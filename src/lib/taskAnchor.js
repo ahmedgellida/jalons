@@ -180,76 +180,126 @@ export const fillGapOf = (settings) => {
   return Number.isFinite(g) && g >= 0 ? g : 5;
 };
 
-/**
- * « Remplir » : place les tâches à programmer dans les créneaux libres d'une activité obligatoire
- * (kind 'commitment') ou d'un événement (kind 'habit'), un jour donné.
- * Renvoie [{ task, startTime, minutes, patch, undo }] (rien n'est modifié).
- * Options : keep(t) filtre les tâches (ex. filtre d'objectif du planning), from = minute de départ (aujourd'hui : maintenant),
- * gap = pause entre deux tâches (par défaut : réglage settings.fillGap, 5 min).
- */
-export function fillAnchor(state, kind, id, date, { keep = () => true, from = 0, gap = fillGapOf(state.settings) } = {}) {
-  const key = kind === 'habit' ? 'habitId' : 'commitmentId';
-  const p = anchorPeriod(state, { anchor: kind, [key]: id, date });
-  if (!p?.window || (kind === 'commitment' && p.item?.type === 'sleep')) return []; // jamais de tâche pendant le sommeil
-  const busy = [];
-  for (const t of state.tasks || []) {
-    if (t.date !== date || !t.startTime) continue;
-    let s = timeToMin(t.startTime);
-    if (s < p.window.a && p.window.b > 1440) s += 1440;
-    busy.push([s, s + (Number(t.estimatedMinutes) || 0) + gap]);
+/** L'élément accepte-t-il d'être rempli par des tâches élémentaires ? (jamais le sommeil ; événements : sur option) */
+export function fillAllowed(item, kind) {
+  if (!item) return false;
+  if (kind === 'commitment') return item.type !== 'sleep' && item.fill !== false;
+  return Boolean(item.fill);
+}
+
+const FILL_MIN = 15;
+const down5 = (m) => Math.floor(m / 5) * 5;
+const fillId = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`);
+const baseOf = (title) => String(title || '').replace(/\s*\(\d+\/\d+\)\s*$/, '');
+
+/** Créneaux libres [a, b] d'un créneau `win`, hors `busy`, à partir de `from`. */
+function freeGaps(win, busy, from) {
+  const out = [];
+  let cur = Math.max(win.a, from);
+  for (const [a, b] of [...busy].sort((x, y) => x[0] - y[0])) {
+    if (b <= cur) continue;
+    if (a > cur) out.push([cur, Math.min(a, win.b)]);
+    cur = Math.max(cur, b);
+    if (cur >= win.b) break;
   }
+  if (cur < win.b) out.push([cur, win.b]);
+  return out.filter(([a, b]) => b > a);
+}
+
+/**
+ * « Remplir » par des tâches élémentaires : les tâches « à programmer » sont placées dans les créneaux libres
+ * d'une activité obligatoire (kind 'commitment') ou d'un événement (kind 'habit'), sur un ou plusieurs jours.
+ * Une tâche plus longue que la session élémentaire (réglage sessionMax) ou que le créneau libre est découpée
+ * en sessions « (k/n) » ; ce qui ne tient pas reste à programmer comme dernière partie.
+ * Rien n'est modifié : renvoie { moves, updates, adds, undo } (moves : aperçu ; updates/adds : pour applySplit ; undo : pour undoSplit).
+ * Options : keep(t) filtre, fromFor(date) minute de départ, gap pause entre deux tâches, sessionMax.
+ */
+export function fillAnchorDays(state, kind, id, dates, { keep = () => true, fromFor = () => 0, gap = fillGapOf(state.settings), sessionMax = state.settings?.sessionMax || 60 } = {}) {
+  const empty = { moves: [], updates: [], adds: [], undo: { patches: {}, removeIds: [] } };
+  const key = kind === 'habit' ? 'habitId' : 'commitmentId';
+  const item = kind === 'habit' ? (state.habits || []).find((h) => h.id === id) : (state.commitments || []).find((c) => c.id === id);
+  if (kind === 'commitment' && item?.type === 'sleep') return empty; // jamais de tâche pendant le sommeil
+  // Créneaux de l'élément, jour par jour, avec les tâches déjà posées.
+  const slots = [];
+  for (const date of dates) {
+    const p = anchorPeriod(state, { anchor: kind, [key]: id, date });
+    if (!p?.window) continue;
+    const busy = [];
+    for (const t of state.tasks || []) {
+      if (t.date !== date || !t.startTime) continue;
+      let st = timeToMin(t.startTime);
+      if (st < p.window.a && p.window.b > 1440) st += 1440;
+      busy.push([st, st + (Number(t.estimatedMinutes) || 0) + gap]);
+    }
+    slots.push({ date, win: p.window, busy, from: fromFor(date) });
+  }
+  if (!slots.length) return empty;
+
+  const actual = {};
+  for (const e of state.timeEntries || []) actual[e.taskId] = (actual[e.taskId] || 0) + (Number(e.minutes) || 0);
   const goals = Object.fromEntries((state.goals || []).map((g) => [g.id, g]));
   const ms = Object.fromEntries((state.milestones || []).map((m) => [m.id, m]));
   const target = (t) => (t.milestoneId && ms[t.milestoneId]?.targetDate) || goals[t.goalId]?.deadline || '9999-12-31';
   const queue = (state.tasks || [])
     .filter((t) => !t.date && t.status !== 'done' && keep(t))
     .filter((t) => !['habit', 'commitment'].includes(anchorOf(t)) || (anchorOf(t) === kind && t[key] === id))
-    .filter((t) => anchorOf(t) !== 'goal' || !anchorError(state, { ...t, date }))
     .sort((a, b) => (PRIO[goals[a.goalId]?.priority] ?? 2) - (PRIO[goals[b.goalId]?.priority] ?? 2) || target(a).localeCompare(target(b)));
-  const out = [];
+
+  const out = { moves: [], updates: [], adds: [], undo: { patches: {}, removeIds: [] } };
+  const anchorPatch = (t) => (anchorOf(t) === 'goal' ? {} : { anchor: kind, habitId: kind === 'habit' ? id : null, commitmentId: kind === 'commitment' ? id : null });
   for (const t of queue) {
-    const minutes = Number(t.estimatedMinutes) || 30;
-    const begin = fitInWindow(p.window, minutes, busy, from);
-    if (begin == null) continue;
-    busy.push([begin, begin + minutes + gap]);
-    const startTime = minToTime(begin % 1440);
-    const patch = { date, startTime, ...(anchorOf(t) === 'goal' ? {} : { anchor: kind, habitId: kind === 'habit' ? id : null, commitmentId: kind === 'commitment' ? id : null }) };
-    const undo = { status: t.status, date: t.date ?? null, startTime: t.startTime ?? null, anchor: t.anchor ?? null, habitId: t.habitId ?? null, commitmentId: t.commitmentId ?? null };
-    out.push({ task: t, startTime, minutes, patch, undo });
+    const done = actual[t.id] || 0;
+    let rem = Math.max(FILL_MIN, (Number(t.estimatedMinutes) || 30) - done);
+    const pieces = [];
+    for (const sl of slots) {
+      if (anchorOf(t) === 'goal' && anchorError(state, { ...t, date: sl.date })) continue;
+      while (rem > 0) {
+        const gaps = freeGaps(sl.win, sl.busy, sl.from).map(([a, b]) => [Math.ceil(a / 5) * 5, b]).filter(([a, b]) => b - a >= FILL_MIN);
+        if (!gaps.length) break;
+        const [a, b] = gaps[0];
+        let m = Math.min(rem, sessionMax, down5(b - a));
+        if (m < rem && rem - m < FILL_MIN) m = rem - FILL_MIN; // pas de reste minuscule
+        if (m < FILL_MIN) break;
+        pieces.push({ date: sl.date, start: a, minutes: m });
+        sl.busy.push([a, a + m + gap]);
+        rem -= m;
+      }
+      if (rem <= 0) break;
+    }
+    if (!pieces.length) continue;
+    const whole = pieces.length === 1 && rem <= 0;
+    const n = pieces.length + (rem > 0 ? 1 : 0);
+    const title = baseOf(t.title);
+    const label = (k) => (whole ? t.title : `${title} (${k}/${n})`);
+    out.undo.patches[t.id] = { title: t.title, estimatedMinutes: t.estimatedMinutes, status: t.status, date: t.date ?? null, startTime: t.startTime ?? null, anchor: t.anchor ?? null, habitId: t.habitId ?? null, commitmentId: t.commitmentId ?? null };
+    pieces.forEach((pc, i) => {
+      const startTime = minToTime(pc.start % 1440);
+      const placed = { date: pc.date, startTime, ...anchorPatch(t) };
+      if (i === 0) {
+        out.updates.push({ id: t.id, patch: { ...placed, title: label(1), ...(whole ? {} : { estimatedMinutes: done + pc.minutes }) } });
+      } else {
+        const nid = fillId();
+        out.undo.removeIds.push(nid);
+        out.adds.push({ id: nid, splitOf: t.id, title: label(i + 1), goalId: t.goalId || null, milestoneId: t.milestoneId || null, estimatedMinutes: pc.minutes, notes: `Partie ${i + 1}/${n} de « ${title} ».`, status: 'planned', recurrence: 'none', ...(t.anchor === 'goal' ? { anchor: 'goal' } : {}), ...placed });
+      }
+      out.moves.push({ taskId: t.id, title: label(i + 1), date: pc.date, startTime, minutes: pc.minutes });
+    });
+    if (rem > 0) {
+      const nid = fillId();
+      out.undo.removeIds.push(nid);
+      out.adds.push({ id: nid, splitOf: t.id, title: label(n), goalId: t.goalId || null, milestoneId: t.milestoneId || null, estimatedMinutes: rem, notes: `Partie ${n}/${n} de « ${title} » (reste à programmer).`, status: 'planned', recurrence: 'none', date: null, startTime: null, ...(t.anchor === 'goal' ? { anchor: 'goal' } : {}) });
+      out.moves.push({ taskId: t.id, title: label(n), date: null, startTime: null, minutes: rem, left: true });
+    }
   }
-  return out.sort((a, b) => a.startTime.localeCompare(b.startTime));
+  out.moves.sort((x, y) => (x.date || '9999').localeCompare(y.date || '9999') || (x.startTime || '').localeCompare(y.startTime || ''));
+  return out;
 }
 
-/** « Remplir l'activité » (compatibilité) : fillAnchor pour une activité obligatoire. */
+/** « Remplir » un seul jour. */
+export const fillAnchor = (state, kind, id, date, { from = 0, ...opts } = {}) => fillAnchorDays(state, kind, id, [date], { ...opts, fromFor: () => from });
+
+/** « Remplir l'activité » (compatibilité) : une activité obligatoire, un jour. */
 export const fillCommitment = (state, commitmentId, date, opts) => fillAnchor(state, 'commitment', commitmentId, date, opts);
-
-/**
- * « Remplir » sur plusieurs jours (ex. la semaine) : chaque jour tient compte des tâches déjà placées les jours précédents.
- * Renvoie la liste des placements, dans l'ordre des jours.
- */
-export function fillAnchorDays(state, kind, id, dates, { keep, fromFor = () => 0, gap } = {}) {
-  let tasks = state.tasks || [];
-  const all = [];
-  for (const d of dates) {
-    const moves = fillAnchor({ ...state, tasks }, kind, id, d, { keep, from: fromFor(d), ...(gap != null ? { gap } : {}) });
-    if (!moves.length) continue;
-    const byId = Object.fromEntries(moves.map((m) => [m.task.id, m.patch]));
-    tasks = tasks.map((t) => (byId[t.id] ? { ...t, ...byId[t.id] } : t));
-    all.push(...moves.map((m) => ({ ...m, date: d })));
-  }
-  return all;
-}
-
-/** Patches du store pour appliquer des placements « Remplir », et ceux qui les annulent. */
-export function fillPatches(moves) {
-  const apply = {};
-  const undo = {};
-  for (const m of moves) {
-    apply[m.task.id] = m.patch;
-    undo[m.task.id] = m.undo;
-  }
-  return { apply, undo };
-}
 
 /** Par activité obligatoire, sur [from, to] : temps prévu (tâches rattachées) et temps réel (chronomètre). */
 export function commitmentTimeStats(state, from, to) {

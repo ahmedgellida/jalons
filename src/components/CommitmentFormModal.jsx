@@ -28,7 +28,7 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
     if (!form.title.trim()) return setError('Le libellé est obligatoire.');
     if (!form.days.length) return setError('Sélectionnez au moins un jour.');
     if (form.start === form.end) return setError("L'heure de fin doit différer de l'heure de début.");
-    const data = { title: form.title.trim(), type: form.type, days: form.days, start: form.start, end: form.end };
+    const data = { title: form.title.trim(), type: form.type, days: form.days, start: form.start, end: form.end, fill: form.type !== 'sleep' && form.fill !== false };
     if (editing) actions.updateCommitment(commitment.id, data);
     else actions.addCommitment(data);
     onClose();
@@ -99,6 +99,17 @@ export default function CommitmentFormModal({ commitment, defaults = {}, onClose
           <p className="rounded-md bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-800/60">
             Soit <span className="font-semibold">{fmtMinutes(commitmentWeeklyMinutes(form))}</span> par semaine.
           </p>
+        )}
+        {form.type !== 'sleep' ? (
+          <label className="flex cursor-pointer items-start gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
+            <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={form.fill !== false} onChange={(e) => setForm((f) => ({ ...f, fill: e.target.checked }))} />
+            <span>
+              <span className="font-medium">Remplissage par des tâches élémentaires</span>
+              <span className="block text-xs text-zinc-500">« Remplir » peut placer pendant cette activité des sessions courtes de vos tâches à programmer (découpées selon la session max).</span>
+            </span>
+          </label>
+        ) : (
+          <p className="text-xs text-zinc-500">Le sommeil n'est jamais rempli par des tâches.</p>
         )}
         {error && <p className="text-sm text-red-600">{error}</p>}
       </form>
