@@ -39,6 +39,8 @@ import Dashboard from './views/Dashboard';
 import Today from './views/Today';
 import AlertStack from './components/AlertStack';
 import PullToSync from './components/PullToSync';
+import Toast from './components/Toast';
+import { DeviceAutomation } from './components/DeviceExtras';
 import { BottomNav, Fab } from './components/MobileNav';
 import GoalsView from './views/GoalsView';
 import GoalDetail from './views/GoalDetail';
@@ -188,6 +190,8 @@ export default function App() {
       <BottomNav />
       <Fab />
       <PullToSync />
+      <Toast />
+      <DeviceAutomation />
 
       <SyncManager />
       <PushScheduler />

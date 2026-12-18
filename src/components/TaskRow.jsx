@@ -11,6 +11,7 @@ import { googleCalendarUrl } from '../lib/ics';
 import { Badge, IconButton, cx } from './ui';
 import { touchDragProps } from '../lib/touchDrag';
 import SwipeRow from './SwipeRow';
+import { postponeWithUndo, toggleDoneWithUndo } from './Toast';
 
 export default function TaskRow({ task, showGoal = false, draggable = false }) {
   const goalColorOf = useGoalColor();
@@ -50,8 +51,8 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
   return (
     <SwipeRow
       done={done}
-      onRight={() => actions.setTaskStatus(task.id, done ? 'planned' : 'done')}
-      onLeft={done ? null : () => actions.postponeTask(task.id)}
+      onRight={() => toggleDoneWithUndo(actions, task)}
+      onLeft={done ? null : () => postponeWithUndo(actions, task, leftLabel === 'Demain' ? 'à demain' : 'au jour suivant')}
       leftLabel={leftLabel}
     >
     <div

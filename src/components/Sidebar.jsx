@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { BarChart3, CalendarDays, Cloud, CloudOff, Hourglass, RefreshCw, Moon, Settings, Sun, SunMedium } from 'lucide-react';
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
@@ -14,8 +15,38 @@ export const NAV = [
   { view: 'stats', label: 'Statistiques', icon: BarChart3 },
 ];
 
+/** En ligne ? (suit les évènements online / offline du navigateur). */
+export function useOnline() {
+  const [on, setOn] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
+  useEffect(() => {
+    const up = () => setOn(true);
+    const down = () => setOn(false);
+    window.addEventListener('online', up);
+    window.addEventListener('offline', down);
+    return () => {
+      window.removeEventListener('online', up);
+      window.removeEventListener('offline', down);
+    };
+  }, []);
+  return on;
+}
+
 function SyncIndicator({ onClick }) {
   const st = useSyncStatus();
+  const online = useOnline();
+  if (!online) {
+    return (
+      <button
+        type="button"
+        title="Hors ligne : les modifications restent sur cet appareil et seront synchronisées au retour du réseau"
+        onClick={onClick}
+        className="flex items-center gap-1 rounded-md p-2 text-amber-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+      >
+        <CloudOff className="h-4 w-4" />
+        <span className="text-[11px] font-medium">Hors ligne</span>
+      </button>
+    );
+  }
   if (st.state === 'off') {
     return (
       <button type="button" title="Non synchronisé : cliquez pour activer la synchronisation" onClick={onClick} className="rounded-md p-2 text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800">

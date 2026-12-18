@@ -159,7 +159,7 @@ function spawnNextOccurrence(task) {
   let date = addDays(task.date || today, stepDays);
   while (date < today) date = addDays(date, stepDays);
   if (task.until && date > task.until) return null; // fin de la récurrence (ex. échéance de l'objectif)
-  return { ...task, id: uid(), date, status: 'planned', spawnedNext: false, createdAt: today, doneAt: null };
+  return { ...task, id: uid(), date, status: 'planned', spawnedNext: false, createdAt: today, doneAt: null, spawnedFrom: task.id };
 }
 
 export function reducer(state, a) {
@@ -264,6 +264,17 @@ export function reducer(state, a) {
       if (task.status === 'postponed') patch.status = 'planned';
       return updTask(state, a.id, withKeep(state, task, patch));
     }
+    // Annulation d'un geste (terminer, reporter) : la tâche reprend son état d'avant ; l'occurrence
+    // suivante créée par la complétion d'une tâche récurrente (encore prévue) est retirée.
+    case 'task/restore': {
+      const cur = state.tasks.find((t) => t.id === a.task.id);
+      if (!cur) return state;
+      let tasks = state.tasks.map((t) => (t.id === a.task.id ? a.task : t));
+      if (!a.task.spawnedNext && cur.spawnedNext) tasks = tasks.filter((t) => !(t.spawnedFrom === a.task.id && t.status === 'planned'));
+      return syncMilestone({ ...state, tasks }, a.task.milestoneId);
+    }
+    case 'theme/set':
+      return state.theme === a.theme ? state : { ...state, theme: a.theme };
     case 'task/postpone': {
       const task = state.tasks.find((t) => t.id === a.id);
       if (!task) return state;
@@ -470,7 +481,7 @@ export function reducer(state, a) {
 // Après chaque action, les entités modifiées (nouvelle référence d'objet) reçoivent `updatedAt`
 // et les entités supprimées une « pierre tombale ». Les actions de synchronisation conservent
 // les horodatages reçus.
-const NO_STAMP = new Set(['sync/apply', 'sync/replace', 'theme/toggle', 'backup/record']);
+const NO_STAMP = new Set(['sync/apply', 'sync/replace', 'theme/toggle', 'theme/set', 'backup/record']);
 
 export function withSyncStamps(base) {
   return (state, action) => {
@@ -587,6 +598,7 @@ export function StoreProvider({ children }) {
       scheduleTask: (id, { date, startTime, estimatedMinutes }) =>
         dispatch({ type: 'task/schedule', id, date, startTime, estimatedMinutes }),
       postponeTask: (id) => dispatch({ type: 'task/postpone', id, now: now() }),
+      restoreTask: (task) => dispatch({ type: 'task/restore', task }),
 
       applyPlan: ({ updates, adds }) =>
         dispatch({
@@ -618,7 +630,13 @@ export function StoreProvider({ children }) {
       stopTimer: (save = true) => dispatch({ type: 'timer/stop', save, now: now() }),
       completePhase: () => dispatch({ type: 'timer/phase', now: now() }),
 
-      toggleTheme: () => dispatch({ type: 'theme/toggle' }),
+      // Bouton soleil / lune : choix manuel (le thème automatique s'arrête).
+      toggleTheme: () => {
+        localStorage.setItem('stepstime-theme-mode', 'manual');
+        window.dispatchEvent(new Event('stepstime-theme-mode'));
+        dispatch({ type: 'theme/toggle' });
+      },
+      setTheme: (theme) => dispatch({ type: 'theme/set', theme }),
       updateSettings: (patch) => dispatch({ type: 'settings/update', patch }),
       resetData: () => dispatch({ type: 'data/reset' }),
       loadDemo: () => dispatch({ type: 'demo/load' }),

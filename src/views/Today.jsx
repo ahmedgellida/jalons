@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CalendarPlus, Check, Clock, LayoutDashboard, Lock, Moon, Pause, Play, Plus, Repeat, Sparkles, Sun, Sunrise, Target, Route, ClipboardCheck } from 'lucide-react';
 import SwipeRow from '../components/SwipeRow';
+import QuickAdd from '../components/QuickAdd';
+import { postponeWithUndo, toggleDoneWithUndo } from '../components/Toast';
 import { useStore, useUI } from '../store/store';
 import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
 import { commitmentIntervals, effectiveProtections, protectedIntervals, weekdayOf } from '../lib/capacity';
@@ -118,6 +120,8 @@ export default function Today() {
         </p>
       </header>
 
+      <QuickAdd defaultDate={T} />
+
       {/* Maintenant / ensuite */}
       {focus ? (
         <FocusCard
@@ -172,8 +176,8 @@ export default function Today() {
               <SwipeRow
                 enabled={Boolean(r.task)}
                 done={r.task?.status === 'done'}
-                onRight={r.task ? () => toggleTask(r.task) : null}
-                onLeft={r.task && r.task.status !== 'done' ? () => actions.postponeTask(r.task.id) : null}
+                onRight={r.task ? () => toggleDoneWithUndo(actions, r.task) : null}
+                onLeft={r.task && r.task.status !== 'done' ? () => postponeWithUndo(actions, r.task) : null}
               >
               <TimelineRow row={r} now={now} color={r.task ? colorOf(r.task.goalId) : null} goal={r.task ? idx.goalById[r.task.goalId] : null}
                 done={r.task ? r.task.status === 'done' : r.habit ? habitDone(r.habit) : false}
@@ -194,7 +198,7 @@ export default function Today() {
           <h2 className="mb-2 text-sm font-semibold text-zinc-700 dark:text-zinc-200">Sans horaire</h2>
           <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {untimed.map((t) => (
-              <SwipeRow key={t.id} done={t.status === 'done'} onRight={() => toggleTask(t)} onLeft={t.status !== 'done' ? () => actions.postponeTask(t.id) : null}>
+              <SwipeRow key={t.id} done={t.status === 'done'} onRight={() => toggleDoneWithUndo(actions, t)} onLeft={t.status !== 'done' ? () => postponeWithUndo(actions, t) : null}>
                 <TaskLine task={t} goal={idx.goalById[t.goalId]} color={colorOf(t.goalId)} active={running?.id === t.id}
                   onToggle={() => toggleTask(t)} onStart={isOpen(t) ? () => actions.startTimer(t.id) : null} />
               </SwipeRow>

@@ -6,6 +6,7 @@ import { downloadBackup, folderPermission, forgetFolder, fsSupported, getFolder,
 import { Button, Field, Modal, inputCls } from './ui';
 import SyncSection from './SyncSection';
 import ReminderSection from './ReminderSection';
+import { DeviceSection } from './DeviceExtras';
 import AiSection from './AiSection';
 
 function BackupSection() {
@@ -181,6 +182,8 @@ export default function SettingsModal({ onClose }) {
           </div>
           <p className="mt-1.5 text-[11px] text-zinc-400">Une pause longue est proposée tous les 4 cycles de focus.</p>
         </section>
+
+        <DeviceSection />
 
         <ReminderSection />
 
