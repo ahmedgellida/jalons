@@ -90,7 +90,7 @@ et n'appelle aucun service externe.
 
 ## Composants
 
-- **Logo** : fléchette plantée dans une cible, blanche, dans un carré arrondi en dégradé primaire (`#6F61EA` → `#4839C8`) ;
+- **Logo** : chronomètre en pause (cadran, bouton, deux barres « pause »), blanc, dans un carré arrondi en dégradé primaire (`#6F61EA` → `#4839C8`) ;
   composant `src/components/Logo.jsx` (dessin sur grille 24, trait 2) ; icônes de l'application dans `public/`
   (192 / 512 px, « maskable » à marge de sécurité pour Android, 180 px sans transparence pour iPhone).
 - **Menu latéral** : élément actif plein primaire, texte blanc ; « Mes objectifs » avec anneau de progression

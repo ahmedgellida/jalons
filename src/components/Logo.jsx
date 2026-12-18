@@ -1,15 +1,16 @@
 /**
- * Logo Time-Out (charte v1) : fléchette plantée dans une cible, blanche sur carré violet.
+ * Logo Time-Out (charte v1) : chronomètre en pause, blanc sur carré violet.
  * Même dessin que les icônes de l'application (public/icon-*.png) et l'icône de l'onglet.
  */
 export function LogoGlyph({ className = 'h-4 w-4' }) {
   return (
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="11" cy="13" r="8" />
-      <circle cx="11" cy="13" r="4.5" />
-      <circle cx="11" cy="13" r="1.25" fill="currentColor" stroke="none" />
-      <path d="M11 13 L21 3" />
-      <path d="M18.6 5.4 V2.4 M18.6 5.4 H21.6" />
+      <circle cx="12" cy="13.5" r="7.5" />
+      <path d="M12 6 V3.5" />
+      <path d="M9.5 3 H14.5" />
+      <path d="M18 7.6 L19.6 6" />
+      <path d="M10 11 V16" />
+      <path d="M14 11 V16" />
     </svg>
   );
 }
