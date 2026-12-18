@@ -1,10 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useGoalColor } from '../lib/useGoalColor';
-import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat, Lock } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
-import { CATEGORIES, TASK_STATUS } from '../lib/constants';
-import { effectiveProtections, protectedIntervals } from '../lib/capacity';
+import { CATEGORIES, COMMITMENT_TYPES, TASK_STATUS } from '../lib/constants';
+import { commitmentsForDay, effectiveProtections, protectedIntervals } from '../lib/capacity';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
@@ -20,6 +20,100 @@ const FilterCtx = createContext({ keep: () => true, keepGoal: () => true });
 const useFilter = () => useContext(FilterCtx);
 /** Habitudes affichées dans les vues Mois et Année : '' = aucune, 'all' = toutes, sinon l'id d'une habitude. */
 const HabitCtx = createContext('');
+/** Activités obligatoires affichées : 'all', '' (aucune) ou liste d'identifiants. */
+const CommitCtx = createContext('all');
+const COMMIT_KEY = 'stepstime-planner-commitments';
+const loadCommitSel = () => {
+  const v = localStorage.getItem(COMMIT_KEY);
+  if (v === null || v === 'all') return 'all';
+  if (v === '') return '';
+  try {
+    const a = JSON.parse(v);
+    return Array.isArray(a) ? a : 'all';
+  } catch {
+    return 'all';
+  }
+};
+
+function useDayCommitments(date) {
+  const { state } = useStore();
+  const sel = useContext(CommitCtx);
+  return commitmentsForDay(state.commitments || [], date, state.settings, sel);
+}
+
+const commitRange = (c) => `${c.start}–${c.end}${c.overnight ? ' (+1 j)' : ''}`;
+
+/** Activités obligatoires d'un jour : pastilles compactes (semaine) ou blocs (jour). */
+function CommitChips({ date, compact = false }) {
+  const list = useDayCommitments(date);
+  if (!list.length) return null;
+  return (
+    <div className={cx(compact ? 'mb-1.5 space-y-0.5 px-1' : 'flex flex-wrap gap-1')}>
+      {list.map((c) => (
+        <a
+          key={c.id}
+          href="#/capacity"
+          title={`Activité obligatoire : ${c.title} · ${commitRange(c)} (${fmtMinutes(c.minutes)}) — modifier dans Solde-time`}
+          className="flex max-w-full items-center gap-1 rounded border border-dashed border-zinc-300 bg-white/70 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900/60 dark:text-zinc-300"
+        >
+          <span className={cx('h-2 w-2 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
+          <span className="min-w-0 flex-1 truncate">{compact ? c.title : `${c.title} · ${commitRange(c)} · ${fmtMinutes(c.minutes)}`}</span>
+          {compact && <span className="shrink-0 tabular-nums text-zinc-400">{c.start}</span>}
+        </a>
+      ))}
+    </div>
+  );
+}
+
+/** Choix des activités obligatoires affichées : toutes, aucune ou une sélection. */
+function CommitPicker({ commitments, sel, setSel }) {
+  const [open, setOpen] = useState(false);
+  const ids = commitments.map((c) => c.id);
+  const chosen = sel === 'all' ? ids : sel ? sel.filter((id) => ids.includes(id)) : [];
+  const label = `Obligatoires : ${!chosen.length ? 'aucune' : chosen.length === ids.length ? 'toutes' : `${chosen.length}/${ids.length}`}`;
+  const toggle = (id) => {
+    const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
+    setSel(next.length === ids.length ? 'all' : next.length ? next : '');
+  };
+  return (
+    <div className="relative min-w-0 flex-1 basis-40 sm:flex-none sm:basis-auto">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label="Activités obligatoires affichées"
+        onClick={() => setOpen((o) => !o)}
+        className={cx('inline-flex w-full min-w-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm sm:py-1', chosen.length ? 'border-slate-300 bg-slate-50 text-slate-700 dark:border-slate-500/40 dark:bg-slate-500/10 dark:text-slate-200' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}
+      >
+        <Lock className="h-3.5 w-3.5 shrink-0" />
+        <span className="truncate">{label}</span>
+      </button>
+      {open && (
+        <>
+          <button type="button" aria-label="Fermer" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 z-40 mt-1 w-64 max-w-[85vw] rounded-lg border border-zinc-200 bg-white p-2 text-sm shadow-lg dark:border-zinc-800 dark:bg-zinc-900">
+            <p className="px-1 pb-1.5 text-[11px] text-zinc-500">Activités obligatoires affichées dans le planning</p>
+            <div className="mb-2 grid grid-cols-2 gap-1">
+              <button type="button" onClick={() => setSel('all')} className={cx('rounded-md px-2 py-1 text-xs font-medium', sel === 'all' ? 'bg-indigo-600 text-white' : 'bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700')}>Toutes</button>
+              <button type="button" onClick={() => setSel('')} className={cx('rounded-md px-2 py-1 text-xs font-medium', !chosen.length ? 'bg-indigo-600 text-white' : 'bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700')}>Aucune</button>
+            </div>
+            <ul className="max-h-64 space-y-0.5 overflow-y-auto">
+              {commitments.map((c) => (
+                <li key={c.id}>
+                  <label className="flex cursor-pointer items-center gap-2 rounded px-1 py-1 hover:bg-zinc-50 dark:hover:bg-zinc-800/60">
+                    <input type="checkbox" checked={chosen.includes(c.id)} onChange={() => toggle(c.id)} className="accent-indigo-600" />
+                    <span className={cx('h-2 w-2 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
+                    <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-zinc-400">{c.start}–{c.end}</span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
 
 /** Bilan des habitudes pour ces jours, selon le choix « Habitudes » et le filtre par objectif (null si masquées). */
 function useHabitDays(dates) {
@@ -294,6 +388,11 @@ function DayView({ date }) {
   const untimed = tasks.filter((t) => !t.startTime);
   const planned = tasks.reduce((s, t) => s + t.estimatedMinutes, 0);
   const prot = protectedIntervals(effectiveProtections(state), date);
+  const commits = useDayCommitments(date);
+  const rows = [
+    ...timed.map((t) => ({ k: 't', at: timeToMin(t.startTime), t })),
+    ...commits.map((c) => ({ k: 'c', at: c.startMin, c })),
+  ].sort((a, b) => a.at - b.at || (a.k === 'c') - (b.k === 'c'));
 
   return (
     <DropZone date={date} className="space-y-4 rounded-xl transition">
@@ -304,9 +403,22 @@ function DayView({ date }) {
         <span>Terminées : {tasks.filter((t) => t.status === 'done').length}</span>
       </div>
 
-      {timed.length > 0 && (
+      {rows.length > 0 && (
         <ol className="relative space-y-2 border-l border-zinc-200 pl-4 dark:border-zinc-800">
-          {timed.map((t) => (
+          {rows.map(({ k, t, c }) => k === 'c' ? (
+            <li key={`c-${c.id}`} className="relative flex gap-3">
+              <span className={cx('absolute -left-[21px] top-3 h-2.5 w-2.5 rounded-sm ring-4 ring-zinc-50 dark:ring-zinc-950', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
+              <div className="w-12 shrink-0 pt-2 text-right text-xs tabular-nums text-zinc-500">
+                <div className="font-semibold">{c.start}</div>
+                <div className="text-zinc-400">{c.end}{c.overnight && <sup>+1</sup>}</div>
+              </div>
+              <a href="#/capacity" title="Activité obligatoire — modifier dans Solde-time" className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border border-dashed border-zinc-300 bg-zinc-50/70 px-3 py-2 text-sm text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:bg-zinc-900/40 dark:text-zinc-300">
+                <Lock className="h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                <span className="min-w-0 flex-1 truncate font-medium">{c.title}</span>
+                <span className="shrink-0 text-xs text-zinc-400">{COMMITMENT_TYPES[c.type]?.label?.split(' ')[0] || 'Obligatoire'} · {fmtMinutes(c.minutes)}</span>
+              </a>
+            </li>
+          ) : (
             <li key={t.id} className="relative flex gap-3">
               <span className={cx('absolute -left-[21px] top-3.5 h-2.5 w-2.5 rounded-full ring-4 ring-zinc-50 dark:ring-zinc-950', TASK_STATUS[t.status].dot)} />
               <div className="w-12 shrink-0 pt-2.5 text-right text-xs tabular-nums">
@@ -432,6 +544,7 @@ function WeekView({ days, onPickDay }) {
                 <span className={cx('text-lg font-semibold tabular-nums', isToday && 'text-indigo-600 dark:text-indigo-400')}>{fmtDate(d, { day: 'numeric' })}</span>
               </button>
               <ProtectedChips date={d} compact />
+              <CommitChips date={d} compact />
               <div className="flex-1 space-y-1.5">
                 {tasks.map((t) => (
                   <WeekCard key={t.id} task={t} />
@@ -837,6 +950,12 @@ export default function Planner() {
     setHabitState(h);
   };
   const habits = (state.habits || []).filter((h) => !h.archived);
+  const [commitSel, setCommitState] = useState(loadCommitSel);
+  const setCommitSel = (v) => {
+    localStorage.setItem(COMMIT_KEY, Array.isArray(v) ? JSON.stringify(v) : v);
+    setCommitState(v);
+  };
+  const commitments = state.commitments || [];
   const habitCur = habitSel && habitSel !== 'all' && !habits.some((h) => h.id === habitSel) ? '' : habitSel;
   const [anchor, setAnchor] = useState(todayISO());
   const days = weekDays(anchor);
@@ -931,6 +1050,7 @@ export default function Planner() {
               </select>
             </label>
           )}
+          {commitments.length > 0 && <CommitPicker commitments={commitments} sel={commitSel} setSel={setCommitSel} />}
           <Button
             variant="primary"
             className="hidden sm:inline-flex"
@@ -948,6 +1068,7 @@ export default function Planner() {
 
       <FilterCtx.Provider value={filter}>
       <HabitCtx.Provider value={habitCur}>
+      <CommitCtx.Provider value={commitSel}>
         <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
           <div className="min-w-0">
             {mode === 'day' ? (
@@ -969,6 +1090,7 @@ export default function Planner() {
           </div>
           <Backlog anchor={anchor} />
         </div>
+      </CommitCtx.Provider>
       </HabitCtx.Provider>
       </FilterCtx.Provider>
     </div>

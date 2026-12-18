@@ -199,3 +199,24 @@ export function weeklyCapacity(commitments, settings, refDate = todayISO(), prot
     goalMin: Math.round((plannableMin * settings.allocationPct) / 100),
   };
 }
+
+/**
+ * Activités obligatoires qui commencent un jour donné (planning).
+ * sel : 'all' (toutes), '' (aucune) ou liste d'identifiants à afficher.
+ * Une activité qui passe minuit (sommeil 23:00 → 07:00) est rattachée au jour où elle commence.
+ */
+export function commitmentsForDay(commitments = [], date, settings, sel = 'all') {
+  if (!sel || (Array.isArray(sel) && !sel.length)) return [];
+  const wd = weekdayOf(date);
+  const keep = Array.isArray(sel) ? new Set(sel) : null;
+  return commitmentsOn(commitments, date, settings)
+    .filter((c) => c.days?.includes(wd) && (!keep || keep.has(c.id)) && c.start && c.end)
+    .map((c) => {
+      const s = timeToMin(c.start);
+      let e = timeToMin(c.end);
+      const overnight = e <= s;
+      if (overnight) e += 1440;
+      return { id: c.id, title: c.title, type: c.type, start: c.start, end: c.end, startMin: s, minutes: e - s, overnight };
+    })
+    .sort((a, b) => a.startMin - b.startMin);
+}
