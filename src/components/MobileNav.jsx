@@ -1,22 +1,18 @@
-import { CalendarDays, CalendarPlus, Menu, Plus, Sun, Target } from 'lucide-react';
+import { CalendarPlus, Plus, Target } from 'lucide-react';
+import { NAV } from './Sidebar';
 import { useStore, useUI } from '../store/store';
 import { todayISO } from '../lib/dates';
 import { cx } from './ui';
 
-const TABS = [
-  { view: 'today', label: "Aujourd'hui", icon: Sun },
-  { view: 'planner', label: 'Planning', icon: CalendarDays },
-  // Objectifs : « Mes objectifs » dans le menu Plus, bouton flottant « Nouvel objectif ».
-  // Événements : accessibles par le bouton flottant « Nouvel événement » et « Mes événements » sur Aujourd'hui.
-];
+// Mêmes destinations que la barre du haut (ordinateur) : barre d'onglets du bas, 3 à 5 destinations (Material 3, Apple HIG).
+const TABS = NAV;
 
-/** Barre d'onglets du bas (téléphone). « Plus » ouvre le menu complet. */
-export function BottomNav({ onMore }) {
+/** Barre d'onglets du bas (téléphone). */
+export function BottomNav() {
   const { route, navigate } = useUI();
-  const inTabs = TABS.some((t) => t.view === route.view || t.also?.includes(route.view));
   return (
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/95">
-      <div className="mx-auto grid max-w-lg grid-cols-3">
+      <div className="mx-auto grid max-w-lg grid-cols-4">
         {TABS.map(({ view, label, icon: Icon, also }) => {
           const active = route.view === view || also?.includes(route.view);
           return (
@@ -34,14 +30,6 @@ export function BottomNav({ onMore }) {
             </button>
           );
         })}
-        <button
-          type="button"
-          onClick={onMore}
-          className={cx('flex flex-col items-center gap-0.5 py-2 text-[11px] font-medium', !inTabs ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-500')}
-        >
-          <Menu className="h-5 w-5" />
-          Plus
-        </button>
       </div>
     </nav>
   );

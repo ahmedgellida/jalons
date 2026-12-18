@@ -2,11 +2,10 @@ import { BarChart3, CalendarDays, Cloud, CloudOff, Hourglass, RefreshCw, Moon, S
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
 import { cx } from './ui';
-import InstallApp from './InstallApp';
 import { useSyncStatus } from './SyncSection';
 import { AccountChip } from './Account';
 
-const NAV = [
+export const NAV = [
   { view: 'today', label: "Aujourd'hui", icon: SunMedium },
   { view: 'planner', label: 'Planning', icon: CalendarDays },
   // Événements : retirés du menu (bouton « + » flottant « Nouvel événement », lien « Mes événements » sur Aujourd'hui).
@@ -42,82 +41,69 @@ function SyncIndicator({ onClick }) {
   );
 }
 
-/** Menu de gauche : Aujourd'hui, Planning, Solde-time, Statistiques. */
-export default function Sidebar({ onNavigate }) {
+/**
+ * Barre de navigation horizontale en haut (ordinateur et tablette, ≥ 1024 px) : logo, destinations principales,
+ * puis compte, synchronisation, thème et paramètres à droite. Sur téléphone, les mêmes destinations sont
+ * dans la barre d'onglets du bas (MobileNav) : usage courant des applications (Material 3, Apple HIG).
+ */
+export default function TopNav() {
   const { state, actions } = useStore();
   const { route, navigate, openModal } = useUI();
-  const go = (view, id) => {
-    navigate(view, id);
-    onNavigate?.();
-  };
-
   return (
-    <aside className="safe-top flex h-full w-64 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-      <div className="flex items-center gap-2.5 px-5 py-5">
-        <LogoMark />
-        <div>
-          <div className="font-display text-[15px] font-bold tracking-tight">StepsTime</div>
-          <div className="text-[11px] text-zinc-500">Objectifs · étapes · temps</div>
+    <header className="safe-top sticky top-0 z-30 hidden border-b border-zinc-200 bg-white/90 backdrop-blur lg:block dark:border-zinc-800 dark:bg-zinc-900/90">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-6 px-8">
+        <button type="button" onClick={() => navigate('today')} className="flex shrink-0 items-center gap-2.5" title="StepsTime — Aujourd'hui">
+          <LogoMark size="h-8 w-8" glyph="h-[18px] w-[18px]" />
+          <span className="font-display text-[15px] font-bold tracking-tight">StepsTime</span>
+        </button>
+        <nav className="flex items-center gap-1" aria-label="Navigation principale">
+          {NAV.map(({ view, label, icon: Icon }) => {
+            const active = route.view === view;
+            return (
+              <button
+                key={view}
+                type="button"
+                onClick={() => navigate(view)}
+                aria-current={active ? 'page' : undefined}
+                className={cx(
+                  'flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors',
+                  active
+                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25'
+                    : 'text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            onClick={actions.toggleTheme}
+            title={state.theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
+            aria-label={state.theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
+            className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          >
+            {state.theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+          <SyncIndicator onClick={() => openModal('settings')} />
+          <button
+            type="button"
+            title="Paramètres"
+            aria-label="Paramètres"
+            onClick={() => openModal('settings')}
+            className="rounded-md p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+          <AccountChip className="ml-1" />
         </div>
       </div>
-      <div className="px-4 pb-3">
-        <AccountChip className="w-full justify-center" />
-      </div>
-
-      <nav className="space-y-0.5 px-3">
-        {NAV.map(({ view, label, icon: Icon }) => {
-          const active = route.view === view || (view === 'goals' && route.view === 'goal');
-          return (
-            <button
-              key={view}
-              type="button"
-              onClick={() => go(view)}
-              className={cx(
-                'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors',
-                active
-                  ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/25'
-                  : 'text-zinc-600 hover:bg-zinc-50 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100'
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              {label}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* « Mes objectifs » retiré du menu : page Objectifs par le bouton « Mes objectifs » d'Aujourd'hui et le bouton flottant « Nouvel objectif ». */}
-      <div className="flex-1" />
-
-      <InstallApp />
-      <div className="safe-bottom flex items-center gap-1 border-t border-zinc-200 p-3 dark:border-zinc-800">
-        <button
-          type="button"
-          onClick={actions.toggleTheme}
-          className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-sm font-medium text-zinc-600 shadow-sm hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          {state.theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          {state.theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
-        </button>
-        <SyncIndicator
-          onClick={() => {
-            onNavigate?.();
-            openModal('settings');
-          }}
-        />
-        <button
-          type="button"
-          title="Paramètres"
-          aria-label="Paramètres"
-          onClick={() => {
-            onNavigate?.();
-            openModal('settings');
-          }}
-          className="rounded-md p-2.5 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
-        >
-          <Settings className="h-5 w-5" />
-        </button>
-      </div>
-    </aside>
+    </header>
   );
 }
+
+/** Indicateur de synchronisation, réutilisé dans l'en-tête du téléphone. */
+export { SyncIndicator };

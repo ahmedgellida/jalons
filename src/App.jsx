@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Settings } from 'lucide-react';
+import { Moon, Settings, Sun } from 'lucide-react';
 import { UIContext, useStore } from './store/store';
-import Sidebar from './components/Sidebar';
+import TopNav, { SyncIndicator } from './components/Sidebar';
+import InstallApp from './components/InstallApp';
 import TimerWidget from './components/TimerWidget';
 import BackupBanner from './components/BackupBanner';
 import SyncManager from './components/SyncManager';
@@ -95,10 +96,9 @@ const parseHash = () => {
 };
 
 export default function App() {
-  const { idx } = useStore();
+  const { state, idx, actions } = useStore();
   const [route, setRoute] = useState(parseHash);
   const [modal, setModal] = useState(null);
-  const [navOpen, setNavOpen] = useState(false);
 
   useEffect(() => {
     const onHash = () => {
@@ -122,26 +122,24 @@ export default function App() {
 
   return (
     <UIContext.Provider value={ui}>
-      <div className="flex h-full">
-        <div className="hidden lg:block">
-          <div className="sticky top-0 h-screen">
-            <Sidebar />
-          </div>
-        </div>
+      <div className="min-h-full">
+        {/* Navigation : barre horizontale en haut sur ordinateur, onglets en bas sur téléphone (BottomNav). */}
+        <TopNav />
 
-        {navOpen && (
-          <div className="fixed inset-0 z-40 lg:hidden">
-            <div className="absolute inset-0 bg-zinc-950/40" onClick={() => setNavOpen(false)} />
-            <div className="relative h-full w-64 shadow-xl">
-              <Sidebar onNavigate={() => setNavOpen(false)} />
-            </div>
-          </div>
-        )}
-
-        <main className="min-w-0 flex-1">
+        <main className="min-w-0">
           <header className="safe-top sticky top-0 z-30 flex items-center gap-2.5 border-b border-zinc-200 bg-white/85 px-4 py-2.5 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/85">
             <LogoMark size="h-7 w-7" glyph="h-4 w-4" />
             <span className="flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'StepsTime'}</span>
+            <SyncIndicator onClick={() => openModal('settings')} />
+            <button
+              type="button"
+              onClick={actions.toggleTheme}
+              className="rounded-md p-1.5 text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800"
+              aria-label={state.theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
+              title={state.theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
+            >
+              {state.theme === 'dark' ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
             <button
               type="button"
               onClick={() => openModal('settings')}
@@ -154,6 +152,9 @@ export default function App() {
           </header>
 
           <div className="mx-auto max-w-7xl px-4 pb-40 pt-5 sm:px-6 lg:px-8 lg:pt-8">
+            <div className="-mx-3 mb-2 max-w-sm lg:hidden">
+              <InstallApp />
+            </div>
             <AlertStack>
               <AlertsBanner />
               <MissedAlertsBanner />
@@ -181,7 +182,7 @@ export default function App() {
         </main>
       </div>
 
-      <BottomNav onMore={() => setNavOpen(true)} />
+      <BottomNav />
       <Fab />
 
       <SyncManager />

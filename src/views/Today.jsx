@@ -105,7 +105,7 @@ export default function Today() {
               {userName ? `, ${userName}` : ''}
             </span>
           </h1>
-          <AccountChip className="shrink-0" />
+          <AccountChip className="shrink-0 lg:hidden" />
         </div>
         <p className="mt-1 text-sm font-medium text-zinc-500 first-letter:uppercase">{fmtDate(T, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         <p className="mt-0.5 text-sm text-zinc-500">
