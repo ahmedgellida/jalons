@@ -1,4 +1,4 @@
-import { BarChart3, CalendarDays, ClipboardCheck, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, SunMedium, Target } from 'lucide-react';
+import { BarChart3, CalendarDays, ClipboardCheck, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, SunMedium } from 'lucide-react';
 import { useGoalColor } from '../lib/useGoalColor';
 import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
@@ -11,7 +11,6 @@ import { AccountChip } from './Account';
 const NAV = [
   { view: 'today', label: "Aujourd'hui", icon: SunMedium },
   { view: 'dashboard', label: "Vue d'ensemble", icon: LayoutDashboard },
-  { view: 'goals', label: 'Objectifs', icon: Target },
   { view: 'planner', label: 'Planning', icon: CalendarDays },
   // Événements : retirés du menu (bouton « + » flottant « Nouvel événement », lien « Mes événements » sur Aujourd'hui).
   { view: 'capacity', label: 'Temps disponible', icon: Hourglass },
@@ -105,7 +104,17 @@ export default function Sidebar({ onNavigate }) {
       </nav>
 
       <div className="mt-6 flex items-center justify-between px-5">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Mes objectifs</span>
+        <button
+          type="button"
+          title="Tous les objectifs"
+          onClick={() => go('goals')}
+          className={cx(
+            'rounded text-[11px] font-semibold uppercase tracking-wider hover:text-indigo-600 dark:hover:text-indigo-400',
+            route.view === 'goals' ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-400'
+          )}
+        >
+          Mes objectifs
+        </button>
         <button
           type="button"
           title="Nouvel objectif"

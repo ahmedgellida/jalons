@@ -6,7 +6,7 @@ import { cx } from './ui';
 const TABS = [
   { view: 'today', label: "Aujourd'hui", icon: Sun },
   { view: 'planner', label: 'Planning', icon: CalendarDays },
-  { view: 'goals', label: 'Objectifs', icon: Target, also: ['goal'] },
+  // Objectifs : « Mes objectifs » dans le menu Plus, bouton flottant « Nouvel objectif ».
   // Événements : accessibles par le bouton flottant « Nouvel événement » et « Mes événements » sur Aujourd'hui.
 ];
 
@@ -16,7 +16,7 @@ export function BottomNav({ onMore }) {
   const inTabs = TABS.some((t) => t.view === route.view || t.also?.includes(route.view));
   return (
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/95">
-      <div className="mx-auto grid max-w-lg grid-cols-4">
+      <div className="mx-auto grid max-w-lg grid-cols-3">
         {TABS.map(({ view, label, icon: Icon, also }) => {
           const active = route.view === view || also?.includes(route.view);
           return (
@@ -48,8 +48,9 @@ export function BottomNav({ onMore }) {
 }
 
 /**
- * Boutons « + » flottants : ajout rapide d'une tâche (aujourd'hui sur l'écran Aujourd'hui) et, juste au-dessus,
- * d'un événement (sauf sur la page Événements, où le bouton principal crée déjà un événement).
+ * Boutons « + » flottants, empilés en bas à droite : le principal (tâche ; objectif sur la page Objectifs,
+ * événement sur la page Événements) et, au-dessus, « Nouvel événement » et « Nouvel objectif »
+ * (masqués quand le bouton principal fait déjà la même chose).
  */
 export function Fab() {
   const { state } = useStore();
@@ -61,28 +62,25 @@ export function Fab() {
     openModal('task', { defaults: route.view === 'today' ? { date: todayISO() } : route.view === 'goal' ? { goalId: route.goalId } : {} });
   };
   const label = route.view === 'goals' ? 'Nouvel objectif' : route.view === 'habits' ? 'Nouvel événement' : 'Nouvelle tâche';
+  const extras = [
+    route.view !== 'habits' && { key: 'habit', label: 'Nouvel événement', icon: CalendarPlus },
+    route.view !== 'goals' && { key: 'goal', label: 'Nouvel objectif', icon: Target },
+  ].filter(Boolean);
+  const btn =
+    'pointer-events-auto flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition-transform hover:bg-indigo-500 active:scale-95';
   return (
-    <>
-    {route.view !== 'habits' && (
-      <button
-        type="button"
-        onClick={() => openModal('habit')}
-        aria-label="Nouvel événement"
-        title="Nouvel événement"
-        className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition-transform hover:bg-indigo-500 active:scale-95 lg:bottom-[6.5rem] lg:right-6 bottom-[calc(9.25rem+env(safe-area-inset-bottom))]"
-      >
-        <CalendarPlus className="h-6 w-6" />
+    <div className="pointer-events-none fixed right-4 z-30 flex flex-col-reverse gap-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] lg:bottom-6 lg:right-6">
+      <button type="button" onClick={add} aria-label={label} title={label} className={btn}>
+        <Plus className="h-6 w-6" />
       </button>
-    )}
-    <button
-      type="button"
-      onClick={add}
-      aria-label={label}
-      title={label}
-      className="fixed right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-indigo-600 text-white shadow-lg shadow-indigo-600/30 transition-transform hover:bg-indigo-500 active:scale-95 lg:bottom-6 lg:right-6 bottom-[calc(4.75rem+env(safe-area-inset-bottom))]"
-    >
-      <Plus className="h-6 w-6" />
-    </button>
-    </>
+      {extras.map(({ key, label: l, icon: Icon }) => (
+        <button key={key} type="button" onClick={() => openModal(key)} aria-label={l} title={l} className={btn}>
+          <span className="relative">
+            <Icon className="h-6 w-6" />
+            {key === 'goal' && <Plus className="absolute -right-2 -top-2 h-3.5 w-3.5 rounded-full bg-indigo-600 stroke-[3]" />}
+          </span>
+        </button>
+      ))}
+    </div>
   );
 }
