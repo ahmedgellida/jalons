@@ -97,8 +97,25 @@ function CommitChips({ date, compact = false }) {
   if (!list.length) return null;
   const add = (c) =>
     openModal('task', { defaults: { date, startTime: c.start, anchor: 'commitment', commitmentId: c.id, estimatedMinutes: Math.min(60, c.minutes) } });
+  const loads = list.map((c) => ({ c, over: anchorDayLoad(state, 'commitment', c.id, date) > c.minutes }));
   return (
-    <div className={cx(compact ? 'mb-1.5 flex flex-wrap gap-1 px-1 md:block md:space-y-0.5' : 'flex flex-wrap gap-1')}>
+    <>
+    {compact && (
+      // Téléphone : les activités obligatoires résumées sur une ligne (détail et ajout dans la vue Jour).
+      <a href="#/capacity" className="mb-1.5 flex min-w-0 items-center gap-1.5 px-1 text-[11px] text-zinc-500 md:hidden" title="Activités obligatoires — modifier dans Solde-time">
+        <Lock className="h-3 w-3 shrink-0 text-zinc-400" />
+        <span className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden whitespace-nowrap">
+          {loads.map(({ c, over }) => (
+            <span key={c.id} className={cx('inline-flex shrink-0 items-center gap-1', over && 'font-semibold text-red-600 dark:text-red-400')}>
+              <span className={cx('h-1.5 w-1.5 rounded-full', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
+              {c.title}
+              {over && ' ⚠'}
+            </span>
+          ))}
+        </span>
+      </a>
+    )}
+    <div className={cx(compact ? 'mb-1.5 hidden md:block md:space-y-0.5' : 'flex flex-wrap gap-1')}>
       {list.map((c) => {
         const used = anchorDayLoad(state, 'commitment', c.id, date);
         const over = used > c.minutes;
@@ -134,6 +151,7 @@ function CommitChips({ date, compact = false }) {
         );
       })}
     </div>
+    </>
   );
 }
 
@@ -307,12 +325,22 @@ function WeekCard({ task }) {
       onClick={() => openModal('task', { task })}
       className={cx(
         DRAG_CLS,
-        'group cursor-pointer rounded-md border-l-[3px] bg-white px-2 py-1.5 text-xs shadow-sm ring-1 ring-zinc-200 transition hover:ring-zinc-300 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-700',
+        'group cursor-pointer rounded-md border-l-[3px] bg-white px-2 py-2 text-xs md:py-1.5 shadow-sm ring-1 ring-zinc-200 transition hover:ring-zinc-300 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-700',
         running && 'ring-2 ring-indigo-500/40'
       )}
       style={{ borderLeftColor: goalColorOf(goal) }}
     >
-      <div className="flex items-start gap-1">
+      {/* Téléphone : une ligne — heure, titre, durée. */}
+      <div className="flex items-center gap-2 md:hidden">
+        <span className={cx('w-11 shrink-0 text-[13px] font-semibold tabular-nums', task.startTime ? 'text-zinc-700 dark:text-zinc-200' : 'text-zinc-400')}>
+          {task.startTime || '—'}
+        </span>
+        <span className={cx('h-2 w-2 shrink-0 rounded-full', TASK_STATUS[task.status].dot)} title={TASK_STATUS[task.status].label} />
+        <span className={cx('min-w-0 flex-1 truncate text-sm font-medium', done && 'text-zinc-400 line-through')}>{task.title}</span>
+        {task.recurrence !== 'none' && <Repeat className="h-3 w-3 shrink-0 text-zinc-400" />}
+        <span className="shrink-0 text-xs tabular-nums text-zinc-500">{fmtMinutes(task.estimatedMinutes)}</span>
+      </div>
+      <div className="hidden items-start gap-1 md:flex">
         <span className={cx('mt-1 h-1.5 w-1.5 shrink-0 rounded-full', TASK_STATUS[task.status].dot)} title={TASK_STATUS[task.status].label} />
         <span className={cx('flex-1 font-medium leading-snug', done && 'text-zinc-400 line-through')}>{task.title}</span>
         {!done && !running && (
@@ -329,7 +357,7 @@ function WeekCard({ task }) {
           </button>
         )}
       </div>
-      <div className="mt-0.5 flex items-center gap-1.5 pl-2.5 text-[11px] text-zinc-500">
+      <div className="mt-0.5 hidden items-center gap-1.5 pl-2.5 text-[11px] text-zinc-500 md:flex">
         <span className="tabular-nums">{task.startTime ? slotLabel(task.startTime, task.estimatedMinutes) : fmtMinutes(task.estimatedMinutes)}</span>
         {task.recurrence !== 'none' && <Repeat className="h-3 w-3" />}
       </div>
@@ -492,7 +520,7 @@ function DayBlock({ b, tasks, onAdd, onFill }) {
           </p>
         )}
         {tasks.length > 0 && (
-          <div className="space-y-1.5 border-t border-dashed border-zinc-300 p-2 dark:border-zinc-700">
+          <div className="space-y-1.5 border-t border-dashed border-zinc-300 p-1.5 sm:p-2 dark:border-zinc-700">
             {tasks.map((t) => (
               <div key={t.id} className="flex gap-2">
                 {/* Téléphone : l'heure est déjà dans la ligne de la tâche ; on garde la largeur pour le titre. */}
@@ -501,7 +529,7 @@ function DayBlock({ b, tasks, onAdd, onFill }) {
                   <div className="text-zinc-400">{minToTime((timeToMin(t.startTime) + t.estimatedMinutes) % 1440)}</div>
                 </div>
                 <div className="min-w-0 flex-1">
-                  <TaskRow task={t} showGoal draggable />
+                  <TaskRow task={t} showGoal draggable hideDate slot="phone" />
                 </div>
               </div>
             ))}
@@ -568,7 +596,7 @@ function DayView({ date }) {
       </div>
 
       {rows.length > 0 && (
-        <ol className="relative space-y-2 border-l border-zinc-200 pl-4 dark:border-zinc-800">
+        <ol className="relative space-y-2 border-l border-zinc-200 pl-3 sm:pl-4 dark:border-zinc-800">
           {rows.map(({ k, t, b }) => k === 'b' ? (
             <DayBlock key={`${b.kind}-${b.id}`} b={b} tasks={tasksOf(b.kind, b.id)} onAdd={() => addIn(b)} onFill={b.fillable ? () => fill(b) : null} />
           ) : (
@@ -579,7 +607,7 @@ function DayView({ date }) {
                 <div className="text-zinc-400">{minToTime(timeToMin(t.startTime) + t.estimatedMinutes)}</div>
               </div>
               <div className="min-w-0 flex-1">
-                <TaskRow task={t} showGoal draggable />
+                <TaskRow task={t} showGoal draggable hideDate slot="hide" />
                 {anchorTag(t) && <p className="mt-1 text-[11px] text-zinc-500">⏱ {anchorTag(t)}</p>}
                 {inProtected(prot, t) && (
                   <p className="mt-1 flex items-center gap-1 text-[11px] text-amber-700 dark:text-amber-400">
@@ -597,7 +625,7 @@ function DayView({ date }) {
           <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Sans horaire</h3>
           <div className="space-y-2">
             {untimed.map((t) => (
-              <TaskRow key={t.id} task={t} showGoal draggable />
+              <TaskRow key={t.id} task={t} showGoal draggable hideDate />
             ))}
           </div>
         </div>
@@ -733,12 +761,23 @@ function WeekView({ days, onPickDay }) {
                 isToday ? 'border-indigo-300 bg-indigo-50/40 dark:border-indigo-500/40 dark:bg-indigo-500/5' : 'border-zinc-200 bg-zinc-50/50 dark:border-zinc-800 dark:bg-zinc-900/40'
               )}
             >
-              <button type="button" onClick={() => onPickDay(d)} className="mb-2 flex items-baseline justify-between px-1 text-left">
-                <span className="text-xs font-medium capitalize text-zinc-500">
-                  <span className="md:hidden">{fmtDate(d, { weekday: 'long' })}</span>
-                  <span className="hidden md:inline">{fmtDate(d, { weekday: 'short' })}</span>
-                  {isToday && <span className="ml-1.5 text-indigo-600 md:hidden dark:text-indigo-400">· aujourd’hui</span>}
+              {/* Téléphone : en-tête sur une ligne — jour, nombre de tâches et charge, ajout. */}
+              <div className="mb-1.5 flex items-center gap-2 pl-1 md:hidden">
+                <button type="button" onClick={() => onPickDay(d)} className="flex min-w-0 flex-1 items-baseline gap-2 text-left">
+                  <span className={cx('block truncate text-[15px] font-semibold first-letter:uppercase', isToday && 'text-indigo-600 dark:text-indigo-400')}>
+                    {fmtDate(d, isToday ? { weekday: 'long', day: 'numeric' } : { weekday: 'long', day: 'numeric', month: 'short' })}
+                  </span>
+                  {isToday && <span className="shrink-0 rounded-full bg-indigo-600 px-1.5 py-px text-[10px] font-semibold text-white">Aujourd’hui</span>}
+                </button>
+                <span className="shrink-0 text-xs tabular-nums text-zinc-500">
+                  {tasks.length ? `${tasks.length} tâche${tasks.length > 1 ? 's' : ''} · ${fmtMinutes(load)}` : 'Libre'}
                 </span>
+                <IconButton title="Ajouter une tâche ce jour" className="!h-8 !w-8" onClick={() => openModal('task', { defaults: { date: d, startTime: '09:00' } })}>
+                  <Plus />
+                </IconButton>
+              </div>
+              <button type="button" onClick={() => onPickDay(d)} className="mb-2 hidden items-baseline justify-between px-1 text-left md:flex">
+                <span className="text-xs font-medium capitalize text-zinc-500">{fmtDate(d, { weekday: 'short' })}</span>
                 <span className={cx('text-lg font-semibold tabular-nums', isToday && 'text-indigo-600 dark:text-indigo-400')}>{fmtDate(d, { day: 'numeric' })}</span>
               </button>
               <ProtectedChips date={d} compact />
@@ -749,7 +788,7 @@ function WeekView({ days, onPickDay }) {
                 ))}
                 <WeekHabits date={d} />
               </div>
-              <div className="mt-2 flex items-center justify-between px-1 text-[11px] text-zinc-400">
+              <div className="mt-2 hidden items-center justify-between px-1 text-[11px] text-zinc-400 md:flex">
                 <span className="tabular-nums">{load ? fmtMinutes(load) : '—'}</span>
                 <IconButton
                   title="Ajouter une tâche ce jour"

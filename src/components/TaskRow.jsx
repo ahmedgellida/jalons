@@ -13,7 +13,11 @@ import { touchDragProps } from '../lib/touchDrag';
 import SwipeRow from './SwipeRow';
 import { postponeWithUndo, toggleDoneWithUndo } from './Toast';
 
-export default function TaskRow({ task, showGoal = false, draggable = false }) {
+/**
+ * hideDate : la date est déjà donnée par la vue (Planning, vue Jour).
+ * slot : 'show' (horaire affiché), 'phone' (seulement sur téléphone, quand la colonne d'heure est masquée), 'hide'.
+ */
+export default function TaskRow({ task, showGoal = false, draggable = false, hideDate = false, slot = 'show' }) {
   const goalColorOf = useGoalColor();
   const { state, idx, actions } = useStore();
   const { openModal } = useUI();
@@ -90,10 +94,19 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
           {task.title}
         </button>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
-          <Badge className={st.badge} dot={st.dot}>
+          {/* Téléphone : l'état « Planifiée » (le cas normal) n'est pas répété sur chaque tâche. */}
+          <Badge className={cx(st.badge, task.status === 'planned' && 'max-sm:hidden')} dot={st.dot}>
             {st.label}
           </Badge>
-          {task.date ? (
+          {task.date && hideDate ? (
+            task.startTime &&
+            slot !== 'hide' && (
+              <span className={cx('inline-flex items-center gap-1 whitespace-nowrap font-medium tabular-nums text-zinc-600 dark:text-zinc-300', slot === 'phone' && 'sm:hidden', overdue && 'text-red-600 dark:text-red-400')}>
+                <CalendarDays className="h-3.5 w-3.5" />
+                {slotLabel(task.startTime, task.estimatedMinutes)}
+              </span>
+            )
+          ) : task.date ? (
             <span className={cx('inline-flex flex-wrap items-center gap-x-1', overdue && 'font-medium text-red-600 dark:text-red-400')}>
               <CalendarDays className="h-3.5 w-3.5" />
               <span className="whitespace-nowrap">{fmtDate(task.date, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
@@ -107,7 +120,7 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
           )}
           <span className={cx('inline-flex items-center gap-1 tabular-nums', over && 'text-amber-600 dark:text-amber-400')}>
             <Clock className="h-3.5 w-3.5" />
-            {fmtMinutes(actual)} / {fmtMinutes(task.estimatedMinutes)}
+            {actual ? `${fmtMinutes(actual)} / ${fmtMinutes(task.estimatedMinutes)}` : fmtMinutes(task.estimatedMinutes)}
           </span>
           {task.recurrence !== 'none' && (
             <span className="inline-flex items-center gap-1">
