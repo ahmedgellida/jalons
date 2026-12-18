@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Settings, Target } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { UIContext, useStore } from './store/store';
 import Sidebar from './components/Sidebar';
 import TimerWidget from './components/TimerWidget';
@@ -31,6 +31,7 @@ import DateCheckBanner from './components/DateCheckBanner';
 import AccountModal from './components/Account';
 import NotSyncedBanner from './components/NotSyncedBanner';
 import AlertsBanner from './components/AlertsBanner';
+import LogoMark from './components/Logo';
 import MissedAlertsBanner from './components/MissedAlertsBanner';
 import Dashboard from './views/Dashboard';
 import Today from './views/Today';
@@ -139,9 +140,7 @@ export default function App() {
 
         <main className="min-w-0 flex-1">
           <header className="safe-top sticky top-0 z-30 flex items-center gap-2.5 border-b border-zinc-200 bg-white/85 px-4 py-2.5 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/85">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 text-white">
-              <Target className="h-3.5 w-3.5" />
-            </span>
+            <LogoMark size="h-7 w-7" glyph="h-4 w-4" />
             <span className="flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'StepsTime'}</span>
             <button
               type="button"

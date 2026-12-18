@@ -48,7 +48,9 @@ et n'appelle aucun service externe.
 
 ## Composants
 
-- **Logo** : cible blanche dans un carré primaire arrondi.
+- **Logo** : fléchette plantée dans une cible, blanche, dans un carré arrondi en dégradé primaire (`#6F61EA` → `#4839C8`) ;
+  composant `src/components/Logo.jsx` (dessin sur grille 24, trait 2) ; icônes de l'application dans `public/`
+  (192 / 512 px, « maskable » à marge de sécurité pour Android, 180 px sans transparence pour iPhone).
 - **Menu latéral** : élément actif plein primaire, texte blanc ; « Mes objectifs » avec anneau de progression
   à la couleur de l'objectif ; bas du menu : « Installer l'application », « Mode sombre » encadrés.
 - **En-tête du jour** : « Bonsoir, prénom » (H1) puis la date et le résumé de la journée.

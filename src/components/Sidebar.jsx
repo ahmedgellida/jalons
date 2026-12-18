@@ -1,4 +1,5 @@
 import { BarChart3, CalendarDays, ClipboardCheck, Repeat, Cloud, CloudOff, Hourglass, RefreshCw, LayoutDashboard, Moon, Plus, Route, Settings, Sun, SunMedium, Target } from 'lucide-react';
+import LogoMark from './Logo';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES } from '../lib/constants';
 import { cx } from './ui';
@@ -69,9 +70,7 @@ export default function Sidebar({ onNavigate }) {
   return (
     <aside className="safe-top flex h-full w-64 flex-col border-r border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
       <div className="flex items-center gap-2.5 px-5 py-5">
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm shadow-indigo-600/30">
-          <Target className="h-4 w-4" />
-        </div>
+        <LogoMark />
         <div>
           <div className="font-display text-[15px] font-bold tracking-tight">StepsTime</div>
           <div className="text-[11px] text-zinc-500">Objectifs · étapes · temps</div>
