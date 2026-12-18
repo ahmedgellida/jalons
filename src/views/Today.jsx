@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, CalendarPlus, Check, Clock, LayoutDashboard, Lock, Moon, Pause, Play, Plus, Repeat, Sparkles, Sun, Sunrise, Target, Route, ClipboardCheck } from 'lucide-react';
+import SwipeRow from '../components/SwipeRow';
 import { useStore, useUI } from '../store/store';
 import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
 import { commitmentIntervals, effectiveProtections, protectedIntervals, weekdayOf } from '../lib/capacity';
@@ -95,10 +96,10 @@ export default function Today() {
   const toggleTask = (t) => actions.setTaskStatus(t.id, t.status === 'done' ? 'planned' : 'done');
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
+    <div className="mx-auto max-w-3xl space-y-4 sm:space-y-6">
       <header>
         <div className="flex items-center justify-between gap-3">
-          <h1 className="flex min-w-0 items-center gap-2 text-2xl font-bold tracking-tight">
+          <h1 className="flex min-w-0 items-center gap-2 text-xl font-bold tracking-tight sm:text-2xl">
             <g.icon className="h-5 w-5 shrink-0 text-amber-500" aria-hidden="true" />
             <span className="truncate">
               {g.text}
@@ -107,8 +108,11 @@ export default function Today() {
           </h1>
           <AccountChip className="shrink-0 lg:hidden" />
         </div>
-        <p className="mt-1 text-sm font-medium text-zinc-500 first-letter:uppercase">{fmtDate(T, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <p className="mt-0.5 text-sm text-zinc-500">
+        <p className="mt-0.5 text-sm text-zinc-500 sm:mt-1">
+          <span className="font-medium first-letter:uppercase sm:block">
+            <span className="inline-block first-letter:uppercase">{fmtDate(T, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+          </span>
+          <span className="sm:hidden"> · </span>
           {open.length ? `${open.length} tâche${open.length > 1 ? 's' : ''} · ${fmtMinutes(leftMin)} restantes` : tasks.length ? "Toutes les tâches du jour sont terminées" : 'Aucune tâche prévue'}
           {habits.length > 0 && ` · ${habitsLeft ? `${habitsLeft} événement${habitsLeft > 1 ? 's' : ''} à faire` : 'événements faits'}`}
         </p>
@@ -127,7 +131,7 @@ export default function Today() {
           onOpen={() => navigate('planner')}
         />
       ) : (
-        <Card className="flex flex-col items-start gap-3 !border-indigo-100 !bg-indigo-50 p-5 sm:flex-row sm:items-center dark:!border-zinc-800 dark:!bg-zinc-900">
+        <Card className="flex flex-col items-start gap-2 !border-indigo-100 !bg-indigo-50 p-4 sm:flex-row sm:gap-3 sm:p-5 sm:items-center dark:!border-zinc-800 dark:!bg-zinc-900">
           <span className="text-2xl leading-none" aria-hidden="true">
             {tasks.length ? '🎉' : <Sparkles className="h-5 w-5 text-indigo-500" />}
           </span>
@@ -154,7 +158,7 @@ export default function Today() {
 
       {/* La journée */}
       <section>
-        <Card className="space-y-2 p-4">
+        <Card className="space-y-1.5 p-3 sm:space-y-2 sm:p-4">
           <div className="mb-1 flex items-center justify-between">
             <h2 className="text-base font-semibold text-zinc-800 dark:text-zinc-100">Ma journée</h2>
             <button type="button" onClick={() => navigate('planner')} className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400">
@@ -165,12 +169,19 @@ export default function Today() {
           {rows.map((r, i) => (
             <div key={`${r.kind}-${i}`}>
               {showNow && i === nowIndex && <NowLine now={now} />}
+              <SwipeRow
+                enabled={Boolean(r.task)}
+                done={r.task?.status === 'done'}
+                onRight={r.task ? () => toggleTask(r.task) : null}
+                onLeft={r.task && r.task.status !== 'done' ? () => actions.postponeTask(r.task.id) : null}
+              >
               <TimelineRow row={r} now={now} color={r.task ? colorOf(r.task.goalId) : null} goal={r.task ? idx.goalById[r.task.goalId] : null}
                 done={r.task ? r.task.status === 'done' : r.habit ? habitDone(r.habit) : false}
                 active={r.task && running?.id === r.task.id}
                 onToggle={r.task ? () => toggleTask(r.task) : r.habit ? () => actions.toggleHabit(r.habit.id, T, r.habit.minutes) : null}
                 onStart={r.task && isOpen(r.task) ? () => actions.startTimer(r.task.id) : null}
               />
+              </SwipeRow>
             </div>
           ))}
           {showNow && rows.length > 0 && nowIndex === -1 && <NowLine now={now} />}
@@ -183,8 +194,10 @@ export default function Today() {
           <h2 className="mb-2 text-sm font-semibold text-zinc-700 dark:text-zinc-200">Sans horaire</h2>
           <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {untimed.map((t) => (
-              <TaskLine key={t.id} task={t} goal={idx.goalById[t.goalId]} color={colorOf(t.goalId)} active={running?.id === t.id}
-                onToggle={() => toggleTask(t)} onStart={isOpen(t) ? () => actions.startTimer(t.id) : null} />
+              <SwipeRow key={t.id} done={t.status === 'done'} onRight={() => toggleTask(t)} onLeft={t.status !== 'done' ? () => actions.postponeTask(t.id) : null}>
+                <TaskLine task={t} goal={idx.goalById[t.goalId]} color={colorOf(t.goalId)} active={running?.id === t.id}
+                  onToggle={() => toggleTask(t)} onStart={isOpen(t) ? () => actions.startTimer(t.id) : null} />
+              </SwipeRow>
             ))}
           </Card>
         </section>
@@ -259,12 +272,12 @@ function FocusCard({ focus, goal, color, running, spent, onStart, onDone, onOpen
   return (
     <Card className="overflow-hidden">
       <div className="h-1" style={{ background: color }} />
-      <div className="p-5">
+      <div className="p-4 sm:p-5">
         <div className={cx('text-xs font-semibold uppercase tracking-wide', focus.tone === 'indigo' ? 'text-indigo-600 dark:text-indigo-400' : 'text-zinc-500')}>
           {running && <span className="mr-1.5 inline-block h-2 w-2 animate-pulse rounded-full bg-indigo-500" />}
           {focus.label}
         </div>
-        <button type="button" onClick={onOpen} className="mt-1 block text-left text-lg font-semibold leading-snug hover:underline">
+        <button type="button" onClick={onOpen} className="mt-0.5 block text-left text-base font-semibold leading-snug hover:underline sm:mt-1 sm:text-lg">
           {t.title}
         </button>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-zinc-500">
@@ -279,7 +292,7 @@ function FocusCard({ focus, goal, color, running, spent, onStart, onDone, onOpen
             {spent > 0 && ` · ${fmtMinutes(spent)} faites`}
           </span>
         </div>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-3 flex flex-wrap gap-2 sm:mt-4">
           {!running && (
             <Button variant="primary" onClick={onStart}>
               <Play className="h-4 w-4" /> Démarrer

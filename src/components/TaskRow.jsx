@@ -10,6 +10,7 @@ import { fmtDate, fmtMinutes, slotLabel, todayISO } from '../lib/dates';
 import { googleCalendarUrl } from '../lib/ics';
 import { Badge, IconButton, cx } from './ui';
 import { touchDragProps } from '../lib/touchDrag';
+import SwipeRow from './SwipeRow';
 
 export default function TaskRow({ task, showGoal = false, draggable = false }) {
   const goalColorOf = useGoalColor();
@@ -45,7 +46,14 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
     { label: 'Supprimer', icon: Trash2, danger: true, onClick: () => window.confirm(`Supprimer la tâche « ${task.title} » ?`) && actions.deleteTask(task.id) },
   ].filter(Boolean);
 
+  const leftLabel = !task.date || task.date <= todayISO() ? 'Demain' : 'Jour suivant';
   return (
+    <SwipeRow
+      done={done}
+      onRight={() => actions.setTaskStatus(task.id, done ? 'planned' : 'done')}
+      onLeft={done ? null : () => actions.postponeTask(task.id)}
+      leftLabel={leftLabel}
+    >
     <div
       draggable={draggable}
       onDragStart={(e) => {
@@ -181,5 +189,6 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
         )}
       </div>
     </div>
+    </SwipeRow>
   );
 }

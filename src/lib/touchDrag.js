@@ -1,3 +1,5 @@
+import { haptic } from './haptic';
+
 // Glisser-déposer au doigt (téléphone, tablette) : appui long sur une tâche, puis déplacement.
 // Le glisser-déposer HTML5 (souris) ne fonctionne pas au toucher : on le reproduit ici.
 //  - cible de dépôt : tout élément portant data-drop-date="AAAA-MM-JJ" ;
@@ -69,11 +71,7 @@ function start(e, id, label) {
 function begin() {
   if (!st) return;
   st.active = true;
-  try {
-    navigator.vibrate?.(25);
-  } catch {
-    /* ignoré */
-  }
+  haptic(25);
   const g = document.createElement('div');
   g.textContent = st.label || 'Tâche';
   Object.assign(g.style, {
@@ -172,7 +170,10 @@ function onEnd(e) {
     const date = st.over?.dataset.dropDate;
     const id = st.id;
     cancel();
-    if (date && handler) handler(id, date);
+    if (date && handler) {
+      haptic();
+      handler(id, date);
+    }
   } else cancel();
 }
 

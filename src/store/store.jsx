@@ -7,6 +7,7 @@ import { SYNCED_COLLECTIONS, applySnapshot, mergeSnapshots, snapshot } from '../
 import { DEFAULT_SETTINGS, RECURRENCE } from '../lib/constants';
 import { onProtected } from '../lib/reschedule';
 import { effectiveProtections } from '../lib/capacity';
+import { haptic } from '../lib/haptic';
 
 const STORAGE_KEY = 'stepstime-app-state';
 
@@ -579,7 +580,10 @@ export function StoreProvider({ children }) {
       },
       updateTask: (id, patch) => dispatch({ type: 'task/update', id, patch }),
       deleteTask: (id) => dispatch({ type: 'task/delete', id }),
-      setTaskStatus: (id, status) => dispatch({ type: 'task/status', id, status, now: now() }),
+      setTaskStatus: (id, status) => {
+        if (status === 'done') haptic();
+        dispatch({ type: 'task/status', id, status, now: now() });
+      },
       scheduleTask: (id, { date, startTime, estimatedMinutes }) =>
         dispatch({ type: 'task/schedule', id, date, startTime, estimatedMinutes }),
       postponeTask: (id) => dispatch({ type: 'task/postpone', id, now: now() }),

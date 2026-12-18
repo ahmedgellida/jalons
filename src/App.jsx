@@ -38,6 +38,7 @@ import MissedAlertsBanner from './components/MissedAlertsBanner';
 import Dashboard from './views/Dashboard';
 import Today from './views/Today';
 import AlertStack from './components/AlertStack';
+import PullToSync from './components/PullToSync';
 import { BottomNav, Fab } from './components/MobileNav';
 import GoalsView from './views/GoalsView';
 import GoalDetail from './views/GoalDetail';
@@ -186,6 +187,7 @@ export default function App() {
 
       <BottomNav />
       <Fab />
+      <PullToSync />
 
       <SyncManager />
       <PushScheduler />

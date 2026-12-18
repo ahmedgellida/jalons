@@ -81,7 +81,7 @@ const isPhone = () => typeof window !== 'undefined' && window.matchMedia?.('(max
 /** Un glissement horizontal change de période, sauf s'il part d'un champ ou d'une zone qui défile horizontalement. */
 function swipeAllowed(target, root) {
   for (let n = target; n && n !== root; n = n.parentElement) {
-    if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) || n.isContentEditable) return false;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(n.tagName) || n.isContentEditable || n.hasAttribute('data-swipe-row')) return false;
     if (n.scrollWidth > n.clientWidth + 2 && /(auto|scroll)/.test(getComputedStyle(n).overflowX)) return false;
   }
   return true;
