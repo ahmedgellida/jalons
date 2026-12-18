@@ -65,7 +65,7 @@ export function inPause(p, date) {
   return a <= b ? md >= a && md <= b : md >= a || md <= b;
 }
 
-/** Congés saisis dans « Temps disponible » : temps protégés « dates » sur la journée entière. */
+/** Congés saisis dans « Solde-time » : temps protégés « dates » sur la journée entière. */
 export const leavePeriods = (protections = []) =>
   protections.filter((p) => p.kind === 'dates' && p.allDay && p.from).map((p) => ({ from: p.from, to: p.to || p.from, label: p.title, yearly: Boolean(p.yearly), leave: true }));
 

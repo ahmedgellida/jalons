@@ -6,7 +6,7 @@ export const SCHEMA_VERSION = 2;
 
 /**
  * Semaine type d'exemple, volontairement neutre (jours : 0 = lundi … 6 = dimanche).
- * Chacun la remplace par ses propres activités dans « Temps disponible » ; les prières sont
+ * Chacun la remplace par ses propres activités dans « Solde-time » ; les prières sont
  * calculées automatiquement si l'option est activée (lib/prayer.js).
  */
 // Horaires en heure légale locale. Identifiant de version utilisé par les migrations (store.jsx).

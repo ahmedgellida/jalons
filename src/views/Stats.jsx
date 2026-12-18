@@ -143,7 +143,7 @@ function RamadanStats({ state, idx, T }) {
           ))}
         </ul>
       )}
-      <p className="mt-2 text-[11px] text-zinc-400">Comparaison avec la même durée juste avant le Ramadan. Dates : réglage Ramadan de la page Temps disponible.</p>
+      <p className="mt-2 text-[11px] text-zinc-400">Comparaison avec la même durée juste avant le Ramadan. Dates : réglage Ramadan de la page Solde-time.</p>
     </Card>
   );
 }

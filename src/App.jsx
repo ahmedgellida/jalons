@@ -82,7 +82,7 @@ const TITLES = {
   goal: 'Objectif',
   planner: 'Planning',
   habits: 'Événements',
-  capacity: 'Temps disponible',
+  capacity: 'Solde-time',
   plan: 'Plan long terme',
   review: 'Revue hebdo',
   stats: 'Statistiques',

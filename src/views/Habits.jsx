@@ -326,7 +326,7 @@ function HolidaysEditor({ value, onChange, settings }) {
                       {h.to !== h.from && ` → ${fmtDate(h.to, { weekday: 'short', day: 'numeric', month: 'short' })}`}
                       {h.religious && (h.confirmed ? ' · date confirmée' : h.shift ? ` · décalée de ${h.shift > 0 ? '+' : ''}${h.shift} j, à confirmer` : ' · date estimée')}
                       {h.key === 'fitr' && !h.confirmed && settings?.ramadan?.shift?.[`ramadan-${h.id.slice(5)}`] ? (
-                        <span className="block text-[11px] text-zinc-400">Suit le début du Ramadan (réglé page Temps disponible)</span>
+                        <span className="block text-[11px] text-zinc-400">Suit le début du Ramadan (réglé page Solde-time)</span>
                       ) : null}
                     </span>
                   </span>

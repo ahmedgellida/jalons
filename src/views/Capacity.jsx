@@ -289,7 +289,7 @@ export default function Capacity() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-bold tracking-tight">Temps disponible</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Solde-time</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Recensez vos activités obligatoires (sommeil, travail, trajets, repas, famille…). Le temps restant détermine la capacité réelle
             à consacrer à vos grands objectifs.
