@@ -1,11 +1,11 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useGoalColor } from '../lib/useGoalColor';
-import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat, Lock, Wand2 } from 'lucide-react';
+import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat, Lock, Wand2, Undo2, CalendarCheck } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { byTime } from '../lib/calc';
 import { CATEGORIES, COMMITMENT_TYPES, TASK_STATUS } from '../lib/constants';
 import { commitmentsForDay, effectiveProtections, protectedIntervals } from '../lib/capacity';
-import { anchorDayLoad, anchorOf, anchorPeriod, fillCommitment, placeOnDate } from '../lib/taskAnchor';
+import { anchorDayLoad, anchorOf, anchorPeriod, fillAnchor, fillAnchorDays, fillPatches, placeOnDate } from '../lib/taskAnchor';
 import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, startOfWeek, timeToMin, todayISO, weekDays } from '../lib/dates';
 import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../components/ui';
 import TaskRow from '../components/TaskRow';
@@ -21,6 +21,22 @@ const FilterCtx = createContext({ keep: () => true, keepGoal: () => true });
 const useFilter = () => useContext(FilterCtx);
 /** Habitudes affichées dans les vues Mois et Année : '' = aucune, 'all' = toutes, sinon l'id d'une habitude. */
 const HabitCtx = createContext('');
+/** « Remplir » : annonce du dernier remplissage (pour « Annuler »). */
+const FillCtx = createContext(() => {});
+
+/** Confirme puis applique des placements « Remplir » ; renvoie true si appliqués. */
+function confirmFill(moves, title, when, actions, announce) {
+  if (!moves.length) {
+    window.alert(`Aucune tâche « à programmer » ne tient dans les créneaux libres de « ${title} » ${when}.`);
+    return false;
+  }
+  const list = moves.map((m) => `• ${m.date ? `${fmtDate(m.date, { weekday: 'short', day: 'numeric' })} ` : ''}${m.startTime} – ${m.task.title} (${fmtMinutes(m.minutes)})`).join('\n');
+  if (!window.confirm(`Placer ${moves.length} tâche(s) pendant « ${title} » ${when} ?\n\n${list}`)) return false;
+  const { apply, undo } = fillPatches(moves);
+  actions.bulkUpdateTasks(apply);
+  announce({ count: moves.length, title, when, undo });
+  return true;
+}
 
 /**
  * Déplace une tâche à une date en respectant son rattachement (événement, activité obligatoire, objectif) :
@@ -498,7 +514,7 @@ function DayView({ date }) {
   // Blocs : activités obligatoires affichées, et événements qui ont des tâches rattachées ce jour-là.
   const blocks = [
     ...commits.map((c) => ({
-      kind: 'commitment', id: c.id, title: c.title, at: c.startMin, start: c.start, end: c.end, overnight: c.overnight, minutes: c.minutes,
+      kind: 'commitment', id: c.id, type: c.type, title: c.title, at: c.startMin, start: c.start, end: c.end, overnight: c.overnight, minutes: c.minutes,
       dot: COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400', sub: COMMITMENT_TYPES[c.type]?.label?.split(' ')[0] || 'Obligatoire', icon: 'lock',
     })),
     ...(state.habits || [])
@@ -515,13 +531,10 @@ function DayView({ date }) {
     openModal('task', {
       defaults: { date, startTime: b.start, anchor: b.kind, ...(b.kind === 'habit' ? { habitId: b.id } : { commitmentId: b.id }), estimatedMinutes: Math.min(60, b.minutes) },
     });
+  const announce = useContext(FillCtx);
   const fill = (b) => {
     const from = date === todayISO() ? Math.ceil(nowMin() / 5) * 5 : 0;
-    const moves = fillCommitment(state, b.id, date, { keep, from });
-    if (!moves.length) return window.alert(`Aucune tâche « à programmer » ne tient dans les créneaux libres de « ${b.title} » ce jour-là.`);
-    const list = moves.map((m) => `• ${m.startTime} – ${m.task.title} (${fmtMinutes(m.minutes)})`).join('\n');
-    if (!window.confirm(`Placer ${moves.length} tâche(s) pendant « ${b.title} » le ${fmtDate(date)} ?\n\n${list}`)) return;
-    for (const m of moves) actions.updateTask(m.task.id, m.patch);
+    confirmFill(fillAnchor(state, b.kind, b.id, date, { keep, from }), b.title, `le ${fmtDate(date)}`, actions, announce);
   };
   const rows = [
     ...timed.filter((t) => !inBlock(t)).map((t) => ({ k: 't', at: timeToMin(t.startTime), t })),
@@ -540,7 +553,7 @@ function DayView({ date }) {
       {rows.length > 0 && (
         <ol className="relative space-y-2 border-l border-zinc-200 pl-4 dark:border-zinc-800">
           {rows.map(({ k, t, b }) => k === 'b' ? (
-            <DayBlock key={`${b.kind}-${b.id}`} b={b} tasks={tasksOf(b.kind, b.id)} onAdd={() => addIn(b)} onFill={b.kind === 'commitment' ? () => fill(b) : null} />
+            <DayBlock key={`${b.kind}-${b.id}`} b={b} tasks={tasksOf(b.kind, b.id)} onAdd={() => addIn(b)} onFill={b.type === 'sleep' ? null : () => fill(b)} />
           ) : (
             <li key={t.id} className="relative flex gap-3">
               <span className={cx('absolute -left-[21px] top-3.5 h-2.5 w-2.5 rounded-full ring-4 ring-zinc-50 dark:ring-zinc-950', TASK_STATUS[t.status].dot)} />
@@ -642,6 +655,44 @@ function WeekHabits({ date }) {
   );
 }
 
+/** « Remplir la semaine » : une activité obligatoire (ou un événement à horaire) sur les jours restants de la semaine. */
+function WeekFill({ days }) {
+  const { state, actions } = useStore();
+  const { keep } = useFilter();
+  const announce = useContext(FillCtx);
+  const [sel, setSel] = useState('');
+  const T = todayISO();
+  const left = days.filter((d) => d >= T);
+  const items = [
+    ...(state.commitments || []).filter((c) => c.type !== 'sleep').map((c) => ({ v: `commitment:${c.id}`, kind: 'commitment', id: c.id, title: c.title, label: `${c.title} (${c.start}–${c.end})` })),
+    ...(state.habits || []).filter((h) => !h.archived && h.time).map((h) => ({ v: `habit:${h.id}`, kind: 'habit', id: h.id, title: h.title, label: `${h.title} (événement)` })),
+  ];
+  const unscheduled = (state.tasks || []).filter((t) => !t.date && t.status !== 'done' && keep(t)).length;
+  if (!items.length || !left.length) return null;
+  const cur = items.find((x) => x.v === sel) || items[0];
+  const run = () => {
+    const now = new Date();
+    const nm = Math.ceil((now.getHours() * 60 + now.getMinutes()) / 5) * 5;
+    const moves = fillAnchorDays(state, cur.kind, cur.id, left, { keep, fromFor: (d) => (d === T ? nm : 0) });
+    confirmFill(moves, cur.title, 'cette semaine', actions, announce);
+  };
+  return (
+    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-dashed border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700">
+      <Wand2 className="h-4 w-4 shrink-0 text-indigo-500" />
+      <span className="text-zinc-600 dark:text-zinc-300">Remplir la semaine :</span>
+      <select aria-label="Activité à remplir" value={cur.v} onChange={(e) => setSel(e.target.value)} className="min-w-0 max-w-[16rem] truncate rounded-md border border-zinc-200 bg-white px-2 py-1 text-sm dark:border-zinc-800 dark:bg-zinc-900">
+        {items.map((x) => (
+          <option key={x.v} value={x.v}>{x.label}</option>
+        ))}
+      </select>
+      <Button size="sm" variant="primary" onClick={run} disabled={!unscheduled}>
+        Remplir
+      </Button>
+      <span className="text-xs text-zinc-500">{unscheduled ? `${unscheduled} tâche(s) à programmer` : 'Aucune tâche à programmer'}</span>
+    </div>
+  );
+}
+
 function WeekView({ days, onPickDay }) {
   const { state } = useStore();
   const { openModal } = useUI();
@@ -649,6 +700,7 @@ function WeekView({ days, onPickDay }) {
   const T = todayISO();
   return (
     <div className="overflow-x-auto">
+      <WeekFill days={days} />
       <div className="grid min-w-[840px] grid-cols-7 gap-2">
         {days.map((d) => {
           const tasks = state.tasks.filter((t) => t.date === d && keep(t)).sort(byTime);
@@ -1080,6 +1132,7 @@ export default function Planner() {
     setCommitState(v);
   };
   const commitments = state.commitments || [];
+  const [lastFill, setLastFill] = useState(null); // { count, title, when, undo }
   const habitCur = habitSel && habitSel !== 'all' && !habits.some((h) => h.id === habitSel) ? '' : habitSel;
   const [anchor, setAnchor] = useState(todayISO());
   const days = weekDays(anchor);
@@ -1192,6 +1245,28 @@ export default function Planner() {
         </p>
       )}
 
+      {lastFill && (
+        <div role="status" className="flex flex-wrap items-center gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200">
+          <CalendarCheck className="h-4 w-4 shrink-0" />
+          <span className="min-w-0 flex-1 basis-56">
+            {lastFill.count} tâche{lastFill.count > 1 ? 's' : ''} placée{lastFill.count > 1 ? 's' : ''} pendant « {lastFill.title} » {lastFill.when}.
+          </span>
+          <Button
+            size="sm"
+            onClick={() => {
+              actions.bulkUpdateTasks(lastFill.undo);
+              setLastFill(null);
+            }}
+          >
+            <Undo2 className="h-3.5 w-3.5" /> Annuler
+          </Button>
+          <IconButton title="Fermer" onClick={() => setLastFill(null)}>
+            <X className="h-4 w-4" />
+          </IconButton>
+        </div>
+      )}
+
+      <FillCtx.Provider value={setLastFill}>
       <FilterCtx.Provider value={filter}>
       <HabitCtx.Provider value={habitCur}>
       <CommitCtx.Provider value={commitSel}>
@@ -1219,6 +1294,7 @@ export default function Planner() {
       </CommitCtx.Provider>
       </HabitCtx.Provider>
       </FilterCtx.Provider>
+      </FillCtx.Provider>
     </div>
   );
 }

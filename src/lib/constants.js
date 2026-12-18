@@ -54,6 +54,7 @@ export const DEFAULT_SETTINGS = {
   allocationPct: 60, // part du temps libre consacrée aux objectifs
   minSlot: 30, // créneau libre minimal pris en compte (min)
   sessionMax: 60, // durée maximale d'une session élémentaire (min)
+  fillGap: 5, // pause (min) laissée par « Remplir » entre deux tâches placées
   autoEstimate: false, // ajuster les estimations chaque semaine selon le temps réel
   estimateAdjustedAt: null,
   autoSplit: false, // découper automatiquement les tâches trop longues

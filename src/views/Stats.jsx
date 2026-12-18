@@ -4,8 +4,8 @@ import {
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useStore, useUI } from '../store/store';
-import { COMMITMENT_TYPES, WEEKDAYS } from '../lib/constants';
-import { commitmentTimeStats } from '../lib/taskAnchor';
+import { WEEKDAYS } from '../lib/constants';
+import { commitmentTimeStats, commitmentWeeklyReal } from '../lib/taskAnchor';
 import { addDays, fmtDate, fmtMinutes, parseISO, todayISO } from '../lib/dates';
 import { OTHER_COLOR, chartTheme, goalColor, seriesColor } from '../lib/chartColors';
 import { addMonths, monthInsights, monthLabel, monthOf, monthStats, monthTrend, ramadanReport } from '../lib/stats';
@@ -165,6 +165,11 @@ export default function Stats() {
   const tips = monthInsights(m, prev, state, idx);
   const cstats = useMemo(() => commitmentTimeStats(state, `${ym}-01`, `${ym}-31`), [state, ym]);
   const commitRows = (state.commitments || []).filter((c) => cstats[c.id]).map((c) => ({ c, ...cstats[c.id] }));
+  const [tableC, setTableC] = useState(false);
+  const weekly = useMemo(() => commitmentWeeklyReal(state, 8, T), [state, T]);
+  // Couleur selon l'ordre de l'activité dans la liste (jamais selon son rang dans le graphique).
+  const commitColor = Object.fromEntries((state.commitments || []).map((c, i) => [c.id, i < 7 ? seriesColor(i, state.theme) : OTHER_COLOR[state.theme === 'dark' ? 'dark' : 'light']]));
+  const commitSeries = (state.commitments || []).map((c) => ({ id: c.id, name: c.title, fill: commitColor[c.id] })).filter((x) => weekly.ids.includes(x.id));
 
   // Séries du graphique : objectifs ayant du temps sur la période, dans l'ordre des objectifs (couleur stable).
   const trendGoals = state.goals.filter((g) => trend.some((r) => r[g.id]));
@@ -384,25 +389,88 @@ export default function Stats() {
         </Card>
       </div>
 
-      {commitRows.length > 0 && (
-        <section>
+      {(commitRows.length > 0 || commitSeries.length > 0) && (
+        <section className="space-y-3">
           <SectionTitle icon={Lock}>Temps passé pendant les activités obligatoires · {monthLabel(ym)}</SectionTitle>
+          {commitSeries.length > 0 && (
+            <Card className="p-4">
+              <SectionTitle
+                icon={BarChart3}
+                action={
+                  <IconButton title={tableC ? 'Afficher le graphique' : 'Afficher le tableau'} onClick={() => setTableC((v) => !v)}>
+                    {tableC ? <BarChart3 /> : <Table2 />}
+                  </IconButton>
+                }
+              >
+                Semaine par semaine · 8 semaines (chronomètre)
+              </SectionTitle>
+              {tableC ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="text-left text-zinc-500">
+                        <th className="py-1 pr-2 font-medium">Activité</th>
+                        {weekly.rows.map((r) => (
+                          <th key={r.wk} className="px-1 py-1 text-right font-medium">{r.label}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="tabular-nums">
+                      {commitSeries.map((sr) => (
+                        <tr key={sr.id} className="border-t border-zinc-100 dark:border-zinc-800">
+                          <td className="max-w-40 truncate py-1 pr-2">{sr.name}</td>
+                          {weekly.rows.map((r) => (
+                            <td key={r.wk} className="px-1 py-1 text-right">{r[sr.id] ? fmtMinutes(Math.round(r[sr.id] * 60)) : '—'}</td>
+                          ))}
+                        </tr>
+                      ))}
+                      <tr className="border-t border-zinc-200 font-semibold dark:border-zinc-700">
+                        <td className="py-1 pr-2">Total</td>
+                        {weekly.rows.map((r) => (
+                          <td key={r.wk} className="px-1 py-1 text-right">{fmtMinutes(r.total) || '—'}</td>
+                        ))}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="h-56">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={weekly.rows} margin={{ left: -18, right: 4, top: 4, bottom: 0 }} barCategoryGap="30%">
+                      <CartesianGrid vertical={false} stroke={ct.grid} />
+                      <XAxis dataKey="label" tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} unit="h" allowDecimals={false} />
+                      <Tooltip cursor={{ fill: ct.cursor }} content={<ChartTooltip ct={ct} format={(v) => fmtMinutes(Math.round(v * 60))} />} />
+                      {commitSeries.length > 1 && (
+                        <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
+                      )}
+                      {commitSeries.map((sr, i, arr) => (
+                        <Bar key={sr.id} dataKey={sr.id} name={sr.name} stackId="c" fill={sr.fill} stroke={ct.tooltipBg} strokeWidth={2} radius={i === arr.length - 1 ? [4, 4, 0, 0] : 0} maxBarSize={36} isAnimationActive={false} />
+                      ))}
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </Card>
+          )}
+          {commitRows.length > 0 && (
           <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {commitRows.map(({ c, planned, real, tasks, done }) => (
               <div key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-                <span className={cx('h-2.5 w-2.5 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar || 'bg-zinc-400')} />
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: commitColor[c.id] }} />
                 <span className="min-w-0 flex-1 truncate font-medium">{c.title}</span>
                 <span className="text-xs tabular-nums text-zinc-500" title="Temps réel mesuré au chronomètre / temps prévu des tâches rattachées">
                   {fmtMinutes(real) || '0 min'} réel / {fmtMinutes(planned) || '0 min'} prévu · {done}/{tasks} tâche{tasks > 1 ? 's' : ''}
                 </span>
                 <div className="min-w-16 flex-1 sm:w-28 sm:flex-none">
-                  <ProgressBar value={planned ? Math.round((real / planned) * 100) : 0} size="sm" barClass={real > planned ? 'bg-amber-500' : 'bg-indigo-500'} />
+                  <ProgressBar value={planned ? Math.round((real / planned) * 100) : 0} size="sm" barClass={real > planned ? 'bg-amber-500' : 'bg-zinc-400 dark:bg-zinc-500'} />
                 </div>
                 <span className="w-12 text-right text-xs font-semibold tabular-nums">{planned ? `${Math.round((real / planned) * 100)} %` : '—'}</span>
               </div>
             ))}
           </Card>
-          <p className="mt-1.5 text-[11px] text-zinc-400">Tâches « à faire pendant » une activité obligatoire : temps du chronomètre comparé à l'estimation.</p>
+          )}
+          <p className="text-[11px] text-zinc-400">Tâches « à faire pendant » une activité obligatoire : temps du chronomètre comparé à l'estimation.</p>
         </section>
       )}
 

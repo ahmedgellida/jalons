@@ -174,14 +174,23 @@ export function overloadWarning(state, form, excludeId = null) {
 
 const PRIO = { critical: 0, high: 1, medium: 2, low: 3 };
 
+/** Pause par défaut (min) entre deux tâches placées par « Remplir » (réglage settings.fillGap). */
+export const fillGapOf = (settings) => {
+  const g = Number(settings?.fillGap);
+  return Number.isFinite(g) && g >= 0 ? g : 5;
+};
+
 /**
- * « Remplir l'activité » : place les tâches à programmer dans les créneaux libres d'une activité obligatoire, un jour donné.
- * Renvoie [{ task, startTime, minutes, patch }] (rien n'est modifié).
- * Options : keep(t) filtre les tâches (ex. filtre d'objectif du planning), from = minute de départ (aujourd'hui : maintenant).
+ * « Remplir » : place les tâches à programmer dans les créneaux libres d'une activité obligatoire
+ * (kind 'commitment') ou d'un événement (kind 'habit'), un jour donné.
+ * Renvoie [{ task, startTime, minutes, patch, undo }] (rien n'est modifié).
+ * Options : keep(t) filtre les tâches (ex. filtre d'objectif du planning), from = minute de départ (aujourd'hui : maintenant),
+ * gap = pause entre deux tâches (par défaut : réglage settings.fillGap, 5 min).
  */
-export function fillCommitment(state, commitmentId, date, { keep = () => true, from = 0, gap = 5 } = {}) {
-  const p = anchorPeriod(state, { anchor: 'commitment', commitmentId, date });
-  if (!p?.window) return [];
+export function fillAnchor(state, kind, id, date, { keep = () => true, from = 0, gap = fillGapOf(state.settings) } = {}) {
+  const key = kind === 'habit' ? 'habitId' : 'commitmentId';
+  const p = anchorPeriod(state, { anchor: kind, [key]: id, date });
+  if (!p?.window || (kind === 'commitment' && p.item?.type === 'sleep')) return []; // jamais de tâche pendant le sommeil
   const busy = [];
   for (const t of state.tasks || []) {
     if (t.date !== date || !t.startTime) continue;
@@ -194,7 +203,7 @@ export function fillCommitment(state, commitmentId, date, { keep = () => true, f
   const target = (t) => (t.milestoneId && ms[t.milestoneId]?.targetDate) || goals[t.goalId]?.deadline || '9999-12-31';
   const queue = (state.tasks || [])
     .filter((t) => !t.date && t.status !== 'done' && keep(t))
-    .filter((t) => !['habit', 'commitment'].includes(anchorOf(t)) || (anchorOf(t) === 'commitment' && t.commitmentId === commitmentId))
+    .filter((t) => !['habit', 'commitment'].includes(anchorOf(t)) || (anchorOf(t) === kind && t[key] === id))
     .filter((t) => anchorOf(t) !== 'goal' || !anchorError(state, { ...t, date }))
     .sort((a, b) => (PRIO[goals[a.goalId]?.priority] ?? 2) - (PRIO[goals[b.goalId]?.priority] ?? 2) || target(a).localeCompare(target(b)));
   const out = [];
@@ -204,10 +213,42 @@ export function fillCommitment(state, commitmentId, date, { keep = () => true, f
     if (begin == null) continue;
     busy.push([begin, begin + minutes + gap]);
     const startTime = minToTime(begin % 1440);
-    const patch = { date, startTime, ...(anchorOf(t) === 'goal' ? {} : { anchor: 'commitment', commitmentId }) };
-    out.push({ task: t, startTime, minutes, patch });
+    const patch = { date, startTime, ...(anchorOf(t) === 'goal' ? {} : { anchor: kind, habitId: kind === 'habit' ? id : null, commitmentId: kind === 'commitment' ? id : null }) };
+    const undo = { status: t.status, date: t.date ?? null, startTime: t.startTime ?? null, anchor: t.anchor ?? null, habitId: t.habitId ?? null, commitmentId: t.commitmentId ?? null };
+    out.push({ task: t, startTime, minutes, patch, undo });
   }
   return out.sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+/** « Remplir l'activité » (compatibilité) : fillAnchor pour une activité obligatoire. */
+export const fillCommitment = (state, commitmentId, date, opts) => fillAnchor(state, 'commitment', commitmentId, date, opts);
+
+/**
+ * « Remplir » sur plusieurs jours (ex. la semaine) : chaque jour tient compte des tâches déjà placées les jours précédents.
+ * Renvoie la liste des placements, dans l'ordre des jours.
+ */
+export function fillAnchorDays(state, kind, id, dates, { keep, fromFor = () => 0, gap } = {}) {
+  let tasks = state.tasks || [];
+  const all = [];
+  for (const d of dates) {
+    const moves = fillAnchor({ ...state, tasks }, kind, id, d, { keep, from: fromFor(d), ...(gap != null ? { gap } : {}) });
+    if (!moves.length) continue;
+    const byId = Object.fromEntries(moves.map((m) => [m.task.id, m.patch]));
+    tasks = tasks.map((t) => (byId[t.id] ? { ...t, ...byId[t.id] } : t));
+    all.push(...moves.map((m) => ({ ...m, date: d })));
+  }
+  return all;
+}
+
+/** Patches du store pour appliquer des placements « Remplir », et ceux qui les annulent. */
+export function fillPatches(moves) {
+  const apply = {};
+  const undo = {};
+  for (const m of moves) {
+    apply[m.task.id] = m.patch;
+    undo[m.task.id] = m.undo;
+  }
+  return { apply, undo };
 }
 
 /** Par activité obligatoire, sur [from, to] : temps prévu (tâches rattachées) et temps réel (chronomètre). */
@@ -230,4 +271,30 @@ export function commitmentTimeStats(state, from, to) {
     row(id).real += Number(e.minutes) || 0;
   }
   return out;
+}
+
+/**
+ * Temps réel (chronomètre) des tâches rattachées à chaque activité obligatoire, semaine par semaine.
+ * Renvoie { rows: [{ wk, label, total, [commitmentId]: heures }], ids } sur `weeks` semaines finissant par celle de `ref`.
+ */
+export function commitmentWeeklyReal(state, weeks = 8, ref = todayISO()) {
+  const byTask = {};
+  for (const t of state.tasks || []) if (anchorOf(t) === 'commitment' && t.commitmentId) byTask[t.id] = t.commitmentId;
+  const mondayOf = (iso) => addDays(iso, -weekdayOf(iso));
+  const last = mondayOf(ref);
+  const starts = Array.from({ length: weeks }, (_, i) => addDays(last, -7 * (weeks - 1 - i)));
+  const rows = starts.map((wk) => ({ wk, label: fmtDate(wk, { day: 'numeric', month: 'short' }), total: 0 }));
+  const idx = Object.fromEntries(starts.map((w, i) => [w, i]));
+  const ids = new Set();
+  for (const e of state.timeEntries || []) {
+    const id = byTask[e.taskId];
+    if (!id || !e.date) continue;
+    const i = idx[mondayOf(e.date)];
+    if (i == null) continue;
+    const h = (Number(e.minutes) || 0) / 60;
+    rows[i][id] = Math.round(((rows[i][id] || 0) + h) * 100) / 100;
+    rows[i].total += Number(e.minutes) || 0;
+    ids.add(id);
+  }
+  return { rows, ids: [...ids] };
 }

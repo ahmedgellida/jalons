@@ -505,6 +505,9 @@ export default function Capacity() {
               <Field label="Session max (min)">
                 <input type="number" min="15" step="5" className={inputCls} value={settings.sessionMax} onChange={setSetting('sessionMax', true)} />
               </Field>
+              <Field label="Pause entre deux tâches (min)" hint="Laissée par « Remplir » entre deux tâches placées dans une activité ou un événement.">
+                <input type="number" min="0" max="60" step="5" className={inputCls} value={settings.fillGap ?? 5} onChange={setSetting('fillGap', true)} />
+              </Field>
             </div>
             <Field label={`Part du temps libre consacrée aux objectifs : ${settings.allocationPct} %`} hint="Le reste est préservé pour le repos, les imprévus et les loisirs.">
               <input
