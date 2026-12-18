@@ -42,7 +42,7 @@ export function reportSummary(m) {
   return [
     m.total ? `${fmtMinutes(m.total)} investies` : null,
     `${m.tasksDone} tâche${m.tasksDone > 1 ? 's' : ''} terminée${m.tasksDone > 1 ? 's' : ''}`,
-    m.habitRate != null ? `habitudes ${m.habitRate} %` : null,
+    m.habitRate != null ? `événements ${m.habitRate} %` : null,
   ]
     .filter(Boolean)
     .join(' · ');

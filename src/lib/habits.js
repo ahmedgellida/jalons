@@ -11,6 +11,8 @@
 // identifiant déterministe : cocher le même jour sur deux appareils ne crée pas de doublon.
 import { addDays, diffDays, fmtDate, fmtMinutes, parseISO, startOfWeek, timeToMin, todayISO } from './dates';
 import { allHolidayPeriods, holidayPauses } from './holidays';
+import { isFeastOn, feastOf } from './feasts';
+import { EVENT_CATEGORIES, categoryOf, isEventFrequency } from './events';
 
 const weekdayOf = (iso) => (parseISO(iso).getDay() + 6) % 7; // 0 = lundi
 
@@ -18,12 +20,26 @@ export const FREQUENCIES = {
   daily: 'Tous les jours',
   days: 'Certains jours',
   weekly: 'Plusieurs fois par semaine',
+  once: 'Une seule fois',
+  monthly: 'Tous les mois',
+  quarterly: 'Tous les trimestres',
+  yearly: 'Tous les ans',
+  feast: 'Fête religieuse',
 };
 export const logId = (habitId, date) => `${habitId}@${date}`;
 
 const DAY_SHORT = ['lun', 'mar', 'mer', 'jeu', 'ven', 'sam', 'dim'];
 
+const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+
 export function frequencyLabel(h) {
+  const sd = h.startDate || todayISO();
+  const day = Number(sd.slice(8, 10));
+  if (h.frequency === 'once') return `Le ${fmtDate(sd, { day: 'numeric', month: 'long', year: 'numeric' })}`;
+  if (h.frequency === 'monthly') return `Le ${day === 1 ? '1er' : day} de chaque mois`;
+  if (h.frequency === 'quarterly') return `Le ${day === 1 ? '1er' : day}, tous les 3 mois`;
+  if (h.frequency === 'yearly') return `Chaque année le ${day === 1 ? '1er' : day} ${MONTHS[Number(sd.slice(5, 7)) - 1]}`;
+  if (h.frequency === 'feast') return `${feastOf(h.feast)?.label || 'Fête'} · chaque année (date calculée)`;
   if (h.frequency === 'daily') return 'Tous les jours';
   if (h.frequency === 'weekly') return `${h.timesPerWeek} fois par semaine`;
   const d = [...(h.days || [])].sort();
@@ -89,9 +105,9 @@ export function effectiveHabits(state) {
   return out;
 }
 
-/** Période de pause en cours à cette date (ou null) : propre à l'habitude ou commune. */
+/** Période de pause en cours à cette date (ou null) : propre à l'habitude ou commune. Les événements datés (anniversaire, déclaration…) ne sont jamais en pause. */
 export const activePause = (h, date) =>
-  (h.pauses || []).find((p) => inPause(p, date)) || (h._shared || []).find((p) => inPause(p, date)) || null;
+  isEventFrequency(h.frequency) ? null : (h.pauses || []).find((p) => inPause(p, date)) || (h._shared || []).find((p) => inPause(p, date)) || null;
 export const isPaused = (h, date) => Boolean(activePause(h, date));
 
 /** Fin de la pause en cours (dernier jour), pour l'affichage « en pause jusqu'au … ». */
@@ -118,9 +134,55 @@ export function spanMinutes(start, end) {
 /** « 07:00–07:30 » ou « à 07:00 ». */
 export const timeLabel = (h) => (h.time ? (h.endTime ? `${h.time}–${h.endTime}` : `à ${h.time}`) : null);
 
-/** L'habitude est-elle attendue ce jour-là ? (pour « N fois par semaine », n'importe quel jour compte) */
-export const isScheduled = (h, date) =>
-  date >= (h.startDate || '0000') && (h.frequency !== 'days' || (h.days || []).includes(weekdayOf(date))) && !isPaused(h, date);
+const lastDayOfMonth = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
+/** Même jour du mois que la date d'ancrage (le 31 → dernier jour des mois plus courts ; 29 février → 28). */
+function sameMonthDay(anchor, date) {
+  const want = Number(anchor.slice(8, 10));
+  return Number(date.slice(8, 10)) === Math.min(want, lastDayOfMonth(Number(date.slice(0, 4)), Number(date.slice(5, 7))));
+}
+
+/** L'événement a-t-il lieu ce jour-là (récurrence seule, sans pauses ni date de début) ? */
+export function occursOn(h, date) {
+  const a = h.startDate || date;
+  switch (h.frequency) {
+    case 'days':
+      return (h.days || []).includes(weekdayOf(date));
+    case 'once':
+      return date === a;
+    case 'monthly':
+      return sameMonthDay(a, date);
+    case 'quarterly':
+      return sameMonthDay(a, date) && (((Number(date.slice(5, 7)) - Number(a.slice(5, 7))) % 3) + 3) % 3 === 0;
+    case 'yearly':
+      return date.slice(5, 7) === a.slice(5, 7) && sameMonthDay(a, date);
+    case 'feast':
+      return Boolean(h.feast) && isFeastOn(h.feast, date);
+    default:
+      return true; // daily, weekly (n'importe quel jour compte)
+  }
+}
+
+/** L'événement est-il attendu ce jour-là ? (pour « N fois par semaine », n'importe quel jour compte) */
+export const isScheduled = (h, date) => date >= (h.startDate || '0000') && occursOn(h, date) && !isPaused(h, date);
+
+/** Prochaine date de l'événement à partir de `from` (incluse), dans l'horizon donné (jours), ou null. */
+export function nextOccurrence(h, from = todayISO(), horizon = 400) {
+  if (h.frequency === 'once') return (h.startDate || from) >= from ? h.startDate || from : null;
+  for (let i = 0; i <= horizon; i++) {
+    const d = addDays(from, i);
+    if (isScheduled(h, d)) return d;
+  }
+  return null;
+}
+/** Dernière date passée de l'événement (avant `before`, exclue), dans l'horizon donné, ou null. */
+export function lastOccurrence(h, before = todayISO(), horizon = 400) {
+  for (let i = 1; i <= horizon; i++) {
+    const d = addDays(before, -i);
+    if (d < (h.startDate || '0000')) return null;
+    if (isScheduled(h, d)) return d;
+  }
+  return null;
+}
 
 /** Objectif d'une semaine « N fois » réduit au prorata des jours hors pause (0 = semaine entièrement en pause). */
 function weekNeed(h, ws) {
@@ -146,6 +208,22 @@ export function doneDates(logs = []) {
  */
 export function habitStats(h, done = new Set(), today = todayISO()) {
   const start = h.startDate || today;
+  // Événements ponctuels (une fois, mensuels, annuels, fêtes) : pas de série, prochaine date à la place.
+  if (isEventFrequency(h.frequency)) {
+    const next = nextOccurrence(h, today);
+    return {
+      unit: 'événement',
+      event: true,
+      next,
+      inDays: next ? diffDays(today, next) : null,
+      last: lastOccurrence(h, today),
+      current: 0,
+      best: 0,
+      rate: null,
+      doneToday: done.has(today),
+      scheduledToday: isScheduled(h, today),
+    };
+  }
   if (h.frequency === 'weekly') {
     const countWeek = (ws) => {
       let c = 0;
@@ -347,10 +425,10 @@ export function habitTasksOn(state, habitId, date) {
 
 /**
  * Texte de l'alerte de début d'habitude, avec ses tâches du jour :
- * « Travail · 3 tâches » / « Habitude · à 09:00 · 8 h — Dossier A, Rapport B, +1 autre ».
+ * « Travail · 3 tâches » / « Routine · à 09:00 · 8 h — Dossier A, Rapport B, +1 autre ».
  */
 export function habitNotice(h, tasks = []) {
-  const head = ['Habitude', h.time ? `à ${h.time}` : null, h.minutes ? fmtMinutes(h.minutes) : null].filter(Boolean).join(' · ');
+  const head = [EVENT_CATEGORIES[categoryOf(h)].label, h.time ? `à ${h.time}` : null, h.minutes ? fmtMinutes(h.minutes) : null].filter(Boolean).join(' · ');
   if (!tasks.length) return { title: h.title, body: head };
   const names = tasks.slice(0, 3).map((t) => t.title);
   const more = tasks.length - names.length;

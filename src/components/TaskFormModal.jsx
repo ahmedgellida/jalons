@@ -91,7 +91,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
           </Field>
           {habits.length > 0 && (
             <div className="col-span-2">
-              <Field label="Habitude (facultatif)" hint="Une tâche à faire pendant le temps de cette habitude (ex. : le travail, la révision).">
+              <Field label="Événement (facultatif)" hint="Une tâche à faire pendant le temps de cet événement (ex. : le travail, la révision).">
                 <select
                   className={inputCls}
                   value={form.habitId || ''}
@@ -111,10 +111,10 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
               {habit?.time && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                   {inSlot ? (
-                    <span className="text-emerald-700 dark:text-emerald-400">✓ Dans le créneau de l’habitude ({timeLabel(habit)}).</span>
+                    <span className="text-emerald-700 dark:text-emerald-400">✓ Dans le créneau de l’événement ({timeLabel(habit)}).</span>
                   ) : (
                     <Button size="sm" type="button" onClick={putInSlot}>
-                      Placer dans le créneau de l’habitude ({timeLabel(habit)}{habit.minutes ? `, ${fmtMinutes(habit.minutes)}` : ''})
+                      Placer dans le créneau de l’événement ({timeLabel(habit)}{habit.minutes ? `, ${fmtMinutes(habit.minutes)}` : ''})
                     </Button>
                   )}
                 </div>

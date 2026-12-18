@@ -61,7 +61,7 @@ export async function enableAlerts() {
   await systemNotify({
     key: 'test',
     title: 'StepsTime : alertes activées',
-    body: closed ? 'Vous serez prévenu de vos tâches et habitudes, même application fermée.' : 'Vous serez prévenu de vos tâches et habitudes quand StepsTime est ouvert.',
+    body: closed ? 'Vous serez prévenu de vos tâches et événements, même application fermée.' : 'Vous serez prévenu de vos tâches et événements quand StepsTime est ouvert.',
     url: './#/today',
   });
   return {
@@ -119,7 +119,7 @@ export default function AlertsBanner() {
 
   const text = {
     'ios-install': 'Sur iPhone, les alertes ne marchent que dans l’application installée : Safari → Partager → « Sur l’écran d’accueil », puis ouvrez StepsTime depuis son icône.',
-    off: 'Les alertes ne sont pas activées sur cet appareil : vous ne serez pas prévenu de vos tâches ni de vos habitudes.',
+    off: 'Les alertes ne sont pas activées sur cet appareil : vous ne serez pas prévenu de vos tâches ni de vos événements.',
     denied:
       'Les notifications sont bloquées pour StepsTime. Débloquez-les : sur ordinateur, icône à gauche de l’adresse → Notifications → Autoriser ; sur Android, appui long sur l’icône de l’application → Infos → Notifications.',
     closed: 'Les alertes ne fonctionnent que lorsque StepsTime est ouvert. Activez-les aussi application fermée.',

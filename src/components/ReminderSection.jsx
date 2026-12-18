@@ -55,7 +55,7 @@ function AlertStyle({ cfg, save }) {
         <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.keep !== false} onChange={(e) => save({ keep: e.target.checked })} />
         <span>
           <span className="font-medium text-zinc-700 dark:text-zinc-200">Rester affichée jusqu’à ce que je la touche</span>
-          <span className="block text-zinc-500">Pour les tâches et les habitudes (sur les appareils qui le permettent).</span>
+          <span className="block text-zinc-500">Pour les tâches et les événements (sur les appareils qui le permettent).</span>
         </span>
       </label>
       <details className="rounded-md border border-zinc-200 bg-white p-2.5 dark:border-zinc-700 dark:bg-zinc-900">
@@ -140,7 +140,7 @@ export default function ReminderSection() {
               <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.exact !== false} disabled={!cfg.lead} onChange={(e) => save({ exact: e.target.checked })} />
               <span className="text-zinc-500">
                 <span className="font-medium text-zinc-700 dark:text-zinc-200">Deuxième alerte à l'heure exacte</span> : en plus de l'alerte {cfg.lead ? `${cfg.lead} min avant` : 'à l’heure'}, une
-                nouvelle alerte quand la tâche ou l'habitude commence (même application fermée).
+                nouvelle alerte quand la tâche ou l'événement commence (même application fermée).
               </span>
             </label>
             <AlertStyle cfg={cfg} save={save} />
@@ -271,7 +271,7 @@ export default function ReminderSection() {
               </select>
             </div>
             <span className="mt-1 block text-zinc-500">
-              Périodes communes « tâches aussi » (page Habitudes) : bandeau quand une étape ou un objectif tombe pendant l'absence ou dans les {da.after} jours qui suivent le retour,
+              Périodes communes « tâches aussi » (page Événements) : bandeau quand une étape ou un objectif tombe pendant l'absence ou dans les {da.after} jours qui suivent le retour,
               avec proposition de date ; notification à J-7 et J-2 si le rappel des échéances est activé.
             </span>
           </div>
@@ -292,7 +292,7 @@ export default function ReminderSection() {
           </span>
         </label>
         <p className="text-zinc-500">
-          Un rappel par tâche planifiée et par habitude avec une heure, et un résumé le matin. Sans les rappels application fermée, ils fonctionnent tant que StepsTime est ouvert (onglet ou application, même
+          Un rappel par tâche planifiée et par événement avec une heure, et un résumé le matin. Sans les rappels application fermée, ils fonctionnent tant que StepsTime est ouvert (onglet ou application, même
           en arrière-plan). Réglage propre à chaque appareil.
         </p>
       </div>

@@ -7,7 +7,7 @@ const TABS = [
   { view: 'today', label: "Aujourd'hui", icon: Sun },
   { view: 'planner', label: 'Planning', icon: CalendarDays },
   { view: 'goals', label: 'Objectifs', icon: Target, also: ['goal'] },
-  { view: 'habits', label: 'Habitudes', icon: Repeat },
+  { view: 'habits', label: 'Événements', icon: Repeat },
 ];
 
 /** Barre d'onglets du bas (téléphone). « Plus » ouvre le menu complet. */
@@ -57,7 +57,7 @@ export function Fab() {
     if (route.view === 'habits') return openModal('habit');
     openModal('task', { defaults: route.view === 'today' ? { date: todayISO() } : route.view === 'goal' ? { goalId: route.goalId } : {} });
   };
-  const label = route.view === 'goals' ? 'Nouvel objectif' : route.view === 'habits' ? 'Nouvelle habitude' : 'Nouvelle tâche';
+  const label = route.view === 'goals' ? 'Nouvel objectif' : route.view === 'habits' ? 'Nouvel événement' : 'Nouvelle tâche';
   return (
     <button
       type="button"

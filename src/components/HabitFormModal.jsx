@@ -2,24 +2,33 @@ import { useState } from 'react';
 import { useStore } from '../store/store';
 import { WEEKDAYS } from '../lib/constants';
 import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
-import { leavePeriods, spanMinutes } from '../lib/habits';
+import { frequencyLabel, leavePeriods, nextOccurrence, spanMinutes } from '../lib/habits';
+import { CATEGORY_ORDER, EVENT_CATEGORIES, FREQUENCY_OPTIONS, REMIND_OPTIONS, categoryOf, isEventFrequency, remindDaysOf, typesOf } from '../lib/events';
+import { FEASTS } from '../lib/feasts';
+import ReligionPicker from './ReligionPicker';
 import { allHolidayPeriods, holidaysOf } from '../lib/holidays';
 import PauseEditor, { cleanPauses, pausesError } from './PauseEditor';
 import { Button, Field, Modal, cx, inputCls } from './ui';
 
 export const HABIT_PRESETS = [
-  { title: 'Lecture', frequency: 'daily', minutes: 20, time: '22:00', endTime: '22:20' },
-  { title: 'Sport', frequency: 'weekly', timesPerWeek: 3, minutes: 45 },
-  { title: 'Révision', frequency: 'days', days: [0, 1, 2, 3, 4], minutes: 30, time: '20:30', endTime: '21:00' },
-  { title: 'Marche', frequency: 'daily', minutes: 30 },
+  { category: 'routine', kind: 'reading', title: 'Lecture', frequency: 'daily', minutes: 20, time: '22:00', endTime: '22:20' },
+  { category: 'routine', kind: 'sport', title: 'Sport', frequency: 'weekly', timesPerWeek: 3, minutes: 45 },
+  { category: 'routine', kind: 'study', title: 'Révision', frequency: 'days', days: [0, 1, 2, 3, 4], minutes: 30, time: '20:30', endTime: '21:00' },
+  { category: 'routine', kind: 'walk', title: 'Marche', frequency: 'daily', minutes: 30 },
 ];
 
-/** Ajout / modification d'une habitude récurrente. */
+/** Ajout / modification d'un événement : catégorie → type → récurrence (ex-« habitude »). */
 export default function HabitFormModal({ habit, defaults = {}, onClose }) {
   const { state, actions } = useStore();
   const editing = Boolean(habit);
+  const religion = state.settings.religion || '';
   const [f, setF] = useState(() => {
-    const x = { title: '', goalId: '', frequency: 'daily', days: [0, 1, 2, 3, 4], timesPerWeek: 3, minutes: 20, time: '', endTime: '', pauses: [], ...defaults, ...habit, _shared: undefined };
+    const base = { title: '', goalId: '', category: 'family', kind: '', feast: '', frequency: 'once', startDate: todayISO(), days: [0, 1, 2, 3, 4], timesPerWeek: 3, minutes: 0, time: '', endTime: '', pauses: [] };
+    // Une ancienne habitude n'a pas de catégorie : c'est une Routine.
+    const x = { ...base, ...defaults, ...habit, _shared: undefined };
+    if (habit) x.category = categoryOf(habit);
+    else if (defaults.category === 'routine' && !defaults.frequency) Object.assign(x, { frequency: 'daily', minutes: 20 });
+    x.remindDays = remindDaysOf(x);
     // Anciennes habitudes : heure de début + durée → heure de fin déduite.
     if (x.time && !x.endTime && x.minutes) x.endTime = minToTime(timeToMin(x.time) + Number(x.minutes));
     return { ...x, pauses: (x.pauses || []).map((p) => ({ ...p })) };
@@ -35,7 +44,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
   const holidays = periods.filter((p) => p.kind !== 'school');
   const school = periods.filter((p) => p.kind === 'school');
   const leaves = leavePeriods(state.protections).filter((p) => p.yearly || p.to >= T);
-  // Case cochée : choix propre à l'habitude, sinon le réglage général (page Habitudes → périodes communes).
+  // Case cochée : choix propre à l'événement, sinon le réglage général (page Événements → périodes communes).
   const holOn = f.pauseHolidays ?? (useShared && cfg.enabled && cfg.habits !== false);
   const schoolOn = f.pauseSchool ?? (useShared && cfg.school && Boolean(cfg.schoolHabits));
   const short = (p) => `${fmtDate(p.from, { day: 'numeric', month: 'short' })}${p.to !== p.from ? `–${fmtDate(p.to, { day: 'numeric', month: 'short' })}` : ''} ${p.label}`;
@@ -45,11 +54,39 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
     const src = { h: holidays, s: school, c: leaves }[g]?.[Number(i)];
     if (src) setF((x) => ({ ...x, pauses: [...x.pauses, { from: src.from, to: src.to, label: src.label, yearly: Boolean(src.yearly) }] }));
   };
+  const types = typesOf(f.category, religion);
+  const isEvent = isEventFrequency(f.frequency);
+  const pickCategory = (c) =>
+    setF((x) => {
+      const y = { ...x, category: c, kind: '', feast: c === 'religious' ? x.feast : '' };
+      if (c === 'routine' && isEventFrequency(x.frequency)) Object.assign(y, { frequency: 'daily', remindDays: -1, minutes: x.minutes || 20 });
+      if (c !== 'routine' && !isEventFrequency(x.frequency) && !editing) Object.assign(y, { frequency: 'once', remindDays: 1 });
+      if (c !== 'religious' && x.frequency === 'feast') y.frequency = 'once';
+      return y;
+    });
+  const pickType = (key) =>
+    setF((x) => {
+      const t = types.find((y) => y.key === key);
+      if (!t) return { ...x, kind: '' };
+      const prevLabel = types.find((y) => y.key === x.kind)?.label;
+      const title = !x.title.trim() || x.title === prevLabel ? t.label : x.title;
+      const y = { ...x, kind: t.key, title, frequency: t.f, feast: t.feast || '', minutes: t.m ?? x.minutes };
+      if (t.days) y.days = t.days;
+      if (t.time) Object.assign(y, { time: t.time, endTime: t.m ? minToTime(timeToMin(t.time) + t.m) : '' });
+      if (isEventFrequency(t.f) !== isEventFrequency(x.frequency)) y.remindDays = isEventFrequency(t.f) ? 1 : -1;
+      return y;
+    });
+  const pickFrequency = (v) =>
+    setF((x) => ({ ...x, frequency: v, ...(isEventFrequency(v) !== isEventFrequency(x.frequency) && { remindDays: isEventFrequency(v) ? 1 : -1 }) }));
+  const feastOptions = religion && religion !== 'none' ? FEASTS[religion] || [] : Object.values(FEASTS).flat();
+  const preview = isEvent && (f.frequency !== 'feast' || f.feast) ? nextOccurrence({ ...f, pauses: [] }, T, 800) : null;
   const toggleDay = (d) => setF((x) => ({ ...x, days: x.days?.includes(d) ? x.days.filter((y) => y !== d) : [...(x.days || []), d].sort() }));
 
   const submit = (e) => {
     e.preventDefault();
     if (!f.title.trim()) return setError('Le libellé est obligatoire.');
+    if (isEvent && f.frequency !== 'feast' && !f.startDate) return setError('Indiquez la date de l’événement.');
+    if (f.frequency === 'feast' && !f.feast) return setError('Choisissez la fête.');
     if (f.frequency === 'days' && !f.days?.length) return setError('Sélectionnez au moins un jour.');
     const timed = f.frequency !== 'weekly';
     if (timed && f.endTime && !f.time) return setError("Indiquez l'heure de début.");
@@ -58,6 +95,12 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
     if (bad) return setError(bad);
     const data = {
       title: f.title.trim(),
+      category: f.category,
+      kind: f.kind || null,
+      feast: f.frequency === 'feast' ? f.feast : null,
+      remindDays: Number(f.remindDays),
+      ...(isEvent && f.frequency !== 'feast' && { startDate: f.startDate }),
+      ...(f.frequency === 'feast' && !editing && { startDate: T }),
       goalId: f.goalId || null,
       frequency: f.frequency,
       days: f.frequency === 'days' ? f.days : [],
@@ -65,7 +108,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       minutes: auto ?? Math.max(0, Number(f.minutes) || 0),
       time: timed && f.time ? f.time : null,
       endTime: timed && f.time && f.endTime ? f.endTime : null,
-      pauses: cleanPauses(f.pauses),
+      pauses: isEvent ? [] : cleanPauses(f.pauses),
       useSharedPauses: f.useSharedPauses !== false,
       ...(f.pauseHolidays !== undefined && { pauseHolidays: f.pauseHolidays }),
       ...(f.pauseSchool !== undefined && { pauseSchool: f.pauseSchool }),
@@ -88,7 +131,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
     <Modal
       open
       onClose={onClose}
-      title={editing ? "Modifier l'habitude" : 'Nouvelle habitude'}
+      title={editing ? "Modifier l'événement" : 'Nouvel événement'}
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
@@ -99,23 +142,91 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       }
     >
       <form id="habit-form" onSubmit={submit} className="space-y-4">
-        <Field label="Habitude">
-          <input className={inputCls} value={f.title} onChange={set('title')} placeholder="Ex. : Lire 20 pages, Sport, Révision du vocabulaire…" autoFocus />
-        </Field>
-
-        <Field label="Fréquence">
-          <div className="inline-flex w-full rounded-md border border-zinc-200 bg-white p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
-            {[
-              ['daily', 'Tous les jours'],
-              ['days', 'Certains jours'],
-              ['weekly', 'X fois / semaine'],
-            ].map(([v, l]) => (
-              <button key={v} type="button" className={seg(f.frequency === v)} onClick={() => setF((x) => ({ ...x, frequency: v }))}>
-                {l}
+        <div>
+          <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Catégorie</span>
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {CATEGORY_ORDER.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => pickCategory(c)}
+                className={cx(
+                  'flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-xs font-medium transition sm:text-sm',
+                  f.category === c
+                    ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
+                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+                )}
+              >
+                <span aria-hidden>{EVENT_CATEGORIES[c].emoji}</span>
+                <span className="truncate">{EVENT_CATEGORIES[c].label}</span>
               </button>
             ))}
           </div>
+          <span className="mt-1 block text-[11px] text-zinc-400">{EVENT_CATEGORIES[f.category].hint}</span>
+        </div>
+
+        {f.category === 'religious' && !religion && <ReligionPicker />}
+        {types.length > 0 && (
+          <Field label="Type d’événement">
+            <select className={inputCls} value={f.kind || ''} onChange={(e) => pickType(e.target.value)}>
+              <option value="">— Personnalisé —</option>
+              {types.map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.e} {t.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+
+        <Field label="Libellé">
+          <input
+            className={inputCls}
+            value={f.title}
+            onChange={set('title')}
+            placeholder={
+              { family: 'Ex. : Anniversaire de Sara, Mariage de Youssef…', health: 'Ex. : Rendez-vous cardiologue…', accounting: 'Ex. : Déclaration TVA de mars…', finance: 'Ex. : Publication des résultats…', religious: 'Ex. : Aïd al-Fitr…', routine: 'Ex. : Lire 20 pages, Sport, Révision…' }[f.category] ||
+              'Ex. : Renouveler le passeport…'
+            }
+            autoFocus={!editing}
+          />
         </Field>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Récurrence">
+            <select className={inputCls} value={f.frequency} onChange={(e) => pickFrequency(e.target.value)}>
+              {FREQUENCY_OPTIONS.filter((o) => o.value !== 'feast' || f.category === 'religious' || f.frequency === 'feast').map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {isEvent && f.frequency !== 'feast' && (
+            <Field label={f.frequency === 'once' ? 'Date' : f.frequency === 'yearly' ? 'Date (jour et mois repris chaque année)' : 'Première date'}>
+              <input type="date" className={inputCls} value={f.startDate || ''} onChange={set('startDate')} />
+            </Field>
+          )}
+          {f.frequency === 'feast' && (
+            <Field label="Fête">
+              <select className={inputCls} value={f.feast || ''} onChange={set('feast')}>
+                <option value="">— Choisir —</option>
+                {feastOptions.map((x) => (
+                  <option key={x.key} value={x.key}>
+                    {x.emoji} {x.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
+        </div>
+        {isEvent && (
+          <p className="-mt-2 text-xs text-zinc-500">
+            {frequencyLabel(f)}
+            {preview ? ` · prochaine fois : ${fmtDate(preview, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}` : f.frequency === 'once' && f.startDate && f.startDate < T ? ' · date passée' : ''}
+            {f.frequency === 'feast' && religion === 'islam' ? ' (date estimée, peut varier d’un jour selon l’observation de la lune)' : ''}
+          </p>
+        )}
 
         {f.frequency === 'days' && (
           <div className="flex gap-1">
@@ -168,9 +279,20 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
               : 'Horaires facultatifs : renseignez le début et la fin, la durée se calcule toute seule.'}
         </p>
 
+        <Field label="Rappel" hint={isEvent ? 'Notification à l’heure du résumé du matin.' : 'Les routines ont déjà leur rappel à l’heure de début ; vous pouvez ajouter un rappel à l’avance.'}>
+          <select className={inputCls} value={f.remindDays} onChange={set('remindDays')}>
+            {REMIND_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        {!isEvent && (
         <div>
-          <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Périodes sans cette habitude (facultatif)</span>
-          <span className="mb-2 block text-[11px] text-zinc-400">Vacances, voyage, ramadan… : l'habitude n'est ni proposée ni comptée, et la série n'est pas cassée.</span>
+          <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Périodes sans cet événement (facultatif)</span>
+          <span className="mb-2 block text-[11px] text-zinc-400">Vacances, voyage, ramadan… : l'événement n'est ni proposé ni compté, et la série n'est pas cassée.</span>
           <PauseEditor pauses={f.pauses} onChange={(pauses) => setF((x) => ({ ...x, pauses }))} />
           {holidays.length + school.length + leaves.length > 0 && (
             <select className={cx(inputCls, 'mt-2 text-sm')} value="" onChange={(e) => addFrom(e.target.value)} aria-label="Ajouter une période à partir d'un jour férié, de vacances ou d'un congé">
@@ -193,7 +315,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
             </select>
           )}
 
-          <span className="mb-1 mt-4 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Pas d’habitude non plus pendant :</span>
+          <span className="mb-1 mt-4 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Pas d’événement non plus pendant :</span>
           <div className="space-y-2 rounded-md border border-zinc-200 p-2.5 dark:border-zinc-800">
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5" checked={holOn} onChange={(e) => setF((x) => ({ ...x, pauseHolidays: e.target.checked }))} />
@@ -221,14 +343,15 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-0.5" checked={useShared} onChange={(e) => setF((x) => ({ ...x, useSharedPauses: e.target.checked }))} />
               <span className="min-w-0">
-                Les périodes communes à toutes les habitudes
+                Les périodes communes à toutes les routines
                 <span className="block text-xs text-zinc-500">
-                  {sharedCount ? `${sharedCount === 1 ? '1 période' : `${sharedCount} périodes`} (page Habitudes → « Périodes communes »).` : 'Aucune pour l’instant (page Habitudes → « Périodes communes »).'}
+                  {sharedCount ? `${sharedCount === 1 ? '1 période' : `${sharedCount} périodes`} (page Événements → « Périodes communes »).` : 'Aucune pour l’instant (page Événements → « Périodes communes »).'}
                 </span>
               </span>
             </label>
           </div>
         </div>
+        )}
 
         <Field label="Objectif lié (facultatif)">
           <select className={inputCls} value={f.goalId || ''} onChange={set('goalId')}>

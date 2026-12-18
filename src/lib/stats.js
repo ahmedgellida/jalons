@@ -162,7 +162,7 @@ export function ramadanReport(state, idx, period, today = todayISO()) {
     );
   }
   if (cur.habitRate != null && before.habitRate != null && Math.abs(cur.habitRate - before.habitRate) >= 10) {
-    insights.push(`Habitudes : ${cur.habitRate} % de réussite, contre ${before.habitRate} % le mois précédent.`);
+    insights.push(`Événements : ${cur.habitRate} % de réussite, contre ${before.habitRate} % le mois précédent.`);
   }
   const best = cur.byWeekday.indexOf(Math.max(...cur.byWeekday));
   if (cur.total && best >= 0) insights.push(`Jour le plus productif : le ${WEEKDAY_NAMES[best]}.`);
@@ -203,7 +203,7 @@ export function monthInsights(m, prev, state, idx) {
   }
   if (m.completion != null && m.due >= 5 && m.completion < 60) out.push({ tone: 'warning', text: `Seulement ${m.completion} % des tâches prévues ce mois-ci ont été terminées : allégez le plan ou découpez les tâches.` });
   const weak = m.habits.filter((x) => x.rate != null && x.target >= 4 && x.rate < 50);
-  if (weak.length) out.push({ tone: 'warning', text: `Habitude${weak.length > 1 ? 's' : ''} à relancer : ${weak.map((x) => `« ${x.habit.title} » (${x.rate} %)`).join(', ')}. Réduisez la durée ou la fréquence pour repartir.` });
+  if (weak.length) out.push({ tone: 'warning', text: `Événement${weak.length > 1 ? 's' : ''} à relancer : ${weak.map((x) => `« ${x.habit.title} » (${x.rate} %)`).join(', ')}. Réduisez la durée ou la fréquence pour repartir.` });
   const strong = m.habits.filter((x) => x.rate != null && x.target >= 4 && x.rate >= 85);
   if (strong.length) out.push({ tone: 'good', text: `Bravo pour ${strong.map((x) => `« ${x.habit.title} »`).join(', ')} : au moins 85 % de réussite.` });
   return out;

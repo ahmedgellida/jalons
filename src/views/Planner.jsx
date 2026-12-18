@@ -29,13 +29,13 @@ function useHabitDays(dates) {
 }
 
 const H_STATE = {
-  done: ['Faite', 'text-emerald-600 dark:text-emerald-400'],
-  extra: ['Faite (en plus)', 'text-emerald-600 dark:text-emerald-400'],
-  missed: ['Manquée', 'text-rose-600 dark:text-rose-400'],
+  done: ['Fait', 'text-emerald-600 dark:text-emerald-400'],
+  extra: ['Fait (en plus)', 'text-emerald-600 dark:text-emerald-400'],
+  missed: ['Manqué', 'text-rose-600 dark:text-rose-400'],
   todo: ['À faire', 'text-zinc-400'],
   paused: ['En pause', 'text-zinc-400'],
 };
-const habitTip = (r) => (r?.items.length ? `Habitudes :\n${r.items.map((x) => `${x.habit.title} : ${H_STATE[x.state][0].toLowerCase()}`).join('\n')}` : '');
+const habitTip = (r) => (r?.items.length ? `Événements :\n${r.items.map((x) => `${x.habit.title} : ${H_STATE[x.state][0].toLowerCase()}`).join('\n')}` : '');
 
 /** Marque des habitudes dans une case du mois : « ✓ 3/4 » (toutes) ou l'état d'une seule habitude. */
 function HabitMark({ r, single }) {
@@ -73,7 +73,7 @@ function habitTotal(hd, dates) {
   }
   return { done, want, rate: want ? Math.round((done / want) * 100) : null };
 }
-const habitSummary = (t) => (t.want ? ` · habitudes : ${t.rate} % réussies (${t.done}/${t.want})` : '');
+const habitSummary = (t) => (t.want ? ` · événements : ${t.rate} % réussis (${t.done}/${t.want})` : '');
 export function goalFilter(goalId) {
   if (!goalId) return { keep: () => true, keepGoal: () => true };
   if (goalId === 'none') return { keep: (t) => !t.goalId, keepGoal: () => false };
@@ -180,7 +180,7 @@ const inProtected = (prot, t) => {
 };
 
 const DAY_BADGE = {
-  missed: ['Manquée', 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'],
+  missed: ['Manqué', 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300'],
   extra: ['En plus', 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'],
   paused: ['En pause', 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400'],
 };
@@ -200,7 +200,7 @@ function DayHabits({ date }) {
   return (
     <div>
       <h3 className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">
-        <Repeat2 className="h-3.5 w-3.5" /> Habitudes
+        <Repeat2 className="h-3.5 w-3.5" /> Événements
         {active.length > 0 && (
           <span className={cx('rounded-full px-1.5 text-[11px] normal-case tabular-nums', n === active.length ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300')}>
             {n}/{active.length}
@@ -583,7 +583,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
             <Card key={m} className="p-2.5">
               <button type="button" onClick={() => onPickMonth(`${m}-01`)} className="mb-1.5 flex w-full items-baseline justify-between gap-2 px-0.5 text-left hover:text-indigo-600">
                 <span className="text-sm font-semibold capitalize">{fmtDate(`${m}-01`, { month: 'long' })}</span>
-                <span className="truncate text-[10px] tabular-nums text-zinc-400">{hd ? (mh.want ? `habitudes ${mh.rate} %` : '—') : mTasks ? `${mTasks} t. · ${fmtMinutes(mLoad) || '0 min'}` : '—'}</span>
+                <span className="truncate text-[10px] tabular-nums text-zinc-400">{hd ? (mh.want ? `événements ${mh.rate} %` : '—') : mTasks ? `${mTasks} t. · ${fmtMinutes(mLoad) || '0 min'}` : '—'}</span>
               </button>
               <div className="grid grid-cols-7 gap-0.5 text-center text-[10px]">
                 {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, k) => (
@@ -637,7 +637,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-zinc-500">
         {hd ? (
           <span className="flex flex-wrap items-center gap-1">
-            Habitudes :
+            Événements :
             {[1, 2, 3, 4].map((l) => (
               <span key={l} className={cx('inline-block h-3 w-3 rounded-sm', HABIT_BG[l])} />
             ))}
@@ -839,9 +839,9 @@ export default function Planner() {
           {habits.length > 0 && (
             <label className={cx('inline-flex min-w-0 flex-1 basis-40 items-center gap-1.5 rounded-md border px-2 py-1.5 text-sm sm:flex-none sm:basis-auto sm:py-1', habitCur ? 'border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-300' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900')}>
               <Repeat2 className="h-3.5 w-3.5 shrink-0" />
-              <select aria-label="Habitudes affichées" value={habitCur} onChange={(e) => setHabit(e.target.value)} className="w-full min-w-0 truncate bg-transparent text-sm outline-none sm:max-w-[11rem]">
-                <option value="">Habitudes masquées</option>
-                <option value="all">Toutes les habitudes</option>
+              <select aria-label="Événements affichés" value={habitCur} onChange={(e) => setHabit(e.target.value)} className="w-full min-w-0 truncate bg-transparent text-sm outline-none sm:max-w-[11rem]">
+                <option value="">Événements masqués</option>
+                <option value="all">Tous les événements</option>
                 {habits.map((h) => (
                   <option key={h.id} value={h.id}>{h.title}</option>
                 ))}

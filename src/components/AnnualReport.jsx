@@ -138,7 +138,7 @@ export default function AnnualReport({ year }) {
           ['Objectifs atteints', y.goalsDone.length, `${y.milestonesDone.length} étape${y.milestonesDone.length > 1 ? 's' : ''} validée${y.milestonesDone.length > 1 ? 's' : ''}`],
           ['Tâches terminées', y.tasksDone, y.due ? `${Math.round((y.dueDone / y.due) * 100)} % des prévues` : 'aucune prévue'],
           ['Jours actifs', y.activeDays, y.elapsedDays ? `${Math.round((y.activeDays / y.elapsedDays) * 100)} % des jours` : '—'],
-          ['Habitudes', y.habitRate == null ? '—' : `${y.habitRate} %`, `${y.habits.length} suivie${y.habits.length > 1 ? 's' : ''}`],
+          ['Événements', y.habitRate == null ? '—' : `${y.habitRate} %`, `${y.habits.length} suivi${y.habits.length > 1 ? 's' : ''}`],
           ['Revues', y.reviewsCount, y.avgRating ? `note moyenne ${y.avgRating.toFixed(1).replace('.', ',')} / 5` : `sur ${y.reviewWeeks} semaines`],
         ].map(([label, value, sub]) => (
           <div key={label} className="rounded-md border border-zinc-200 px-2 py-1.5">
@@ -192,7 +192,7 @@ export default function AnnualReport({ year }) {
             {[
               ['Temps', (r) => (r.total ? `${Math.round(r.total / 60)} h` : '—')],
               ['Tâches prévues faites', (r) => (r.completion == null ? '—' : `${r.completion} %`)],
-              ['Habitudes', (r) => (r.habitRate == null ? '—' : `${r.habitRate} %`)],
+              ['Événements', (r) => (r.habitRate == null ? '—' : `${r.habitRate} %`)],
               ['Écart estimations', (r) => pctAccuracy(r.accuracy)],
             ].map(([label, fn]) => (
               <tr key={label}>
@@ -238,7 +238,7 @@ export default function AnnualReport({ year }) {
                   </Td>
                   <Td right>
                     {fmtMinutes(min) || '—'}
-                    {habit > 0 && <span className="block text-[8.5px] text-zinc-500">dont {fmtMinutes(habit)} d'habitudes</span>}
+                    {habit > 0 && <span className="block text-[8.5px] text-zinc-500">dont {fmtMinutes(habit)} d'événements</span>}
                   </Td>
                   <Td right>{y.total && min ? `${Math.round((min / y.total) * 100)} %` : '—'}</Td>
                   <Td right>{done}</Td>
@@ -266,14 +266,14 @@ export default function AnnualReport({ year }) {
         </div>
       )}
 
-      {/* Habitudes */}
+      {/* Événements */}
       {y.habits.length > 0 && (
         <div className="avoid-break">
-          <H2>Habitudes</H2>
+          <H2>Événements</H2>
           <table className="w-full border-collapse text-[10px]">
             <thead>
               <tr>
-                <Th>Habitude</Th>
+                <Th>Événement</Th>
                 <Th right>Jours faits / attendus</Th>
                 <Th right>Réussite</Th>
                 <Th right>Plus longue série</Th>

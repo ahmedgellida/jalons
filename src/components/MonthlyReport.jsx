@@ -112,7 +112,7 @@ export default function MonthlyReport({ ym }) {
           ['Tâches terminées', m.tasksDone, m.completion == null ? 'aucune prévue' : `${m.completion} % des prévues`],
           ['Écart aux estimations', pctAccuracy(m.accuracy), m.accuracy == null ? 'pas de mesure' : m.accuracy >= 1 ? 'plus long que prévu' : 'plus court que prévu'],
           ['Jours actifs', `${m.activeDays} / ${m.elapsedDays}`, m.elapsedDays ? `${Math.round((m.activeDays / m.elapsedDays) * 100)} % des jours` : '—'],
-          ['Habitudes', m.habitRate == null ? '—' : `${m.habitRate} %`, `${m.habits.length} suivie${m.habits.length > 1 ? 's' : ''}`],
+          ['Événements', m.habitRate == null ? '—' : `${m.habitRate} %`, `${m.habits.length} suivi${m.habits.length > 1 ? 's' : ''}`],
         ].map(([label, value, sub]) => (
           <div key={label} className="rounded-md border border-zinc-200 px-2 py-1.5">
             <div className="text-[9px] font-medium uppercase tracking-wide text-zinc-500">{label}</div>
@@ -236,7 +236,7 @@ export default function MonthlyReport({ ym }) {
               ))}
             </tr>
             <tr>
-              <Td>Réussite des habitudes</Td>
+              <Td>Réussite des événements</Td>
               {trend.map((r) => (
                 <Td key={r.ym} right>
                   {r.habitRate == null ? '—' : `${r.habitRate} %`}
@@ -280,7 +280,7 @@ export default function MonthlyReport({ ym }) {
                   </Td>
                   <Td right>
                     {fmtMinutes(min) || '—'}
-                    {habit > 0 && <span className="block text-[8.5px] text-zinc-500">dont {fmtMinutes(habit)} d'habitudes</span>}
+                    {habit > 0 && <span className="block text-[8.5px] text-zinc-500">dont {fmtMinutes(habit)} d'événements</span>}
                   </Td>
                   <Td right>{done}</Td>
                   <Td right>{end == null ? '—' : `${end} %`}</Td>
@@ -340,14 +340,14 @@ export default function MonthlyReport({ ym }) {
         </div>
       )}
 
-      {/* Habitudes */}
+      {/* Événements */}
       {m.habits.length > 0 && (
         <div className="avoid-break">
-          <H2>Habitudes</H2>
+          <H2>Événements</H2>
           <table className="w-full border-collapse text-[10px]">
             <thead>
               <tr>
-                <Th>Habitude</Th>
+                <Th>Événement</Th>
                 <Th right>Jours faits / attendus</Th>
                 <Th right>Réussite</Th>
                 <Th right>Meilleure série du mois</Th>

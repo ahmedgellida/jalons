@@ -278,7 +278,7 @@ export default function Dashboard() {
             <div className="mt-5">
               <h3 className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-zinc-500">
                 <span>
-                  Habitudes du jour · {todayHabits.filter((h) => habitDone[h.id]?.has(T)).length}/{todayHabits.length}
+                  Événements du jour · {todayHabits.filter((h) => habitDone[h.id]?.has(T)).length}/{todayHabits.length}
                 </span>
                 <button type="button" className="font-medium normal-case tracking-normal text-indigo-600 hover:underline dark:text-indigo-400" onClick={() => navigate('habits')}>
                   Toutes

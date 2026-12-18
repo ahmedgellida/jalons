@@ -323,7 +323,7 @@ export default function GoalDetail({ goalId }) {
           <span className="text-sm font-normal text-zinc-500"> / {fmtMinutes(s.estimated)}</span>
           {s.habitTime > 0 && (
             <span className="mt-0.5 block text-xs font-normal text-zinc-500">
-              + {fmtMinutes(s.habitTime)} d'habitudes = {fmtMinutes(s.invested)} investies
+              + {fmtMinutes(s.habitTime)} d'événements = {fmtMinutes(s.invested)} investies
             </span>
           )}
         </Stat>
@@ -340,7 +340,7 @@ export default function GoalDetail({ goalId }) {
       {linkedHabits.length > 0 && (
         <Card className="p-4">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold">
-            <Repeat className="h-4 w-4 text-zinc-400" /> Habitudes liées
+            <Repeat className="h-4 w-4 text-zinc-400" /> Événements liés
             <span className="font-normal text-zinc-500">· {fmtMinutes(s.habitTime) || '0 min'} comptées dans cet objectif</span>
           </h2>
           <div className="grid gap-2 sm:grid-cols-2">

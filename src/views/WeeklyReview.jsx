@@ -156,7 +156,7 @@ export default function WeeklyReview() {
             <ProgressBar className="mt-3" size="sm" value={r.completion} barClass={r.completion >= 80 ? 'bg-emerald-500' : r.completion >= 60 ? 'bg-amber-500' : 'bg-red-500'} />
           )}
         </Kpi>
-        <Kpi icon={Clock} label="Temps investi" value={fmtHours(r.actualMin)} sub={`prévu ${fmtHours(r.plannedMin)} · capacité ${fmtHours(r.capacity)}${r.ongoing ? ` (${r.elapsedDays} j écoulés)` : ''}${habitLinkedMin ? ` · + ${fmtHours(habitLinkedMin)} d'habitudes liées` : ''}`}>
+        <Kpi icon={Clock} label="Temps investi" value={fmtHours(r.actualMin)} sub={`prévu ${fmtHours(r.plannedMin)} · capacité ${fmtHours(r.capacity)}${r.ongoing ? ` (${r.elapsedDays} j écoulés)` : ''}${habitLinkedMin ? ` · + ${fmtHours(habitLinkedMin)} d'événements liés` : ''}`}>
           <ProgressBar className="mt-3" size="sm" value={r.capacity ? (r.actualMin / r.capacity) * 100 : 0} barClass="bg-blue-500" />
         </Kpi>
         <Kpi
@@ -271,7 +271,7 @@ export default function WeeklyReview() {
                       </span>
                       <span className="tabular-nums">
                         <span className="font-medium text-zinc-800 dark:text-zinc-200">{fmtMinutes(g.actualMin)}</span> / {fmtMinutes(g.plannedMin)}
-                        {g.habitMin > 0 && <span className="text-zinc-400"> (dont {fmtMinutes(g.habitMin)} d'habitudes)</span>}
+                        {g.habitMin > 0 && <span className="text-zinc-400"> (dont {fmtMinutes(g.habitMin)} d'événements)</span>}
                       </span>
                       <span className="tabular-nums">
                         {start != null ? (
@@ -297,10 +297,10 @@ export default function WeeklyReview() {
         </Card>
       </div>
 
-      {/* Habitudes de la semaine */}
+      {/* Événements de la semaine */}
       {habitWeek.length > 0 && (
         <section>
-          <SectionTitle icon={Repeat}>Habitudes</SectionTitle>
+          <SectionTitle icon={Repeat}>Événements</SectionTitle>
           <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {habitWeek.map((h) => (
               <div key={h.habit.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">

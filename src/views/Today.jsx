@@ -6,6 +6,7 @@ import { commitmentIntervals, effectiveProtections, protectedIntervals, weekdayO
 import { commitmentsOn, ramadanIntervals } from '../lib/ramadan';
 import { prayerIntervals } from '../lib/prayer';
 import { doneDates, habitsForDay } from '../lib/habits';
+import { EVENT_CATEGORIES, categoryOf, eventEmoji } from '../lib/events';
 import { goalColor } from '../lib/chartColors';
 import { MonthPriorities } from '../components/Priorities';
 import DeadlineCard from '../components/Deadlines';
@@ -109,7 +110,7 @@ export default function Today() {
         <p className="mt-1 text-sm font-medium text-zinc-500 first-letter:uppercase">{fmtDate(T, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         <p className="mt-0.5 text-sm text-zinc-500">
           {open.length ? `${open.length} tâche${open.length > 1 ? 's' : ''} · ${fmtMinutes(leftMin)} restantes` : tasks.length ? "Toutes les tâches du jour sont terminées" : 'Aucune tâche prévue'}
-          {habits.length > 0 && ` · ${habitsLeft ? `${habitsLeft} habitude${habitsLeft > 1 ? 's' : ''} à faire` : 'habitudes faites'}`}
+          {habits.length > 0 && ` · ${habitsLeft ? `${habitsLeft} événement${habitsLeft > 1 ? 's' : ''} à faire` : 'événements faits'}`}
         </p>
       </header>
 
@@ -189,10 +190,10 @@ export default function Today() {
         </section>
       )}
 
-      {/* Habitudes du jour */}
+      {/* Événements du jour */}
       {habits.length > 0 && (
         <section>
-          <h2 className="mb-2 text-sm font-semibold text-zinc-700 dark:text-zinc-200">Habitudes</h2>
+          <h2 className="mb-2 text-sm font-semibold text-zinc-700 dark:text-zinc-200">Événements</h2>
           <div className="flex flex-wrap gap-2">
             {habits.map((h) => {
               const d = habitDone(h);
@@ -310,8 +311,8 @@ function TimelineRow({ row, now, color, goal, done, active, onToggle, onStart })
       </div>
     );
   }
-  const title = row.task ? row.task.title : row.habit.title;
-  const tag = row.task ? goal?.title : ['Habitude', row.habit.minutes ? fmtMinutes(row.habit.minutes) : null].filter(Boolean).join(' · ');
+  const title = row.task ? row.task.title : `${eventEmoji(row.habit)} ${row.habit.title}`;
+  const tag = row.task ? goal?.title : [EVENT_CATEGORIES[categoryOf(row.habit)].label, row.habit.minutes ? fmtMinutes(row.habit.minutes) : null].filter(Boolean).join(' · ');
   const extra = row.task ? fmtMinutes(row.task.estimatedMinutes) : null;
   return (
     <div className="flex items-start gap-3">

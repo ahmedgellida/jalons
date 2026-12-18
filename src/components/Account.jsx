@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { CloudOff, LogIn, RefreshCw } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { getConfig, isConfigured } from '../lib/sync';
+import ReligionPicker from './ReligionPicker';
 import SyncSection, { useSyncStatus } from './SyncSection';
 import { Button, Field, Modal, cx, inputCls } from './ui';
 
@@ -56,7 +57,7 @@ export function AccountChip({ className }) {
   );
 }
 
-/** Fenêtre « Mon compte » : nom d'utilisateur (synchronisé) et connexion / déconnexion. */
+/** Fenêtre « Mon compte » : nom d'utilisateur et religion (synchronisés), connexion / inscription / déconnexion. */
 export default function AccountModal({ onClose }) {
   const { state, actions } = useStore();
   const [name, setName] = useState(state.settings.userName || '');
@@ -88,6 +89,7 @@ export default function AccountModal({ onClose }) {
         <Field label="Nom d'utilisateur" hint="Affiché sur la page d'accueil ; le même sur tous vos appareils une fois connecté.">
           <input className={inputCls} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={save} placeholder="Votre prénom" autoComplete="given-name" />
         </Field>
+        <ReligionPicker />
         <SyncSection />
       </div>
     </Modal>

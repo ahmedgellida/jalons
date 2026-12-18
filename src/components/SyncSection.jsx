@@ -14,7 +14,7 @@ export function localOnly(state, remote) {
     ['goals', 'objectif'],
     ['milestones', 'étape'],
     ['tasks', 'tâche'],
-    ['habits', 'habitude'],
+    ['habits', 'événement'],
     ['timeEntries', 'temps saisi'],
   ];
   const out = { total: 0, items: [] };

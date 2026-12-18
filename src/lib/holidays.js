@@ -293,7 +293,7 @@ export function holidayEveNotification(state, date) {
   if (!e) return null;
   const n = e.tasks ? state.tasks.filter((t) => t.status !== 'done' && t.status !== 'postponed' && t.date >= e.from && t.date <= e.to).length : 0;
   const effects = [
-    e.habits && 'habitudes en pause',
+    e.habits && 'routines en pause',
     e.tasks && (n ? `${n} tâche${n > 1 ? 's' : ''} prévue${n > 1 ? 's' : ''} à déplacer` : 'aucune tâche planifiée'),
   ].filter(Boolean);
   return {

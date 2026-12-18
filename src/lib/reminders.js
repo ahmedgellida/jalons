@@ -9,6 +9,7 @@ import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
 import { holidayEveNotification, holidaysOf } from './holidays';
 import { checkNotification, datesToCheck } from './dateChecks';
+import { eventNotices } from './eventReminders';
 
 const CFG_KEY = 'stepstime-reminders';
 const LOG_KEY = 'stepstime-reminders-log';
@@ -185,6 +186,15 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
     }
     if (!ready(key, nowMin >= start - cfg.lead && (exact ? nowMin < start : nowMin <= start + GRACE))) continue;
     out.push({ key, kind: 'habit', habitId: h.id, minutes: h.minutes, title: n.title, body: n.body });
+  }
+
+  // Événements à venir (anniversaires, déclarations, fêtes…) : à l'heure du résumé du matin.
+  {
+    const m = timeToMin(cfg.morningTime || '08:00');
+    for (const e of eventNotices(state, today)) {
+      if (!ready(e.key, nowMin >= m && nowMin <= m + 180)) continue;
+      out.push({ key: e.key, kind: 'event', title: e.title, body: e.body, url: e.url });
+    }
   }
 
   if (cfg.morning && todays.length) {

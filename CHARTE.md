@@ -53,6 +53,20 @@ Règles :
 - un état n'est jamais signalé par la couleur seule (icône ou texte avec) ;
 - la couleur d'un objectif (catégorie) le suit partout : bordure gauche des tâches, anneau de progression.
 
+### Catégories d'événements
+
+| Catégorie | Emoji | Pastille |
+|---|---|---|
+| Famille et amis | 👨‍👩‍👧 | rose (`pink`) |
+| Santé | 🩺 | vert succès (`emerald`) |
+| Comptabilité | 🧾 | ambre (`amber`) |
+| Finance | 📊 | bleu information (`blue`) |
+| Religieux | 🕌 | cyan |
+| Routine | 🔁 | primaire (`indigo`) |
+| Autre | 📌 | gris |
+
+Carte d'événement daté : bloc « prochaine fois » en violet doux (`indigo-50` / `indigo-500/10`), date en Plus Jakarta Sans gras ; les routines gardent série, record et calendrier.
+
 ## Typographie
 
 | Niveau | Police | Taille / graisse |

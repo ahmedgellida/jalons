@@ -13,7 +13,7 @@ const NAV = [
   { view: 'dashboard', label: "Vue d'ensemble", icon: LayoutDashboard },
   { view: 'goals', label: 'Objectifs', icon: Target },
   { view: 'planner', label: 'Planning', icon: CalendarDays },
-  { view: 'habits', label: 'Habitudes', icon: Repeat },
+  { view: 'habits', label: 'Événements', icon: Repeat },
   { view: 'capacity', label: 'Temps disponible', icon: Hourglass },
   { view: 'plan', label: 'Plan long terme', icon: Route },
   { view: 'review', label: 'Revue hebdo', icon: ClipboardCheck },

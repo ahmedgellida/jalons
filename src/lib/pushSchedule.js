@@ -12,6 +12,7 @@ import { departureLabel, departureRisks } from './departures';
 import { DEFAULT_REMINDERS, EXACT_SUFFIX, GRACE, wantsExact } from './reminders';
 import { holidayEveNotification, holidaysOf } from './holidays';
 import { checkNotification, datesToCheck } from './dateChecks';
+import { eventNotices } from './eventReminders';
 
 export const PUSH_DAYS = 3;
 const open = (t) => t.status !== 'done' && t.status !== 'postponed';
@@ -71,6 +72,8 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
         );
     }
 
+
+    for (const e of eventNotices(state, date)) push(e.key, at(date, morning), e.title, e.body, e.url);
 
     if (c.morning && tasks.length) {
       const total = tasks.reduce((s, t) => s + (t.estimatedMinutes || 0), 0);
@@ -147,8 +150,8 @@ function discreetBody(key, fireAt) {
   const hm = new Date(fireAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const pile = key.endsWith(EXACT_SUFFIX);
   if (key.startsWith('t:')) return pile ? `Une tâche commence maintenant (${hm}).` : `Une tâche commence bientôt (rappel de ${hm}).`;
-  if (key.startsWith('h:') && pile) return `Une habitude commence maintenant (${hm}).`;
-  if (key.startsWith('h:')) return `Une habitude est prévue (rappel de ${hm}).`;
+  if (key.startsWith('h:') && pile) return `Un événement commence maintenant (${hm}).`;
+  if (key.startsWith('h:')) return `Un événement est prévu (rappel de ${hm}).`;
   if (key.startsWith('m:')) return 'Votre programme du jour est prêt.';
   if (key.startsWith('dl:')) return 'Des échéances approchent.';
   if (key.startsWith('r:')) return 'Votre bilan est disponible.';
@@ -156,6 +159,7 @@ function discreetBody(key, fireAt) {
   if (key.startsWith('chk:')) return 'Une date de fête est à vérifier.';
   if (key.startsWith('hol:')) return 'Un jour férié ou des vacances commencent demain.';
   if (key.startsWith('v:')) return "C'est l'heure de votre revue hebdomadaire.";
+  if (key.startsWith('ev:')) return 'Un événement approche.';
   return 'Vous avez un rappel.';
 }
 

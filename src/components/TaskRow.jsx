@@ -101,7 +101,7 @@ export default function TaskRow({ task, showGoal = false, draggable = false }) {
             </span>
           )}
           {habit && (
-            <span className="inline-flex min-w-0 items-center gap-1 text-emerald-700 dark:text-emerald-400" title="Habitude">
+            <span className="inline-flex min-w-0 items-center gap-1 text-emerald-700 dark:text-emerald-400" title="Événement">
               <Repeat className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{habit.title}</span>
             </span>

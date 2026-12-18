@@ -95,7 +95,7 @@ export default function MissedAlertsBanner() {
                 {m.time}
               </span>{' '}
               · {m.title}
-              <span className="text-xs opacity-70"> ({m.kind === 'habit' ? 'habitude' : 'tâche'})</span>
+              <span className="text-xs opacity-70"> ({m.kind === 'habit' ? 'événement' : 'tâche'})</span>
             </span>
             <Button size="sm" onClick={() => done(m)}>
               <Check className="h-3.5 w-3.5" /> Fait

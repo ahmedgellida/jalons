@@ -122,7 +122,7 @@ export default function NewDateModal({ focus, onClose }) {
           </label>
           <p className="flex gap-1.5 text-xs text-zinc-500">
             <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            Calcul : le plan répartit le travail restant sur vos créneaux libres (activités obligatoires, prières, temps protégés et habitudes déduits), avec{' '}
+            Calcul : le plan répartit le travail restant sur vos créneaux libres (activités obligatoires, prières, temps protégés et événements déduits), avec{' '}
             {state.settings.allocationPct ?? 60} % de ce temps pour vos objectifs, en tenant compte des autres objectifs et des tâches déjà programmées. Après
             application, relancez le plan pour reprogrammer les tâches.
           </p>

@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react';
 import { useGoalColor } from '../lib/useGoalColor';
-import { Archive, ArchiveRestore, CalendarOff, Check, Flame, ListTodo, Pencil, Plus, Repeat, Trash2, Trophy } from 'lucide-react';
+import { Archive, ArchiveRestore, CalendarClock, CalendarOff, Check, Flame, ListTodo, Pencil, Plus, Repeat, Sparkles, Trash2, Trophy } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
-import { CATEGORIES, WEEKDAYS } from '../lib/constants';
-import { activePause, doneDates, effectiveHabits, frequencyLabel, habitStats, inPause, isScheduled, pauseEnd, pauseLabel, timeLabel } from '../lib/habits';
+import { WEEKDAYS } from '../lib/constants';
+import { activePause, doneDates, effectiveHabits, frequencyLabel, habitStats, inPause, isScheduled, nextOccurrence, pauseEnd, pauseLabel, timeLabel } from '../lib/habits';
+import { CATEGORY_ORDER, EVENT_CATEGORIES, categoryOf, eventEmoji, isEventFrequency, typesOf } from '../lib/events';
+import { FEASTS, RELIGIONS } from '../lib/feasts';
+import { ReligionPrompt } from '../components/ReligionPicker';
 import { addDays, fmtDate, fmtMinutes, startOfWeek, todayISO } from '../lib/dates';
 import { CheckButton } from '../components/HabitCheck';
 import { HABIT_PRESETS } from '../components/HabitFormModal';
@@ -63,7 +66,7 @@ function HabitCalendar({ habit, done }) {
   );
 }
 
-/** Tâches rattachées à l'habitude (ex. : tâches à faire pendant le temps « Travail »). */
+/** Tâches rattachées à l'événement (ex. : tâches à faire pendant le temps « Travail », cadeau d'anniversaire…). */
 function HabitTasks({ habit }) {
   const { state, actions } = useStore();
   const { openModal } = useUI();
@@ -121,14 +124,33 @@ function HabitTasks({ habit }) {
           })}
         </ul>
       )}
-      {!all.length && <p className="text-[11px] text-zinc-400">Aucune tâche : ajoutez celles à faire pendant ce temps (ex. : dossiers, révisions).</p>}
+      {!all.length && (
+        <p className="text-[11px] text-zinc-400">
+          {isEventFrequency(habit.frequency) ? 'Aucune tâche : préparez l’événement (cadeau, documents, réservation…).' : 'Aucune tâche : ajoutez celles à faire pendant ce temps (ex. : dossiers, révisions).'}
+        </p>
+      )}
     </div>
   );
 }
 
+/** « aujourd'hui », « demain », « dans 12 j », « dans 3 mois »… */
+export function inDaysLabel(n) {
+  if (n == null) return '';
+  if (n === 0) return "aujourd'hui";
+  if (n === 1) return 'demain';
+  if (n < 60) return `dans ${n} j`;
+  return `dans ${Math.round(n / 30.4)} mois`;
+}
+
+/** Pastille de catégorie d'un événement. */
+export function CategoryBadge({ habit, className }) {
+  const c = EVENT_CATEGORIES[categoryOf(habit)];
+  return <span className={cx('inline-flex shrink-0 items-center rounded px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset', c.badge, className)}>{c.label}</span>;
+}
+
 function HabitCard({ habit, done }) {
   const goalColorOf = useGoalColor();
-  const { idx, actions } = useStore();
+  const { state, idx, actions } = useStore();
   const { openModal } = useUI();
   const T = todayISO();
   const st = habitStats(habit, done, T);
@@ -141,8 +163,9 @@ function HabitCard({ habit, done }) {
         {!habit.archived && canToday && <CheckButton habit={habit} date={T} done={st.doneToday} />}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
+            <span aria-hidden className="shrink-0">{eventEmoji(habit, state.settings.religion)}</span>
             {goal && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: goalColorOf(goal) }} />}
-            <h3 className="truncate font-semibold">{habit.title}</h3>
+            <h3 className="truncate font-semibold" title={habit.title}>{habit.title}</h3>
           </div>
           <p className="mt-0.5 text-xs text-zinc-500">
             {[frequencyLabel(habit), timeLabel(habit), habit.minutes ? fmtMinutes(habit.minutes) : null, goal?.title].filter(Boolean).join(' · ')}
@@ -153,7 +176,7 @@ function HabitCard({ habit, done }) {
             </p>
           )}
           {habit.pauses?.length > 0 && !activePause(habit, T) && (
-            <p className="mt-0.5 text-[11px] text-zinc-400">{habit.pauses.length === 1 ? '1 période sans habitude' : `${habit.pauses.length} périodes sans habitude`}</p>
+            <p className="mt-0.5 text-[11px] text-zinc-400">{habit.pauses.length === 1 ? '1 période sans cet événement' : `${habit.pauses.length} périodes sans cet événement`}</p>
           )}
         </div>
         <div className="flex shrink-0">
@@ -173,6 +196,26 @@ function HabitCard({ habit, done }) {
         </div>
       </div>
 
+      {st.event ? (
+        <div className="mt-4 flex items-center gap-3 rounded-lg bg-indigo-50 px-3 py-2.5 dark:bg-indigo-500/10">
+          <CalendarClock className="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" />
+          <div className="min-w-0 flex-1">
+            {st.next ? (
+              <>
+                <div className="font-display text-base font-bold text-indigo-900 dark:text-indigo-100">
+                  {fmtDate(st.next, { weekday: 'long', day: 'numeric', month: 'long', year: st.next.slice(0, 4) === T.slice(0, 4) ? undefined : 'numeric' })}
+                </div>
+                <div className="text-[11px] text-indigo-700/80 dark:text-indigo-300/80">
+                  Prochaine fois, {inDaysLabel(st.inDays)}
+                  {st.last ? ` · dernière : ${fmtDate(st.last, { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                </div>
+              </>
+            ) : (
+              <div className="text-sm text-zinc-500">{st.last ? `Passé (${fmtDate(st.last, { day: 'numeric', month: 'long', year: 'numeric' })})` : 'Aucune date à venir'}</div>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className="mt-4 grid grid-cols-3 gap-2 text-center">
         <div className="rounded-lg bg-amber-50 px-2 py-2 dark:bg-amber-500/10">
           <div className="flex items-center justify-center gap-1 text-lg font-semibold tabular-nums text-amber-700 dark:text-amber-300">
@@ -193,6 +236,7 @@ function HabitCard({ habit, done }) {
           <div className="text-[10px] text-zinc-500">{habit.frequency === 'weekly' ? 'Réussite 4 sem.' : 'Réussite 30 j'}</div>
         </div>
       </div>
+      )}
       {habit.frequency === 'weekly' && (
         <p className="mt-2 text-xs text-zinc-500">
           Cette semaine : <span className="font-medium text-zinc-700 dark:text-zinc-200">{st.thisWeek} / {st.target}</span>
@@ -202,12 +246,14 @@ function HabitCard({ habit, done }) {
 
       {!habit.archived && <HabitTasks habit={habit} />}
 
-      <div className="mt-4">
-        <HabitCalendar habit={habit} done={done} />
-        <p className="mt-1.5 text-[10px] text-zinc-400">
-          {done?.size || 0} fois au total · cliquez une case pour corriger un jour passé
-        </p>
-      </div>
+      {!st.event && (
+        <div className="mt-4">
+          <HabitCalendar habit={habit} done={done} />
+          <p className="mt-1.5 text-[10px] text-zinc-400">
+            {done?.size || 0} fois au total · cliquez une case pour corriger un jour passé
+          </p>
+        </div>
+      )}
     </Card>
   );
 }
@@ -261,7 +307,7 @@ function HolidaysEditor({ value, onChange, settings }) {
         <p className="mt-0.5 text-xs text-zinc-500">Fêtes nationales et religieuses, ajoutées automatiquement chaque année.</p>
         {value.enabled && (
           <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 pl-6">
-            {chk('habits', 'Habitudes en pause')}
+            {chk('habits', 'Routines en pause')}
             {chk('tasks', 'Bloquer aussi les tâches')}
             {chk('bridges', 'Ponts (vendredi après un jeudi férié, lundi avant un mardi férié)', false)}
           </div>
@@ -281,7 +327,7 @@ function HolidaysEditor({ value, onChange, settings }) {
                 </option>
               ))}
             </select>
-            {chk('schoolHabits', 'Habitudes en pause', false)}
+            {chk('schoolHabits', 'Routines en pause', false)}
             {chk('schoolTasks', 'Bloquer aussi les tâches')}
           </div>
         )}
@@ -402,7 +448,7 @@ function HolidaysEditor({ value, onChange, settings }) {
   );
 }
 
-/** Périodes communes à toutes les habitudes (vacances, voyage…), enregistrées dans les paramètres (synchronisés). */
+/** Périodes communes à toutes les routines (vacances, voyage…), enregistrées dans les paramètres (synchronisés). */
 function SharedPausesModal({ onClose }) {
   const { state, actions } = useStore();
   const [pauses, setPauses] = useState(() => (state.settings.habitPauses || []).map((p) => ({ ...p })));
@@ -419,7 +465,7 @@ function SharedPausesModal({ onClose }) {
     <Modal
       open
       onClose={onClose}
-      title="Périodes communes (habitudes et tâches)"
+      title="Périodes communes (routines et tâches)"
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
@@ -431,7 +477,7 @@ function SharedPausesModal({ onClose }) {
     >
       <div className="space-y-3">
         <p className="text-sm text-zinc-500">
-          Vacances, voyage, jours fériés… : pendant ces périodes, aucune habitude n'est proposée ni rappelée et les séries ne sont pas cassées. Si « tâches aussi » est coché, ces journées deviennent du temps protégé : le plan n'y place aucune tâche et celles déjà prévues vous sont proposées ailleurs.
+          Vacances, voyage, jours fériés… : pendant ces périodes, aucune routine n'est proposée ni rappelée et les séries ne sont pas cassées (les événements datés — anniversaires, déclarations… — restent maintenus). Si « tâches aussi » est coché, ces journées deviennent du temps protégé : le plan n'y place aucune tâche et celles déjà prévues vous sont proposées ailleurs.
         </p>
         <PauseEditor pauses={pauses} onChange={setPauses} placeholder="Ex. : Voyage, Congé annuel" taskOption />
         <HolidaysEditor value={hol} onChange={setHol} settings={state.settings} />
@@ -444,12 +490,60 @@ function SharedPausesModal({ onClose }) {
   );
 }
 
+/** Exemples d'ajout rapide : un par catégorie, puis les routines. */
+const QUICK = [
+  ['family', 'birthday'],
+  ['family', 'wedding'],
+  ['health', 'doctor'],
+  ['accounting', 'vatmonthly'],
+  ['finance', 'results'],
+];
+const quickDefaults = (category, key) => {
+  const t = typesOf(category).find((x) => x.key === key);
+  return { category, kind: t.key, title: t.label, frequency: t.f, ...(t.m && { minutes: t.m }), _e: t.e };
+};
+
+/** Événements des 30 prochains jours (datés), du plus proche au plus lointain. */
+function Upcoming({ habits, religion }) {
+  const { openModal } = useUI();
+  const T = todayISO();
+  const list = habits
+    .filter((h) => isEventFrequency(h.frequency))
+    .map((h) => ({ h, d: nextOccurrence(h, T, 30) }))
+    .filter((x) => x.d)
+    .sort((a, b) => a.d.localeCompare(b.d) || a.h.title.localeCompare(b.h.title));
+  if (!list.length) return null;
+  return (
+    <Card className="p-4">
+      <SectionTitle icon={CalendarClock}>À venir (30 jours)</SectionTitle>
+      <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+        {list.map(({ h, d }) => {
+          const n = Math.round((new Date(d) - new Date(T)) / 864e5);
+          return (
+            <li key={h.id}>
+              <button type="button" onClick={() => openModal('habit', { habit: h })} className="flex w-full items-center gap-3 py-2 text-left text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+                <span className="w-24 shrink-0 text-xs tabular-nums text-zinc-500">{fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                <span aria-hidden>{eventEmoji(h, religion)}</span>
+                <span className="min-w-0 flex-1 truncate font-medium">{h.title}</span>
+                <CategoryBadge habit={h} className="hidden sm:inline-flex" />
+                <span className={cx('w-20 shrink-0 text-right text-xs font-medium', n <= 1 ? 'text-indigo-600 dark:text-indigo-300' : 'text-zinc-500')}>{inDaysLabel(n)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 export default function Habits() {
-  const { state } = useStore();
+  const { state, actions } = useStore();
   const { openModal } = useUI();
   const [showArchived, setShowArchived] = useState(false);
   const [sharedOpen, setSharedOpen] = useState(false);
+  const [cat, setCat] = useState('all');
   const own = state.settings.habitPauses || [];
+  const religion = state.settings.religion || '';
   const T0 = todayISO();
   const holidays = holidayPauses(state.settings, 'habits', T0);
   const shared = holidays.length ? [...own, ...holidays] : own;
@@ -460,31 +554,51 @@ export default function Habits() {
   const habits = effectiveHabits(state);
   const active = habits.filter((h) => !h.archived);
   const archived = habits.filter((h) => h.archived);
+  const count = (c) => active.filter((h) => categoryOf(h) === c).length;
+  const shown = cat === 'all' ? active : active.filter((h) => categoryOf(h) === cat);
+  const groups = CATEGORY_ORDER.map((c) => [c, shown.filter((h) => categoryOf(h) === c)]).filter(([, l]) => l.length);
+
+  // Fêtes de la religion du profil pas encore ajoutées.
+  const haveFeast = new Set((state.habits || []).filter((h) => h.feast).map((h) => h.feast));
+  const missingFeasts = religion && religion !== 'none' ? (FEASTS[religion] || []).filter((x) => !haveFeast.has(x.key)) : [];
+  const addFeasts = () => {
+    if (!window.confirm(`Ajouter ${missingFeasts.length} fête${missingFeasts.length > 1 ? 's' : ''} (${RELIGIONS[religion].label}) : ${missingFeasts.map((x) => x.label).join(', ')} ?`)) return;
+    for (const x of missingFeasts) actions.addHabit({ title: x.label, category: 'religious', kind: x.key, feast: x.key, frequency: 'feast', days: [], timesPerWeek: null, minutes: 0, time: null, endTime: null, pauses: [], remindDays: 1, goalId: null });
+    setCat('religious');
+  };
+
+  const chip = (active) =>
+    cx(
+      'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition',
+      active ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm' : 'border-zinc-200 bg-white text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
+    );
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="max-w-2xl">
-          <h1 className="text-2xl font-bold tracking-tight">Habitudes</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Événements</h1>
           <p className="mt-1 text-sm text-zinc-500">
-            Les petites actions répétées qui font avancer vos objectifs. Une habitude avec une heure réserve son créneau : le plan n'y place pas de tâche.
+            Famille et amis, santé, comptabilité, finance, fêtes religieuses et routines : chaque événement a sa récurrence (une fois, chaque mois, chaque année…) et son rappel. Un événement avec une heure réserve son créneau : le plan n'y place pas de tâche.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setSharedOpen(true)} title="Périodes sans habitudes, pour toutes les habitudes">
+          <Button onClick={() => setSharedOpen(true)} title="Périodes sans routines (vacances, voyage…)">
             <CalendarOff className="h-4 w-4" /> Périodes communes{own.length ? ` (${own.length})` : ''}
           </Button>
-          <Button variant="primary" onClick={() => openModal('habit')}>
-            <Plus className="h-4 w-4" /> Nouvelle habitude
+          <Button variant="primary" onClick={() => openModal('habit', cat !== 'all' ? { defaults: { category: cat } } : undefined)}>
+            <Plus className="h-4 w-4" /> Nouvel événement
           </Button>
         </div>
       </div>
+
+      <ReligionPrompt />
 
       {sharedNow ? (
         <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
           <CalendarOff className="h-4 w-4 shrink-0" />
           <span>
-            Habitudes en pause{sharedNow.label ? ` (${sharedNow.label})` : ''} jusqu'au {fmtDate(pauseEnd({ pauses: [], _shared: shared }, T0), { day: 'numeric', month: 'long' })} : rien à cocher, les séries sont préservées
+            Routines en pause{sharedNow.label ? ` (${sharedNow.label})` : ''} jusqu'au {fmtDate(pauseEnd({ pauses: [], _shared: shared }, T0), { day: 'numeric', month: 'long' })} : rien à cocher, les séries sont préservées
             {(sharedNow.holiday ? sharedNow.tasks : sharedNow.tasks !== false) ? ', et aucune tâche n’est planifiée.' : '.'}
           </span>
         </div>
@@ -498,18 +612,64 @@ export default function Habits() {
       )}
       {sharedOpen && <SharedPausesModal onClose={() => setSharedOpen(false)} />}
 
-      {active.length ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {active.map((h) => (
-            <HabitCard key={h.id} habit={h} done={done[h.id]} />
-          ))}
+      <Upcoming habits={active} religion={religion} />
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" className={chip(cat === 'all')} onClick={() => setCat('all')}>
+          Tous <span className="opacity-70">{active.length}</span>
+        </button>
+        {CATEGORY_ORDER.map((c) => (
+          <button key={c} type="button" className={chip(cat === c)} onClick={() => setCat(c)}>
+            <span aria-hidden>{EVENT_CATEGORIES[c].emoji}</span> {EVENT_CATEGORIES[c].label}
+            {count(c) > 0 && <span className="opacity-70">{count(c)}</span>}
+          </button>
+        ))}
+      </div>
+
+      {missingFeasts.length > 0 && (cat === 'all' || cat === 'religious') && (
+        <div className="flex flex-col gap-3 rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-3 text-sm sm:flex-row sm:items-center dark:border-cyan-500/30 dark:bg-cyan-500/10">
+          <span className="flex min-w-0 flex-1 items-start gap-2 text-cyan-900 dark:text-cyan-100">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-cyan-700 dark:text-cyan-300" />
+            {missingFeasts.length} fête{missingFeasts.length > 1 ? 's' : ''} ({RELIGIONS[religion].label}) à ajouter, avec leur date calculée chaque année et un rappel la veille.
+          </span>
+          <Button size="sm" variant="primary" onClick={addFeasts}>
+            <Plus className="h-3.5 w-3.5" /> Ajouter les fêtes de ma religion
+          </Button>
         </div>
+      )}
+
+      {groups.length ? (
+        groups.map(([c, list]) => (
+          <section key={c}>
+            <SectionTitle>
+              <span aria-hidden className="mr-1">{EVENT_CATEGORIES[c].emoji}</span>
+              {EVENT_CATEGORIES[c].label} ({list.length})
+            </SectionTitle>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {list.map((h) => (
+                <HabitCard key={h.id} habit={h} done={done[h.id]} />
+              ))}
+            </div>
+          </section>
+        ))
       ) : (
-        <EmptyState icon={Repeat} title="Aucune habitude" text="Commencez petit : une habitude de 10 à 20 minutes tenue chaque jour vaut mieux qu'un grand effort ponctuel." />
+        <EmptyState
+          icon={Repeat}
+          title={cat === 'all' ? 'Aucun événement' : `Aucun événement « ${EVENT_CATEGORIES[cat].label} »`}
+          text={cat === 'all' ? 'Ajoutez un anniversaire, un rendez-vous, une déclaration à faire ou une routine de 10 à 20 minutes par jour.' : EVENT_CATEGORIES[cat].hint}
+        />
       )}
 
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="text-xs text-zinc-500">Exemples :</span>
+        {QUICK.map(([c, k]) => {
+          const { _e, ...q } = quickDefaults(c, k);
+          return (
+            <Button key={k} size="sm" variant="ghost" onClick={() => openModal('habit', { defaults: q })}>
+              <span aria-hidden>{_e}</span> {q.title}
+            </Button>
+          );
+        })}
         {HABIT_PRESETS.map((q) => (
           <Button key={q.title} size="sm" variant="ghost" onClick={() => openModal('habit', { defaults: q })}>
             <Plus className="h-3 w-3" /> {q.title}
@@ -527,7 +687,7 @@ export default function Habits() {
               </Button>
             }
           >
-            Archivées ({archived.length})
+            Archivés ({archived.length})
           </SectionTitle>
           {showArchived && (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

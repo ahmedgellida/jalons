@@ -51,7 +51,7 @@ function DayTimeline({ day, commitments, settings }) {
           key={`h${h.id}-${a}`}
           className="absolute inset-y-1 rounded-sm bg-amber-400/80 dark:bg-amber-500/70"
           style={{ left: pct(a), width: `max(3px, ${pct(b - a)})` }}
-          title={`Habitude : ${h.title} (${h.time}, ${fmtMinutes(h.minutes)})`}
+          title={`Événement : ${h.title} (${h.time}, ${fmtMinutes(h.minutes)})`}
         />
       ))}
       {(day.protected || []).map(([a, b, p]) => (
@@ -312,7 +312,7 @@ export default function Capacity() {
           icon={Hourglass}
           label="Libre exploitable"
           value={fmtHours(cap.plannableMin)}
-          sub={`Créneaux ≥ ${settings.minSlot} min entre ${settings.dayStart} et ${settings.dayEnd}${cap.protectedMin ? ` · ${fmtHours(cap.protectedMin)} protégées cette semaine` : ''}${cap.habitMin ? ` · ${fmtHours(cap.habitMin)} d'habitudes` : ''}`}
+          sub={`Créneaux ≥ ${settings.minSlot} min entre ${settings.dayStart} et ${settings.dayEnd}${cap.protectedMin ? ` · ${fmtHours(cap.protectedMin)} protégées cette semaine` : ''}${cap.habitMin ? ` · ${fmtHours(cap.habitMin)} d'événements` : ''}`}
         />
         <Kpi icon={Target} label="Disponible pour les objectifs" value={fmtHours(cap.goalMin)} sub={`${settings.allocationPct} % du libre exploitable`} />
       </div>
@@ -412,7 +412,7 @@ export default function Capacity() {
                   </span>
                 )}
                 <a href="#/habits" className="text-indigo-600 hover:underline dark:text-indigo-400">
-                  modifier (page Habitudes)
+                  modifier (page Événements)
                 </a>
               </p>
             )}

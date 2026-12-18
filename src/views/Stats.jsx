@@ -118,7 +118,7 @@ function RamadanStats({ state, idx, T }) {
   const tiles = [
     { label: 'Temps investi par jour', value: fmtMinutes(rep.perDay) || '0 min', sub: cmp(rep.perDay, rep.perDayBefore, (x) => fmtMinutes(x) || '0 min') },
     { label: 'Tâches terminées', value: cur.tasksDone, sub: cmp(cur.tasksDone, before.tasksDone, String) },
-    { label: 'Réussite des habitudes', value: cur.habitRate == null ? '—' : `${cur.habitRate} %`, sub: before.habitRate == null ? null : `avant : ${before.habitRate} %` },
+    { label: 'Réussite des événements', value: cur.habitRate == null ? '—' : `${cur.habitRate} %`, sub: before.habitRate == null ? null : `avant : ${before.habitRate} %` },
     { label: 'Jours actifs', value: `${cur.activeDays} / ${cur.elapsedDays}`, sub: `avant : ${before.activeDays} / ${before.days}` },
   ];
   return (
@@ -207,7 +207,7 @@ export default function Stats() {
         <Kpi icon={CheckCircle2} label="Tâches terminées" value={m.tasksDone} sub={m.completion == null ? 'aucune tâche prévue' : `${m.completion} % des tâches prévues`} />
         <Kpi icon={Gauge} label="Écart aux estimations" value={pctAccuracy(m.accuracy)} sub={m.accuracy == null ? 'pas encore de données' : m.accuracy >= 1 ? 'plus long que prévu' : 'plus court que prévu'} />
         <Kpi icon={CalendarDays} label="Jours actifs" value={`${m.activeDays} / ${m.elapsedDays}`} sub={m.elapsedDays ? `${Math.round((m.activeDays / m.elapsedDays) * 100)} % des jours` : null} />
-        <Kpi icon={Repeat} label="Habitudes" value={m.habitRate == null ? '—' : `${m.habitRate} %`} sub={m.habits.length ? `${m.habits.length} habitude${m.habits.length > 1 ? 's' : ''} suivie${m.habits.length > 1 ? 's' : ''}` : 'aucune habitude'} />
+        <Kpi icon={Repeat} label="Événements" value={m.habitRate == null ? '—' : `${m.habitRate} %`} sub={m.habits.length ? `${m.habits.length} événement${m.habits.length > 1 ? 's' : ''} suivi${m.habits.length > 1 ? 's' : ''}` : 'aucun événement'} />
       </div>
 
       {tips.length > 0 && (
@@ -314,7 +314,7 @@ export default function Stats() {
               </IconButton>
             }
           >
-            Réalisation et habitudes · 6 mois
+            Réalisation et événements · 6 mois
           </SectionTitle>
           {tableB ? (
             <table className="w-full text-xs">
@@ -322,7 +322,7 @@ export default function Stats() {
                 <tr className="text-left text-zinc-500">
                   <th className="py-1 font-medium">Mois</th>
                   <th className="py-1 text-right font-medium">Tâches prévues terminées</th>
-                  <th className="py-1 text-right font-medium">Réussite des habitudes</th>
+                  <th className="py-1 text-right font-medium">Réussite des événements</th>
                   <th className="py-1 text-right font-medium">Écart aux estimations</th>
                 </tr>
               </thead>
@@ -348,7 +348,7 @@ export default function Stats() {
                   <Tooltip content={<ChartTooltip ct={ct} format={(v) => `${v} %`} />} />
                   <Legend iconType="plainline" iconSize={12} wrapperStyle={{ fontSize: 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
                   <Line type="monotone" dataKey="completion" name="Tâches prévues terminées" stroke={seriesColor(0, state.theme)} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: ct.tooltipBg }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
-                  <Line type="monotone" dataKey="habitRate" name="Réussite des habitudes" stroke={seriesColor(1, state.theme)} strokeWidth={2} strokeDasharray="5 3" dot={{ r: 4, strokeWidth: 2, fill: ct.tooltipBg }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
+                  <Line type="monotone" dataKey="habitRate" name="Réussite des événements" stroke={seriesColor(1, state.theme)} strokeWidth={2} strokeDasharray="5 3" dot={{ r: 4, strokeWidth: 2, fill: ct.tooltipBg }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -383,7 +383,7 @@ export default function Stats() {
 
       {m.habits.length > 0 && (
         <section>
-          <SectionTitle icon={Repeat}>Habitudes · {monthLabel(ym)}</SectionTitle>
+          <SectionTitle icon={Repeat}>Événements · {monthLabel(ym)}</SectionTitle>
           <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {m.habits.map((x) => (
               <div key={x.habit.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
