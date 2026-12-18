@@ -398,6 +398,18 @@ export function habitDays(state, dates, { today = todayISO(), habitId = null, ke
   return out;
 }
 
+/**
+ * Événements datés (une fois, mensuels, trimestriels, annuels, fêtes) par jour entre `from` et `to` inclus :
+ * { 'AAAA-MM-JJ': [événement du jour, …] } — pour les vues Mois et Année du planning, toutes années confondues.
+ */
+export function datedEventsByDate(state, from, to, { habitId = null } = {}) {
+  const out = {};
+  const hs = (state.habits || []).filter((h) => !h.archived && isEventFrequency(h.frequency) && (!habitId || h.id === habitId));
+  if (!hs.length) return out;
+  for (let d = from; d <= to; d = addDays(d, 1)) for (const h of hs) if (isScheduled(h, d)) (out[d] ||= []).push(atDate(h, d));
+  return out;
+}
+
 /** Réussite d'un jour passé (0 à 1), ou null s'il n'y avait rien d'attendu ou si le jour n'est pas fini. */
 export const habitDayRate = (r) => (r && r.done + r.missed > 0 && !r.todo ? r.done / (r.done + r.missed) : null);
 

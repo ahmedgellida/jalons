@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useGoalColor } from '../lib/useGoalColor';
 import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronLeft, ChevronRight, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
@@ -10,7 +10,8 @@ import { Button, Card, EmptyState, IconButton, ShowMore, cx } from '../component
 import TaskRow from '../components/TaskRow';
 import { goalColor } from '../lib/chartColors';
 import { setTouchDropHandler, touchDragProps } from '../lib/touchDrag';
-import { dayHabits, frequencyLabel, habitDayRate, habitDays, timeLabel } from '../lib/habits';
+import { datedEventsByDate, dayHabits, frequencyLabel, habitDayRate, habitDays, timeLabel } from '../lib/habits';
+import { eventEmoji } from '../lib/events';
 import { CheckButton } from '../components/HabitCheck';
 
 /** Filtre par objectif : '' = tout, 'none' = tâches sans objectif, sinon l'id de l'objectif. */
@@ -26,6 +27,33 @@ function useHabitDays(dates) {
   const { keep } = useFilter();
   if (!sel) return null;
   return habitDays(state, dates, { habitId: sel === 'all' ? null : sel, keep });
+}
+
+/** Événements datés (anniversaires, échéances…) entre deux dates, selon le choix « Événements affichés ». */
+function useDatedEvents(from, to) {
+  const { state } = useStore();
+  const sel = useContext(HabitCtx);
+  return useMemo(() => (sel ? datedEventsByDate(state, from, to, { habitId: sel === 'all' ? null : sel }) : {}), [state.habits, from, to, sel]);
+}
+
+/** Événement daté dans une case du mois : ouvre sa fiche. */
+function EventChip({ habit }) {
+  const { state } = useStore();
+  const { openModal } = useUI();
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        openModal('habit', { habit: state.habits.find((x) => x.id === habit.id) || habit });
+      }}
+      title={`${habit.title}${habit.time ? ` · ${habit.time}` : ''} — modifier l’événement`}
+      className="flex w-full items-center gap-1 truncate rounded bg-indigo-50 px-1 py-0.5 text-left text-[10px] font-medium text-indigo-800 hover:bg-indigo-100 dark:bg-indigo-500/15 dark:text-indigo-200 dark:hover:bg-indigo-500/25"
+    >
+      <span aria-hidden className="shrink-0">{eventEmoji(habit, state.settings.religion)}</span>
+      <span className="truncate">{habit.title}</span>
+    </button>
+  );
 }
 
 const H_STATE = {
@@ -188,6 +216,8 @@ const DAY_BADGE = {
 /** Habitudes du jour affiché, cochables (jour passé : rattrapage possible ; jour à venir : non). */
 function DayHabits({ date }) {
   const { state, idx } = useStore();
+  const { openModal } = useUI();
+  const edit = (h) => openModal('habit', { habit: state.habits.find((x) => x.id === h.id) || h });
   const { keep } = useFilter();
   const sel = useContext(HabitCtx);
   const T = todayISO();
@@ -222,12 +252,14 @@ function DayHabits({ date }) {
               ) : (
                 <CheckButton habit={h} date={date} done={done} size="sm" disabled={future && !done} title={future && !done ? 'Jour à venir' : undefined} />
               )}
-              <div className="min-w-0 flex-1">
-                <div className={cx('truncate text-sm font-medium', done && 'text-zinc-400 line-through', st === 'paused' && 'text-zinc-400')}>{h.title}</div>
+              <button type="button" onClick={() => edit(h)} title="Modifier l’événement" className="min-w-0 flex-1 text-left">
+                <div className={cx('truncate text-sm font-medium hover:text-indigo-600 dark:hover:text-indigo-400', done && 'text-zinc-400 line-through', st === 'paused' && 'text-zinc-400')}>
+                  {eventEmoji(h, state.settings.religion)} {h.title}
+                </div>
                 <div className="truncate text-[11px] text-zinc-500">
                   {[timeLabel(h), h.minutes ? fmtMinutes(h.minutes) : null, week ? `${week.count}/${week.target} cette semaine` : frequencyLabel(h), goal?.title].filter(Boolean).join(' · ')}
                 </div>
-              </div>
+              </button>
               {badge && <span className={cx('shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium', badge[1])}>{badge[0]}</span>}
             </div>
           );
@@ -310,6 +342,7 @@ function DayView({ date }) {
 /** Habitudes d'un jour dans la vue semaine : pastilles cochables (pas les jours à venir). */
 function WeekHabits({ date }) {
   const { state, actions } = useStore();
+  const { openModal } = useUI();
   const { keep } = useFilter();
   const sel = useContext(HabitCtx);
   const T = todayISO();
@@ -321,27 +354,36 @@ function WeekHabits({ date }) {
       {list.map(({ habit: h, done, state: st }) => {
         const future = date > T && !done;
         return (
-          <button
+          <div
             key={h.id}
-            type="button"
-            disabled={future}
-            onClick={() => actions.toggleHabit(h.id, date, h.minutes)}
-            title={future ? `${h.title} : jour à venir` : done ? `${h.title} : fait — toucher pour décocher` : `${h.title} : marquer comme fait`}
             className={cx(
-              'flex w-full items-center gap-1.5 rounded-md border border-dashed px-1.5 py-1 text-left text-[11px] transition disabled:cursor-default',
+              'flex w-full items-center gap-1.5 rounded-md border border-dashed px-1.5 py-1 text-[11px] transition',
               done
                 ? 'border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-500/40 dark:bg-emerald-500/10 dark:text-emerald-200'
                 : st === 'missed'
-                  ? 'border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-300'
-                  : 'border-zinc-300 text-zinc-600 hover:bg-white dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-900'
+                  ? 'border-rose-200 text-rose-700 dark:border-rose-500/30 dark:text-rose-300'
+                  : 'border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300'
             )}
           >
-            <span className={cx('flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border', done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-current opacity-60')}>
+            <button
+              type="button"
+              disabled={future}
+              onClick={() => actions.toggleHabit(h.id, date, h.minutes)}
+              title={future ? `${h.title} : jour à venir` : done ? `${h.title} : fait — toucher pour décocher` : `${h.title} : marquer comme fait`}
+              className={cx('flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border disabled:cursor-default', done ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-current opacity-60 hover:opacity-100')}
+            >
               {done && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
-            </span>
-            <span className={cx('flex-1 truncate', done && 'line-through opacity-70')}>{h.title}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openModal('habit', { habit: state.habits.find((x) => x.id === h.id) || h })}
+              title={`${h.title} — modifier l’événement`}
+              className={cx('flex min-w-0 flex-1 items-center gap-1 text-left hover:underline', done && 'line-through opacity-70')}
+            >
+              <span className="truncate">{eventEmoji(h, state.settings.religion)} {h.title}</span>
+            </button>
             {h.time && <span className="shrink-0 tabular-nums opacity-60">{h.time}</span>}
-          </button>
+          </div>
         );
       })}
     </div>
@@ -425,6 +467,7 @@ function MonthView({ anchor, onPickDay }) {
   for (const t of state.tasks) if (t.date && t.date >= days[0] && t.date <= days[days.length - 1] && keep(t)) (byDate[t.date] ||= []).push(t);
   const due = deadlinesByDate(state, idx, keepGoal);
   const hd = useHabitDays(days);
+  const evs = useDatedEvents(days[0], days[days.length - 1]);
   const single = useContext(HabitCtx) !== 'all';
   const ht = habitTotal(hd, days.filter((d) => d.startsWith(ym)));
   const monthTasks = Object.entries(byDate).filter(([d]) => d.startsWith(ym)).flatMap(([, l]) => l);
@@ -473,6 +516,12 @@ function MonthView({ anchor, onPickDay }) {
                   </div>
                 )}
                 {hd && <HabitMark r={hd[d]} single={single} />}
+                {/* Téléphone : emoji des événements datés (le jour ouvert les détaille) */}
+                {evs[d] && (
+                  <div className="mt-0.5 truncate text-[11px] leading-none sm:hidden" title={evs[d].map((h) => h.title).join('\n')}>
+                    {evs[d].map((h) => eventEmoji(h, state.settings.religion)).join('')}
+                  </div>
+                )}
                 {/* Téléphone : points colorés ; grand écran : titres */}
                 <div className="mt-1 flex flex-wrap gap-0.5 sm:hidden">
                   {tasks.slice(0, 6).map((t) => (
@@ -482,6 +531,9 @@ function MonthView({ anchor, onPickDay }) {
                 </div>
               </button>
               <div className="mt-1 hidden space-y-0.5 sm:block">
+                {(evs[d] || []).map((h) => (
+                  <EventChip key={h.id} habit={h} />
+                ))}
                 {tasks.slice(0, 3).map((t) => (
                   <MonthChip key={t.id} task={t} />
                 ))}
@@ -552,6 +604,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
   const allDays = [];
   for (let d = `${y}-01-01`; d <= `${y}-12-31`; d = addDays(d, 1)) allDays.push(d);
   const hd = useHabitDays(allDays);
+  const evs = useDatedEvents(`${y}-01-01`, `${y}-12-31`);
   const yh = habitTotal(hd, allDays);
   const load = {};
   const count = {};
@@ -579,11 +632,14 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
             mLoad += load[d] || 0;
           }
           const mh = hd && habitTotal(hd, days.filter((d) => d.startsWith(m)));
+          const mEv = days.filter((d) => d.startsWith(m)).reduce((a, d) => a + (evs[d]?.length || 0), 0);
           return (
             <Card key={m} className="p-2.5">
               <button type="button" onClick={() => onPickMonth(`${m}-01`)} className="mb-1.5 flex w-full items-baseline justify-between gap-2 px-0.5 text-left hover:text-indigo-600">
                 <span className="text-sm font-semibold capitalize">{fmtDate(`${m}-01`, { month: 'long' })}</span>
-                <span className="truncate text-[10px] tabular-nums text-zinc-400">{hd ? (mh.want ? `événements ${mh.rate} %` : '—') : mTasks ? `${mTasks} t. · ${fmtMinutes(mLoad) || '0 min'}` : '—'}</span>
+                <span className="truncate text-[10px] tabular-nums text-zinc-400">
+                  {[mEv ? `${mEv} évén.` : null, hd ? (mh.want ? `réussite ${mh.rate} %` : null) : mTasks ? `${mTasks} t. · ${fmtMinutes(mLoad) || '0 min'}` : null].filter(Boolean).join(' · ') || '—'}
+                </span>
               </button>
               <div className="grid grid-cols-7 gap-0.5 text-center text-[10px]">
                 {['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((d, k) => (
@@ -601,6 +657,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
                     count[d] ? `${count[d]} tâche${count[d] > 1 ? 's' : ''}${load[d] ? ` · ${fmtMinutes(load[d])} restantes` : ''}` : null,
                     p ? p[2].title : null,
                     ...dl.map((x) => `${x.kind} : ${x.title}`),
+                    ...(evs[d] || []).map((h) => `${eventEmoji(h, state.settings.religion)} ${h.title}`),
                     habitTip(hr),
                   ].filter(Boolean).join('\n');
                   return (
@@ -626,6 +683,7 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
                       {Number(d.slice(8))}
                       {p && <span className="absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-blue-500" />}
                       {dl.length > 0 && <span className="absolute right-0 top-0 h-1.5 w-1.5 rounded-full bg-amber-500 ring-1 ring-white dark:ring-zinc-900" />}
+                      {evs[d] && <span className="absolute left-0 top-0 h-1.5 w-1.5 rounded-full bg-pink-500 ring-1 ring-white dark:ring-zinc-900" />}
                     </button>
                   );
                 })}
@@ -652,8 +710,9 @@ function YearView({ anchor, onPickDay, onPickMonth }) {
             <span>≤ 1 h · ≤ 3 h · plus</span>
           </span>
         )}
-        <span className="flex items-center gap-1"><span className="inline-block h-[2px] w-3 rounded-full bg-blue-500" /> Férié, congé ou vacances</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-[2px] w-3 rounded-full bg-blue-500" /> Férié ou congé</span>
         <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-1.5 rounded-full bg-amber-500" /> Échéance</span>
+        <span className="flex items-center gap-1"><span className="inline-block h-1.5 w-1.5 rounded-full bg-pink-500" /> Événement daté (anniversaire, échéance…)</span>
         <span className="flex items-center gap-1"><span className="inline-block h-3 w-3 rounded-sm ring-2 ring-indigo-600" /> Aujourd’hui</span>
       </div>
     </div>
