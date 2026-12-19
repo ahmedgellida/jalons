@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { CalendarPlus, Layers, Trash2, X } from 'lucide-react';
 import { useStore } from '../store/store';
 import { RECURRENCE, TASK_STATUS } from '../lib/constants';
-import { fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin } from '../lib/dates';
+import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin } from '../lib/dates';
+import { uid } from '../store/store';
 import { frequencyLabel, timeLabel } from '../lib/habits';
 import { ANCHORS, anchorError, anchorOf, anchorPeriod, nextAnchorSlot, overloadWarning, windowLabel } from '../lib/taskAnchor';
 import { Button, DurationInput, Field, Modal, cx, inputCls } from './ui';
@@ -18,6 +19,21 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
     }
   );
   const [error, setError] = useState('');
+  // Autres créneaux : la même tâche est créée une fois par créneau (tâches distinctes, reliées par seriesId).
+  const [extra, setExtra] = useState([]);
+  const series = task?.seriesId ? state.tasks.filter((t) => t.seriesId === task.seriesId).sort((a, b) => `${a.date}${a.startTime || ''}`.localeCompare(`${b.date}${b.startTime || ''}`)) : [];
+  const slotMinutes = (x) => {
+    if (!x.startTime || !x.endTime) return Number(form.estimatedMinutes) || 0;
+    let d = timeToMin(x.endTime) - timeToMin(x.startTime);
+    if (d <= 0) d += 1440;
+    return d;
+  };
+  const addSlot = () =>
+    setExtra((l) => {
+      const last = l[l.length - 1] || { date: form.date, startTime: form.startTime, endTime: form.startTime ? minToTime((timeToMin(form.startTime) + (Number(form.estimatedMinutes) || 0)) % 1440) : '' };
+      return [...l, { key: uid(), date: last.date ? addDays(last.date, 1) : form.date, startTime: last.startTime || '', endTime: last.endTime || '' }];
+    });
+  const setSlot = (key, k) => (e) => setExtra((l) => l.map((x) => (x.key === key ? { ...x, [k]: e.target.value } : x)));
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
   const milestones = idx.milestonesByGoal[form.goalId] || [];
   const goal = form.goalId ? idx.goalById[form.goalId] : null;
@@ -53,6 +69,12 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
     if (form.recurrence !== 'none' && !form.date) return setError('Une tâche récurrente doit avoir une date de départ.');
     if (form.recurrence !== 'none' && form.until && form.until < form.date) return setError('La fin de la récurrence précède la date de départ.');
     if (anchorMsg) return setError(anchorMsg);
+    if (extra.length && !form.date) return setError('Choisissez d’abord la date du premier créneau.');
+    for (const [i, x] of extra.entries()) {
+      if (!x.date) return setError(`Créneau ${i + 2} : la date est obligatoire.`);
+      const m = anchorError(state, { ...form, date: x.date, startTime: x.startTime || null, estimatedMinutes: slotMinutes(x) });
+      if (m) return setError(`Créneau ${i + 2} (${fmtDate(x.date)}) : ${m}`);
+    }
     const data = {
       title: form.title.trim(), notes: form.notes, goalId: form.goalId || null, milestoneId: (form.goalId && form.milestoneId) || null, 
       anchor: form.anchor || null, habitId: (form.anchor === 'habit' && form.habitId) || null, commitmentId: (form.anchor === 'commitment' && form.commitmentId) || null,
@@ -60,6 +82,11 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
       date: form.date || null, startTime: form.date && form.startTime ? form.startTime : null,
       estimatedMinutes: Number(form.estimatedMinutes) || 0, recurrence: form.recurrence,
     };
+    const seriesId = extra.length ? task?.seriesId || uid() : task?.seriesId || null;
+    if (seriesId) data.seriesId = seriesId;
+    for (const x of extra) {
+      actions.addTask({ ...data, date: x.date, startTime: x.startTime || null, estimatedMinutes: slotMinutes(x), status: 'planned' });
+    }
     if (editing) {
       actions.updateTask(task.id, data);
       if (form.status !== task.status) actions.setTaskStatus(task.id, form.status);
@@ -80,20 +107,23 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
           {editing && (
             <Button
               variant="ghost"
-              className="mr-auto !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
+              className="mr-auto !px-2.5 !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
               onClick={() => {
                 const spent = idx.actualByTask?.[task.id] || 0;
-                if (!window.confirm(`Supprimer la tâche « ${task.title} » ?${spent ? `\nLe temps déjà saisi (${fmtMinutes(spent)}) sera aussi supprimé.` : ''}`)) return;
+                const others = series.length - 1;
+                const what = others > 0 ? `ce créneau de « ${task.title} »${task.date ? ` (${fmtDate(task.date)}${task.startTime ? ` à ${task.startTime}` : ''})` : ''}` : `la tâche « ${task.title} »`;
+                const keep = others > 0 ? `\nLes ${others} autre${others > 1 ? 's' : ''} créneau${others > 1 ? 'x' : ''} de cette tâche ne change${others > 1 ? 'nt' : ''} pas.` : '';
+                if (!window.confirm(`Supprimer ${what} ?${spent ? `\nLe temps déjà saisi (${fmtMinutes(spent)}) sera aussi supprimé.` : ''}${keep}`)) return;
                 actions.deleteTask(task.id);
                 onClose();
               }}
             >
-              <Trash2 className="h-4 w-4" /> Supprimer
+              <Trash2 className="h-4 w-4" /> <span className="max-sm:sr-only">Supprimer</span>
             </Button>
           )}
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="task-form">
-            {editing ? 'Enregistrer' : 'Ajouter la tâche'}
+          <Button variant="primary" type="submit" form="task-form" className="max-sm:flex-1 max-sm:justify-center">
+            {editing ? 'Enregistrer' : extra.length ? `Ajouter (${extra.length + 1} créneaux)` : 'Ajouter la tâche'}
           </Button>
         </>
       }
@@ -102,7 +132,16 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
         <Field label="Titre">
           <input autoFocus className={inputCls} value={form.title} onChange={set('title')} placeholder="Ex. : Lire le chapitre 4" />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        {series.length > 1 && (
+          <div className="flex items-start gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200">
+            <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              Créneau {series.findIndex((t) => t.id === task.id) + 1} sur {series.length} de cette tâche. Les modifications et la suppression ne concernent que ce créneau
+              {task.date ? ` (${fmtDate(task.date, { weekday: 'short', day: 'numeric', month: 'short' })}${task.startTime ? ` · ${slotLabel(task.startTime, task.estimatedMinutes)}` : ''})` : ''}.
+            </span>
+          </div>
+        )}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Objectif (facultatif)">
             <select
               className={inputCls}
@@ -123,7 +162,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
               ))}
             </select>
           </Field>
-          <div className="col-span-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+          <div className="rounded-lg border border-zinc-200 p-3 sm:col-span-2 dark:border-zinc-800">
             <p className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-300">À faire pendant (facultatif)</p>
             <div role="radiogroup" aria-label="À faire pendant" className="grid grid-cols-2 gap-1 sm:grid-cols-4">
               {anchorKinds.map((k) => (
@@ -133,7 +172,7 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
                   role="radio"
                   aria-checked={form.anchor === k}
                   onClick={() => setForm((f) => ({ ...f, anchor: k }))}
-                  className={cx('rounded-md px-2 py-1.5 text-xs font-medium transition', form.anchor === k ? 'bg-indigo-600 text-white' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700')}
+                  className={cx('rounded-md px-2 py-2 text-xs font-medium transition sm:py-1.5', form.anchor === k ? 'bg-indigo-600 text-white' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700')}
                 >
                   {ANCHORS[k]}
                 </button>
@@ -189,7 +228,9 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
             ) : null)}
             {overMsg && <p className="mt-1 text-xs text-red-600 dark:text-red-400">⚠ {overMsg}</p>}
           </div>
-          <Field label="Date planifiée" hint="Laisser vide pour « à programmer »">
+          <div className="grid grid-cols-2 gap-3 rounded-lg border border-zinc-200 p-3 sm:col-span-2 dark:border-zinc-800">
+          <p className="col-span-2 -mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">{extra.length ? 'Créneau 1' : 'Quand'}</p>
+          <Field label="Date planifiée" hint="Laisser vide pour « à programmer »" className="col-span-2 sm:col-span-1">
             <input
               type="date"
               className={inputCls}
@@ -213,9 +254,41 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
           <Field label="Heure de fin">
             <input type="time" aria-label="Heure de fin" className={inputCls} disabled={!form.startTime} value={endTime} min={tMin} max={tMax} onChange={(e) => setEnd(e.target.value)} />
           </Field>
-          <Field label="Durée estimée">
+          <Field label="Durée estimée" className="col-span-2 sm:col-span-1">
             <DurationInput value={form.estimatedMinutes} onChange={set('estimatedMinutes')} />
           </Field>
+          {extra.map((x, i) => (
+            <div key={x.key} className="col-span-2 grid grid-cols-2 gap-2 border-t border-dashed border-zinc-200 pt-3 sm:grid-cols-[1fr_7rem_7rem_auto] dark:border-zinc-700">
+              <p className="col-span-2 -mb-1 flex items-center justify-between text-xs font-medium text-zinc-600 sm:hidden dark:text-zinc-300">
+                Créneau {i + 2}
+                <button type="button" aria-label={`Retirer le créneau ${i + 2}`} onClick={() => setExtra((l) => l.filter((y) => y.key !== x.key))} className="rounded-md p-1.5 text-zinc-400 hover:text-red-600">
+                  <X className="h-4 w-4" />
+                </button>
+              </p>
+              <input type="date" aria-label={`Date du créneau ${i + 2}`} className={cx(inputCls, 'col-span-2 sm:col-span-1')} value={x.date || ''} onChange={setSlot(x.key, 'date')} />
+              <input type="time" aria-label={`Début du créneau ${i + 2}`} className={inputCls} value={x.startTime} onChange={setSlot(x.key, 'startTime')} />
+              <input type="time" aria-label={`Fin du créneau ${i + 2}`} className={inputCls} value={x.endTime} disabled={!x.startTime} onChange={setSlot(x.key, 'endTime')} />
+              <button type="button" aria-label={`Retirer le créneau ${i + 2}`} onClick={() => setExtra((l) => l.filter((y) => y.key !== x.key))} className="hidden rounded-md px-1.5 text-zinc-400 hover:text-red-600 sm:block">
+                <X className="h-4 w-4" />
+              </button>
+              <span className="col-span-2 text-[11px] text-zinc-400 sm:col-span-4">
+                {x.date ? fmtDate(x.date, { weekday: 'long', day: 'numeric', month: 'long' }) : 'Date à choisir'}
+                {x.startTime ? ` · ${slotLabel(x.startTime, slotMinutes(x))}` : ` · ${fmtMinutes(slotMinutes(x))}`}
+              </span>
+            </div>
+          ))}
+          <div className="col-span-2">
+            <Button type="button" size="sm" onClick={addSlot} disabled={!form.date} className="max-sm:w-full max-sm:justify-center">
+              <CalendarPlus className="h-3.5 w-3.5" /> {editing ? 'Programmer aussi sur une autre date' : 'Ajouter une autre date / un autre créneau'}
+            </Button>
+            {!form.date && <p className="mt-1 text-[11px] text-zinc-400">Choisissez d’abord une date pour ajouter d’autres créneaux.</p>}
+            {extra.length > 0 && (
+              <p className="mt-1.5 text-[11px] text-zinc-500">
+                {editing ? `${extra.length} nouveau${extra.length > 1 ? 'x' : ''} créneau${extra.length > 1 ? 'x' : ''} sera ajouté${extra.length > 1 ? 's' : ''}` : `La tâche sera créée ${extra.length + 1} fois, une par créneau`} : chaque créneau se modifie et se supprime séparément.
+              </p>
+            )}
+          </div>
+          </div>
           <Field label="Statut">
             <select className={inputCls} value={form.status} onChange={set('status')}>
               {Object.entries(TASK_STATUS).map(([k, v]) => (

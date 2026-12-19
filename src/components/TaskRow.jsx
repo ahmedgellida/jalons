@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useGoalColor } from '../lib/useGoalColor';
 import { createPortal } from 'react-dom';
 import {
-  CalendarDays, CalendarPlus, CalendarSync, CheckCircle2, Scissors, Circle, Clock, Hourglass, MoreHorizontal, Pencil, Play, Repeat, SkipForward, Square, Timer, Trash2,
+  CalendarDays, CalendarPlus, CalendarSync, CheckCircle2, Scissors, Circle, Clock, Hourglass, Layers, MoreHorizontal, Pencil, Play, Repeat, SkipForward, Square, Timer, Trash2,
 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
 import { CATEGORIES, RECURRENCE, TASK_STATUS } from '../lib/constants';
@@ -31,6 +31,10 @@ export default function TaskRow({ task, showGoal = false, draggable = false, hid
   const overdue = !done && task.date && task.date < todayISO();
   const over = task.estimatedMinutes > 0 && actual > task.estimatedMinutes;
   const [menu, setMenu] = useState(false);
+  // Même tâche programmée sur plusieurs créneaux : rang de ce créneau (« 2/3 »).
+  const series = task.seriesId
+    ? state.tasks.filter((t) => t.seriesId === task.seriesId).sort((a, b) => `${a.date}${a.startTime || ''}`.localeCompare(`${b.date}${b.startTime || ''}`))
+    : null;
   const primary = done
     ? []
     : running
@@ -122,6 +126,12 @@ export default function TaskRow({ task, showGoal = false, draggable = false, hid
             <Clock className="h-3.5 w-3.5" />
             {actual ? `${fmtMinutes(actual)} / ${fmtMinutes(task.estimatedMinutes)}` : fmtMinutes(task.estimatedMinutes)}
           </span>
+          {series && series.length > 1 && (
+            <span className="inline-flex items-center gap-1 tabular-nums" title={`Créneau ${series.findIndex((t) => t.id === task.id) + 1} sur ${series.length} de cette tâche`}>
+              <Layers className="h-3.5 w-3.5" />
+              {series.findIndex((t) => t.id === task.id) + 1}/{series.length}
+            </span>
+          )}
           {task.recurrence !== 'none' && (
             <span className="inline-flex items-center gap-1">
               <Repeat className="h-3.5 w-3.5" />
