@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bell, CalendarDays, Check, ClipboardCheck, Clock, Flag, Play, Repeat, X } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
-import { alarmInApp, dueReminders, getLog, getReminderConfig, parseReminderKey, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
+import { alarmInApp, dueReminders, getLog, getReminderConfig, isNudgeKey, parseReminderKey, saveLog, setReminderConfig, systemNotify } from '../lib/reminders';
 import { todayISO } from '../lib/dates';
 import { noteDelivered, noteTick } from '../lib/missedAlerts';
 import { Button, IconButton } from './ui';
@@ -15,7 +15,7 @@ const SNOOZE_MIN = 5;
  */
 export default function ReminderManager() {
   const { state, idx, actions } = useStore();
-  const { navigate } = useUI();
+  const { navigate, openModal } = useUI();
   const ref = useRef({ state, idx });
   ref.current = { state, idx };
   const [toasts, setToasts] = useState([]);
@@ -110,6 +110,10 @@ export default function ReminderManager() {
       const t = st.tasks.find((x) => x.id === r.id);
       if (t && t.status !== 'done' && st.activeTimer?.taskId !== t.id) actions.startTimer(t.id);
       navigate('planner');
+    }
+    if (act === 'later' && r.kind === 'task') {
+      navigate('planner');
+      if (st.tasks.some((x) => x.id === r.id)) openModal('later', { taskId: r.id });
     }
     if (act === 'done' && r.kind === 'task') {
       const t = st.tasks.find((x) => x.id === r.id);
@@ -218,9 +222,21 @@ export default function ReminderManager() {
               </>
             ) : t.kind === 'task' ? (
               <>
-                <Button size="sm" onClick={() => snooze(t.key)}>
-                  <Clock className="h-3.5 w-3.5" /> +{SNOOZE_MIN} min
-                </Button>
+                {isNudgeKey(t.key) ? (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      openModal('later', { taskId: t.taskId });
+                      dismiss(t.key);
+                    }}
+                  >
+                    <CalendarDays className="h-3.5 w-3.5" /> Reporter
+                  </Button>
+                ) : (
+                  <Button size="sm" onClick={() => snooze(t.key)}>
+                    <Clock className="h-3.5 w-3.5" /> +{SNOOZE_MIN} min
+                  </Button>
+                )}
                 <Button
                   size="sm"
                   variant="primary"

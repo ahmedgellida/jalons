@@ -13,6 +13,7 @@ import GoalFormModal from './components/GoalFormModal';
 import MilestoneFormModal from './components/MilestoneFormModal';
 import TaskFormModal from './components/TaskFormModal';
 import ScheduleModal from './components/ScheduleModal';
+import LaterModal from './components/LaterModal';
 import TimeEntryModal from './components/TimeEntryModal';
 import SettingsModal from './components/SettingsModal';
 import CommitmentFormModal from './components/CommitmentFormModal';
@@ -58,6 +59,7 @@ const MODALS = {
   milestone: MilestoneFormModal,
   task: TaskFormModal,
   schedule: ScheduleModal,
+  later: LaterModal,
   time: TimeEntryModal,
   settings: SettingsModal,
   commitment: CommitmentFormModal,

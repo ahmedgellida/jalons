@@ -397,6 +397,7 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
 /** Boutons d'une notification (tâche : Démarrer / +10 min ; habitude : Fait / +10 min). Voir public/sw.js. */
 export function notifActions(key = '') {
   if (key.startsWith('t:') && key.split('|snooze|')[0].endsWith(END_SUFFIX)) return [{ action: 'done', title: '✓ Terminée' }, { action: 'snooze', title: '+10 min' }];
+  if (key.startsWith('t:') && isNudgeKey(key)) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'later', title: '⏰ Reporter' }];
   if (key.startsWith('t:')) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'snooze', title: '+10 min' }];
   if (key.startsWith('h:')) return [{ action: 'done', title: '✓ Fait' }, { action: 'snooze', title: '+10 min' }];
   return [];
