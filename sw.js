@@ -42,6 +42,7 @@ const SNOOZE_MIN = 10;
 const baseKey = (tag) => String(tag || '').split('|snooze|')[0];
 
 function actionsFor(key) {
+  if (key.startsWith('t:') && key.endsWith(':fin')) return [{ action: 'done', title: '✓ Terminée' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
   if (key.startsWith('t:')) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
   if (key.startsWith('h:')) return [{ action: 'done', title: '✓ Fait' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
   return [];
@@ -141,7 +142,7 @@ self.addEventListener('notificationclick', (e) => {
           client.postMessage({ type: 'stepstime-notif', act, key: data.key });
           return client.focus();
         }
-        const target = new URL(`./?act=${act}&key=${encodeURIComponent(data.key || '')}#/${act === 'done' ? 'habits' : 'planner'}`, self.registration.scope).href;
+        const target = new URL(`./?act=${act}&key=${encodeURIComponent(data.key || '')}#/${act === 'done' && !String(data.key || '').startsWith('t:') ? 'habits' : 'planner'}`, self.registration.scope).href;
         return self.clients.openWindow(target);
       }
       const url = new URL(data.url || './', self.registration.scope).href;
