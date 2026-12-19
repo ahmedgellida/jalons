@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { CalendarPlus, Layers, Trash2, X } from 'lucide-react';
+import { CalendarPlus, CalendarRange, Layers, Trash2, X } from 'lucide-react';
 import { useStore } from '../store/store';
 import { RECURRENCE, TASK_STATUS } from '../lib/constants';
-import { addDays, fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin } from '../lib/dates';
+import { addDays, fmtDate, fmtMinutes, minToTime, parseISO, slotLabel, timeToMin } from '../lib/dates';
 import { uid } from '../store/store';
 import { frequencyLabel, timeLabel } from '../lib/habits';
 import { ANCHORS, anchorError, anchorOf, anchorPeriod, nextAnchorSlot, overloadWarning, windowLabel } from '../lib/taskAnchor';
@@ -33,6 +33,29 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
       const last = l[l.length - 1] || { date: form.date, startTime: form.startTime, endTime: form.startTime ? minToTime((timeToMin(form.startTime) + (Number(form.estimatedMinutes) || 0)) % 1440) : '' };
       return [...l, { key: uid(), date: last.date ? addDays(last.date, 1) : form.date, startTime: last.startTime || '', endTime: last.endTime || '' }];
     });
+  // Créneaux en un geste : jours de la semaine × nombre de semaines, aux heures du créneau 1.
+  const [multi, setMulti] = useState(false);
+  const [wdays, setWdays] = useState(null); // null : jour du créneau 1 à l'ouverture du choix
+  const [weeks, setWeeks] = useState(4);
+  const genDates = () => {
+    if (!form.date) return [];
+    const taken = new Set([form.date, ...extra.map((x) => x.date), ...series.filter((t) => t.startTime === form.startTime).map((t) => t.date)]);
+    const out = [];
+    for (let k = 0; k < (Number(weeks) || 1) * 7; k++) {
+      const d = addDays(form.date, k);
+      if ((wdays || []).includes(parseISO(d).getDay()) && !taken.has(d)) out.push(d);
+    }
+    return out;
+  };
+  const generate = () => {
+    const end = form.startTime ? minToTime((timeToMin(form.startTime) + (Number(form.estimatedMinutes) || 0)) % 1440) : '';
+    const ds = genDates();
+    setExtra((l) => [...l, ...ds.map((d) => ({ key: uid(), date: d, startTime: form.startTime || '', endTime: end }))].sort((a, b) => a.date.localeCompare(b.date)));
+    setMulti(false);
+  };
+  // Tâche sur plusieurs créneaux : la modification et la suppression portent sur ce créneau ou sur toute la série.
+  const [scope, setScope] = useState('one');
+  const all = editing && scope === 'all' && series.length > 1;
   const setSlot = (key, k) => (e) => setExtra((l) => l.map((x) => (x.key === key ? { ...x, [k]: e.target.value } : x)));
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e?.target ? e.target.value : e }));
   const milestones = idx.milestonesByGoal[form.goalId] || [];
@@ -82,6 +105,21 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
       date: form.date || null, startTime: form.date && form.startTime ? form.startTime : null,
       estimatedMinutes: Number(form.estimatedMinutes) || 0, recurrence: form.recurrence,
     };
+    // Toute la série : mêmes titre, objectif, étape, « à faire pendant », notes ; horaire et durée s'ils ont changé.
+    // Chaque créneau garde sa date (et son état).
+    let siblings = [];
+    if (all) {
+      const timeChanged = (form.startTime || null) !== (task.startTime || null) || Number(form.estimatedMinutes) !== Number(task.estimatedMinutes);
+      const common = { title: data.title, notes: data.notes, goalId: data.goalId, milestoneId: data.milestoneId, anchor: data.anchor, habitId: data.habitId, commitmentId: data.commitmentId };
+      siblings = series
+        .filter((t) => t.id !== task.id)
+        .map((t) => ({ t, patch: { ...common, ...(timeChanged ? { startTime: t.date ? data.startTime : null, estimatedMinutes: data.estimatedMinutes } : {}) } }));
+      for (const { t, patch } of siblings) {
+        const m = anchorError(state, { ...t, ...patch, anchor: form.anchor, commitmentId: patch.commitmentId || '', habitId: patch.habitId || '' });
+        if (m) return setError(`Créneau du ${fmtDate(t.date)} : ${m}`);
+      }
+    }
+    for (const { t, patch } of siblings) actions.updateTask(t.id, patch);
     const seriesId = extra.length ? task?.seriesId || uid() : task?.seriesId || null;
     if (seriesId) data.seriesId = seriesId;
     for (const x of extra) {
@@ -109,6 +147,13 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
               variant="ghost"
               className="mr-auto !px-2.5 !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
               onClick={() => {
+                if (all) {
+                  const spentAll = series.reduce((s2, t) => s2 + (idx.actualByTask?.[t.id] || 0), 0);
+                  if (!window.confirm(`Supprimer les ${series.length} créneaux de « ${task.title} » ?${spentAll ? `\nLe temps déjà saisi (${fmtMinutes(spentAll)}) sera aussi supprimé.` : ''}`)) return;
+                  series.forEach((t) => actions.deleteTask(t.id));
+                  onClose();
+                  return;
+                }
                 const spent = idx.actualByTask?.[task.id] || 0;
                 const others = series.length - 1;
                 const what = others > 0 ? `ce créneau de « ${task.title} »${task.date ? ` (${fmtDate(task.date)}${task.startTime ? ` à ${task.startTime}` : ''})` : ''}` : `la tâche « ${task.title} »`;
@@ -118,12 +163,12 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
                 onClose();
               }}
             >
-              <Trash2 className="h-4 w-4" /> <span className="max-sm:sr-only">Supprimer</span>
+              <Trash2 className="h-4 w-4" /> <span className="max-sm:sr-only">{all ? 'Supprimer la série' : 'Supprimer'}</span>
             </Button>
           )}
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" type="submit" form="task-form" className="max-sm:flex-1 max-sm:justify-center">
-            {editing ? 'Enregistrer' : extra.length ? `Ajouter (${extra.length + 1} créneaux)` : 'Ajouter la tâche'}
+            {editing ? (all ? `Enregistrer (${series.length} créneaux)` : 'Enregistrer') : extra.length ? `Ajouter (${extra.length + 1} créneaux)` : 'Ajouter la tâche'}
           </Button>
         </>
       }
@@ -133,12 +178,36 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
           <input autoFocus className={inputCls} value={form.title} onChange={set('title')} placeholder="Ex. : Lire le chapitre 4" />
         </Field>
         {series.length > 1 && (
-          <div className="flex items-start gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-xs text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200">
-            <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            <span>
-              Créneau {series.findIndex((t) => t.id === task.id) + 1} sur {series.length} de cette tâche. Les modifications et la suppression ne concernent que ce créneau
-              {task.date ? ` (${fmtDate(task.date, { weekday: 'short', day: 'numeric', month: 'short' })}${task.startTime ? ` · ${slotLabel(task.startTime, task.estimatedMinutes)}` : ''})` : ''}.
-            </span>
+          <div className="space-y-2 rounded-lg bg-indigo-50 px-3 py-2.5 text-xs text-indigo-800 dark:bg-indigo-500/10 dark:text-indigo-200">
+            <p className="flex items-start gap-2">
+              <Layers className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                Créneau {series.findIndex((t) => t.id === task.id) + 1} sur {series.length} de cette tâche
+                {task.date ? ` (${fmtDate(task.date, { weekday: 'short', day: 'numeric', month: 'short' })}${task.startTime ? ` · ${slotLabel(task.startTime, task.estimatedMinutes)}` : ''})` : ''}.
+              </span>
+            </p>
+            <div role="radiogroup" aria-label="Appliquer à" className="grid grid-cols-2 gap-1 rounded-lg bg-white/70 p-1 dark:bg-zinc-900/60">
+              {[
+                ['one', 'Ce créneau seulement'],
+                ['all', `Toute la série (${series.length})`],
+              ].map(([k, l]) => (
+                <button
+                  key={k}
+                  type="button"
+                  role="radio"
+                  aria-checked={scope === k}
+                  onClick={() => setScope(k)}
+                  className={cx('rounded-md px-2 py-2 text-xs font-semibold transition sm:py-1.5', scope === k ? 'bg-indigo-600 text-white shadow-sm' : 'text-indigo-700 hover:bg-indigo-100 dark:text-indigo-300 dark:hover:bg-indigo-500/20')}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            <p className="text-[11px] text-indigo-700/80 dark:text-indigo-300/80">
+              {all
+                ? 'Titre, objectif, étape, « à faire pendant », notes, et l’horaire ou la durée s’ils sont modifiés, s’appliquent à tous les créneaux ; chaque créneau garde sa date et son état. Supprimer efface toute la série.'
+                : 'Les modifications et la suppression ne concernent que ce créneau.'}
+            </p>
           </div>
         )}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -277,14 +346,56 @@ export default function TaskFormModal({ task, defaults = {}, onClose }) {
               </span>
             </div>
           ))}
-          <div className="col-span-2">
+          {multi && form.date && (
+            <div className="col-span-2 space-y-2.5 rounded-lg bg-zinc-50 p-3 dark:bg-zinc-800/60">
+              <p className="text-xs font-medium text-zinc-600 dark:text-zinc-300">
+                Mêmes heures {form.startTime ? `(${slotLabel(form.startTime, form.estimatedMinutes)})` : `(${fmtMinutes(Number(form.estimatedMinutes) || 0)})`}, les jours :
+              </p>
+              <div role="group" aria-label="Jours de la semaine" className="grid grid-cols-7 gap-1">
+                {[1, 2, 3, 4, 5, 6, 0].map((w) => {
+                  const on = (wdays || []).includes(w);
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      aria-pressed={on}
+                      aria-label={['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'][w]}
+                      onClick={() => setWdays((l) => (on ? (l || []).filter((x) => x !== w) : [...(l || []), w]))}
+                      className={cx('rounded-lg py-2 text-xs font-semibold transition', on ? 'bg-indigo-600 text-white' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700')}
+                    >
+                      {['D', 'L', 'M', 'M', 'J', 'V', 'S'][w]}
+                    </button>
+                  );
+                })}
+              </div>
+              <label className="flex items-center gap-2 text-xs text-zinc-600 dark:text-zinc-300">
+                Pendant
+                <input type="number" min="1" max="52" aria-label="Nombre de semaines" className={cx(inputCls, '!w-20')} value={weeks} onChange={(e) => setWeeks(e.target.value)} />
+                semaine{Number(weeks) > 1 ? 's' : ''} à partir du {fmtDate(form.date, { day: 'numeric', month: 'short' })}
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button type="button" size="sm" variant="primary" disabled={!genDates().length} onClick={generate}>
+                  Ajouter {genDates().length} créneau{genDates().length > 1 ? 'x' : ''}
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setMulti(false)}>
+                  Fermer
+                </Button>
+              </div>
+            </div>
+          )}
+          <div className="col-span-2 flex flex-wrap gap-2">
+            {!multi && (
+              <Button type="button" size="sm" onClick={() => { setWdays((l) => l || [parseISO(form.date).getDay()]); setMulti(true); }} disabled={!form.date} className="max-sm:w-full max-sm:justify-center">
+                <CalendarRange className="h-3.5 w-3.5" /> Plusieurs jours de la semaine…
+              </Button>
+            )}
             <Button type="button" size="sm" onClick={addSlot} disabled={!form.date} className="max-sm:w-full max-sm:justify-center">
               <CalendarPlus className="h-3.5 w-3.5" /> {editing ? 'Programmer aussi sur une autre date' : 'Ajouter une autre date / un autre créneau'}
             </Button>
-            {!form.date && <p className="mt-1 text-[11px] text-zinc-400">Choisissez d’abord une date pour ajouter d’autres créneaux.</p>}
+            {!form.date && <p className="w-full text-[11px] text-zinc-400">Choisissez d’abord une date pour ajouter d’autres créneaux.</p>}
             {extra.length > 0 && (
-              <p className="mt-1.5 text-[11px] text-zinc-500">
-                {editing ? `${extra.length} nouveau${extra.length > 1 ? 'x' : ''} créneau${extra.length > 1 ? 'x' : ''} sera ajouté${extra.length > 1 ? 's' : ''}` : `La tâche sera créée ${extra.length + 1} fois, une par créneau`} : chaque créneau se modifie et se supprime séparément.
+              <p className="w-full text-[11px] text-zinc-500">
+                {editing ? `${extra.length} nouveau${extra.length > 1 ? 'x' : ''} créneau${extra.length > 1 ? 'x' : ''} sera ajouté${extra.length > 1 ? 's' : ''}` : `La tâche sera créée ${extra.length + 1} fois, une par créneau`} : chaque créneau se modifie et se supprime seul, ou toute la série à la fois.
               </p>
             )}
           </div>
