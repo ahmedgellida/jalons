@@ -85,6 +85,35 @@ function AlertStyle({ cfg, save }) {
 }
 
 /** Section « Rappels » des paramètres (réglages propres à cet appareil). */
+/** Heures calmes : plage sans alertes complémentaires (ou sans aucune alerte avec « Silence total »). */
+function QuietHours({ cfg, save }) {
+  const on = cfg.quiet !== false;
+  const sel = `${inputCls} !w-auto`;
+  return (
+    <div className="quiet-hours space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+      <div className="flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2">
+        <label className="flex min-w-0 flex-1 items-start gap-2">
+          <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={on} onChange={(e) => save({ quiet: e.target.checked })} />
+          <span className="text-zinc-500">
+            <span className="font-medium text-zinc-700 dark:text-zinc-200">Heures calmes</span> : pas de rappel plus tôt, de relance, de fin de tâche ni de rappel des tâches sans heure
+          </span>
+        </label>
+        <span className="flex items-center gap-1.5 max-sm:ml-6">
+          <input type="time" aria-label="Début des heures calmes" className={sel} disabled={!on} value={cfg.quietFrom || '22:00'} onChange={(e) => e.target.value && save({ quietFrom: e.target.value })} />
+          <span className="text-zinc-400">→</span>
+          <input type="time" aria-label="Fin des heures calmes" className={sel} disabled={!on} value={cfg.quietTo || '07:00'} onChange={(e) => e.target.value && save({ quietTo: e.target.value })} />
+        </span>
+      </div>
+      <label className="ml-6 flex items-start gap-2">
+        <input type="checkbox" className="mt-0.5 accent-indigo-600" disabled={!on} checked={Boolean(cfg.quietStrict)} onChange={(e) => save({ quietStrict: e.target.checked })} />
+        <span className="text-zinc-500">
+          <span className="font-medium text-zinc-700 dark:text-zinc-200">Silence total</span> : aucune alerte, même pour une tâche ou un événement que vous avez placé à ces heures-là (sinon ses alertes de début restent actives)
+        </span>
+      </label>
+    </div>
+  );
+}
+
 /** Alertes complémentaires : plus tôt, relance, fin de tâche, tâches sans heure (chacune désactivable). */
 function ExtraAlerts({ cfg, save }) {
   const times = cfg.untimedTimes || ['14:00', '18:00'];
@@ -214,6 +243,7 @@ export default function ReminderSection() {
                 nouvelle alerte quand la tâche ou l'événement commence (même application fermée).
               </span>
             </label>
+            <QuietHours cfg={cfg} save={save} />
             <ExtraAlerts cfg={cfg} save={save} />
             <AlertStyle cfg={cfg} save={save} />
             <div className="flex flex-wrap gap-2">

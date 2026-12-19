@@ -24,8 +24,22 @@ const LOG_KEY = 'stepstime-reminders-log';
 // untimed / untimedTimes : rappels en journée des tâches du jour sans heure encore à faire.
 export const DEFAULT_REMINDERS = {
   enabled: false, lead: 5, exact: true, morning: true, morningTime: '08:00', evening: true, eveningTime: '21:00', alarm: true, keep: true,
-  early: 60, nudge: true, nudgeAfter: 15, nudgeCount: 5, endAlert: true, untimed: true, untimedTimes: ['14:00', '18:00'],
+  early: 60, nudge: true, nudgeAfter: 15, nudgeCount: 5, quiet: true, quietFrom: '22:00', quietTo: '07:00', quietStrict: false, endAlert: true, untimed: true, untimedTimes: ['14:00', '18:00'],
 };
+
+/**
+ * Heures calmes (quiet, quietFrom → quietTo, à cheval sur minuit possible) : `min` = minutes depuis minuit.
+ * Par défaut elles suspendent les alertes complémentaires ; avec quietStrict, toutes les alertes.
+ */
+export function inQuiet(cfg, min) {
+  const c = { ...DEFAULT_REMINDERS, ...cfg };
+  if (!c.quiet || !c.quietFrom || !c.quietTo) return false;
+  const m = ((min % 1440) + 1440) % 1440;
+  const a = timeToMin(c.quietFrom);
+  const b = timeToMin(c.quietTo);
+  if (a === b) return false;
+  return a < b ? m >= a && m < b : m >= a || m < b;
+}
 
 /** Suffixes des alertes complémentaires d'une tâche ou d'un événement (clés « t:… » / « h:… »). */
 export const EARLY_SUFFIX = ':tot';
@@ -114,7 +128,7 @@ export function extraAlerts(state, idx, cfg, date) {
       });
     }
   }
-  return out;
+  return out.filter((x) => !inQuiet(c, x.min)); // heures calmes : alertes complémentaires suspendues
 }
 
 const open = (t) => t.status !== 'done' && t.status !== 'postponed';
@@ -376,6 +390,7 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
       });
     }
   }
+  if (cfg.quietStrict && inQuiet(cfg, nowMin)) return []; // silence total
   return out;
 }
 

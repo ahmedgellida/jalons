@@ -9,7 +9,7 @@ import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
 import { pendingReport, pendingTitle } from './monthlyReport';
 import { departureLabel, departureRisks } from './departures';
-import { DEFAULT_REMINDERS, END_SUFFIX, EARLY_SUFFIX, EXACT_SUFFIX, GRACE, extraAlerts, isNudgeKey, wantsExact } from './reminders';
+import { DEFAULT_REMINDERS, END_SUFFIX, EARLY_SUFFIX, EXACT_SUFFIX, GRACE, extraAlerts, inQuiet, isNudgeKey, wantsExact } from './reminders';
 import { holidayEveNotification, holidaysOf } from './holidays';
 import { checkNotification, datesToCheck } from './dateChecks';
 import { eventNotices } from './eventReminders';
@@ -153,7 +153,13 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
     }
   }
 
-  const sorted = out.sort((a, b) => a.fireAt.localeCompare(b.fireAt));
+  const local = (iso) => {
+    const d = new Date(iso);
+    return d.getHours() * 60 + d.getMinutes();
+  };
+  // Silence total : aucune alerte pendant les heures calmes (sinon seules les complémentaires y sont retirées, cf. extraAlerts).
+  const kept = c.quietStrict ? out.filter((x) => !inQuiet(c, local(x.fireAt))) : out;
+  const sorted = kept.sort((a, b) => a.fireAt.localeCompare(b.fireAt));
   // Notifications discrètes : rien de vos données ne quitte l'appareil en clair.
   if (c.pushDiscreet) {
     return sorted.map((x) => ({ ...x, title: 'Time-Out', body: discreetBody(x.key, x.fireAt) }));
