@@ -85,6 +85,64 @@ function AlertStyle({ cfg, save }) {
 }
 
 /** Section « Rappels » des paramètres (réglages propres à cet appareil). */
+/** Alertes complémentaires : plus tôt, relance, fin de tâche, tâches sans heure (chacune désactivable). */
+function ExtraAlerts({ cfg, save }) {
+  const times = cfg.untimedTimes || ['14:00', '18:00'];
+  const setTime = (i, v) => save({ untimedTimes: times.map((x, j) => (j === i ? v : x)) });
+  const row = 'flex flex-col gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-2';
+  const sel = `${inputCls} !w-auto`;
+  return (
+    <div className="extra-alerts space-y-2.5 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+      <div className="font-medium text-zinc-700 dark:text-zinc-200">Alertes complémentaires</div>
+      <div className={row}>
+        <span className="min-w-0 flex-1 text-zinc-500">
+          <span className="font-medium text-zinc-700 dark:text-zinc-200">Rappel plus tôt</span> : tâches et événements à heure fixe
+        </span>
+        <select className={`${sel} max-sm:self-start`} aria-label="Rappel plus tôt" value={Number(cfg.early) || 0} onChange={(e) => save({ early: Number(e.target.value) })}>
+          <option value={0}>Non</option>
+          <option value={30}>30 min avant</option>
+          <option value={60}>1 h avant</option>
+          <option value={120}>2 h avant</option>
+          <option value={180}>3 h avant</option>
+          <option value={1440}>La veille, même heure</option>
+        </select>
+      </div>
+      <div className={row}>
+        <label className="flex min-w-0 flex-1 items-start gap-2">
+          <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.nudge !== false} onChange={(e) => save({ nudge: e.target.checked })} />
+          <span className="text-zinc-500">
+            <span className="font-medium text-zinc-700 dark:text-zinc-200">Relance si oubliée</span> : ni faite ni chronométrée après son heure
+          </span>
+        </label>
+        <select className={`${sel} max-sm:ml-6 max-sm:self-start`} aria-label="Délai de la relance" disabled={cfg.nudge === false} value={Number(cfg.nudgeAfter) || 15} onChange={(e) => save({ nudgeAfter: Number(e.target.value) })}>
+          {[10, 15, 30, 60].map((m) => (
+            <option key={m} value={m}>{m < 60 ? `${m} min après` : '1 h après'}</option>
+          ))}
+        </select>
+      </div>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.endAlert !== false} onChange={(e) => save({ endAlert: e.target.checked })} />
+        <span className="text-zinc-500">
+          <span className="font-medium text-zinc-700 dark:text-zinc-200">Fin de tâche</span> : quand la durée prévue est écoulée (« Terminée » ou +10 min)
+        </span>
+      </label>
+      <div className={row}>
+        <label className="flex min-w-0 flex-1 items-start gap-2">
+          <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.untimed !== false} onChange={(e) => save({ untimed: e.target.checked })} />
+          <span className="text-zinc-500">
+            <span className="font-medium text-zinc-700 dark:text-zinc-200">Tâches sans heure</span> : rappel de celles du jour encore à faire
+          </span>
+        </label>
+        <span className="flex items-center gap-1.5 max-sm:ml-6">
+          {times.map((t, i) => (
+            <input key={i} type="time" aria-label={`Rappel des tâches sans heure n° ${i + 1}`} className={sel} disabled={cfg.untimed === false} value={t} onChange={(e) => e.target.value && setTime(i, e.target.value)} />
+          ))}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function ReminderSection() {
   const [cfg, setCfg] = useState(getReminderConfig);
   const [perm, setPerm] = useState(notifPermission);
@@ -149,6 +207,7 @@ export default function ReminderSection() {
                 nouvelle alerte quand la tâche ou l'événement commence (même application fermée).
               </span>
             </label>
+            <ExtraAlerts cfg={cfg} save={save} />
             <AlertStyle cfg={cfg} save={save} />
             <div className="flex flex-wrap gap-2">
               <Button

@@ -2,7 +2,7 @@
 // Aucun serveur : les rappels sont calculés sur l'appareil tant que Time-Out est ouvert
 // (onglet, fenêtre ou application installée encore active en arrière-plan).
 // Les réglages et l'historique restent propres à chaque appareil (non synchronisés).
-import { fmtMinutes, timeToMin, todayISO } from './dates';
+import { addDays, fmtMinutes, minToTime, timeToMin, todayISO } from './dates';
 import { doneDates, habitNotice, habitTasksOn, habitsForDay } from './habits';
 import { pendingReport, pendingTitle } from './monthlyReport';
 import { pendingReview } from './reviewReminder';
@@ -17,7 +17,92 @@ const LOG_KEY = 'stepstime-reminders-log';
 
 // alarm : alerte insistante (vibration longue, nouvelle alerte même si elle en remplace une autre) ;
 // keep : la notification reste affichée jusqu'à ce qu'on la touche (tâches et habitudes).
-export const DEFAULT_REMINDERS = { enabled: false, lead: 5, exact: true, morning: true, morningTime: '08:00', evening: true, eveningTime: '21:00', alarm: true, keep: true };
+// early : alerte supplémentaire plus tôt (min avant ; 1440 = la veille à la même heure ; 0 = non) ;
+// nudge / nudgeAfter : relance si la tâche (ou l'événement) n'a pas commencé N min après son heure ;
+// endAlert : alerte à la fin prévue d'une tâche (début + durée estimée) ;
+// untimed / untimedTimes : rappels en journée des tâches du jour sans heure encore à faire.
+export const DEFAULT_REMINDERS = {
+  enabled: false, lead: 5, exact: true, morning: true, morningTime: '08:00', evening: true, eveningTime: '21:00', alarm: true, keep: true,
+  early: 60, nudge: true, nudgeAfter: 15, endAlert: true, untimed: true, untimedTimes: ['14:00', '18:00'],
+};
+
+/** Suffixes des alertes complémentaires d'une tâche ou d'un événement (clés « t:… » / « h:… »). */
+export const EARLY_SUFFIX = ':tot';
+export const NUDGE_SUFFIX = ':relance';
+export const END_SUFFIX = ':fin';
+
+const leadLabel = (m) => (m >= 1440 ? 'Demain' : `Dans ${fmtMinutes(m)}`);
+const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
+
+/**
+ * Alertes complémentaires d'une journée : plus tôt, relance, fin de tâche, tâches sans heure.
+ * Chaque entrée : { key, min (minutes depuis minuit le jour `date`, négatif = la veille), kind, title, body, url, taskId?, habitId? }.
+ * Partagé par les rappels locaux (application ouverte) et le programme envoyé au serveur (application fermée).
+ */
+export function extraAlerts(state, idx, cfg, date) {
+  const c = { ...DEFAULT_REMINDERS, ...cfg };
+  const out = [];
+  const tasks = state.tasks.filter((t) => t.date === date && open(t));
+  const hDone = doneDates(state.habitLogs);
+  const habitAt = {};
+  const early = Number(c.early) || 0;
+  const wantEarly = early > (Number(c.lead) || 0);
+  const after = Math.max(5, Number(c.nudgeAfter) || 15);
+
+  for (const h of habitsForDay(state, date)) {
+    if (!h.time || hDone[h.id]?.has(date)) continue;
+    habitAt[h.id] = h.time;
+    const start = timeToMin(h.time);
+    const key = `h:${h.id}:${date}`;
+    const n = habitNotice(h, habitTasksOn(state, h.id, date));
+    if (wantEarly) out.push({ key: key + EARLY_SUFFIX, min: start - early, kind: 'habit', habitId: h.id, minutes: h.minutes, title: n.title, body: `${leadLabel(early)} à ${h.time} · ${n.body}`, url: './#/habits' });
+    if (c.nudge !== false) out.push({ key: key + NUDGE_SUFFIX, min: start + after, kind: 'habit', habitId: h.id, minutes: h.minutes, title: n.title, body: `Prévu à ${h.time} · pas encore fait ?`, url: './#/habits' });
+  }
+
+  for (const t of tasks) {
+    if (!t.startTime) continue;
+    if (t.habitId && habitAt[t.habitId] === t.startTime) continue; // annoncée avec son événement
+    const start = timeToMin(t.startTime);
+    const key = `t:${t.id}:${t.startTime}`;
+    const goal = idx.goalById?.[t.goalId];
+    const extra = [fmtMinutes(t.estimatedMinutes), goal?.title].filter(Boolean);
+    const running = state.activeTimer?.taskId === t.id;
+    const started = running || (idx.actualByTask?.[t.id] || 0) > 0;
+    if (wantEarly) out.push({ key: key + EARLY_SUFFIX, min: start - early, kind: 'task', taskId: t.id, title: t.title, body: [`${leadLabel(early)} à ${t.startTime}`, ...extra].join(' · '), url: './#/planner' });
+    if (c.nudge !== false && !started)
+      out.push({ key: key + NUDGE_SUFFIX, min: start + after, kind: 'task', taskId: t.id, title: t.title, body: [`Prévue à ${t.startTime} · pas encore commencée ?`, goal?.title].filter(Boolean).join(' · '), url: './#/planner' });
+    if (c.endAlert !== false && t.estimatedMinutes > 0 && start + t.estimatedMinutes < 1440)
+      out.push({
+        key: key + END_SUFFIX,
+        min: start + t.estimatedMinutes,
+        kind: 'task',
+        taskId: t.id,
+        title: t.title,
+        body: [`Fin prévue (${minToTime(start + t.estimatedMinutes)})`, running ? 'chronomètre en cours' : `${fmtMinutes(t.estimatedMinutes)} prévues`, 'terminée ou à prolonger ?'].join(' · '),
+        url: './#/planner',
+      });
+  }
+
+  if (c.untimed !== false) {
+    const loose = tasks.filter((t) => !t.startTime);
+    if (loose.length) {
+      const total = loose.reduce((s2, t) => s2 + (t.estimatedMinutes || 0), 0);
+      (c.untimedTimes || []).filter(Boolean).forEach((time, i) => {
+        out.push({
+          key: `u:${date}:${i}`,
+          min: timeToMin(time),
+          kind: 'untimed',
+          title: `${plural(loose.length, 'tâche')} sans heure à faire${total ? ` · ${fmtMinutes(total)}` : ''}`,
+          body: loose.slice(0, 3).map((t) => t.title).join(', ') + (loose.length > 3 ? '…' : ''),
+          url: './#/today',
+        });
+      });
+    }
+  }
+  return out;
+}
+
+const open = (t) => t.status !== 'done' && t.status !== 'postponed';
 
 /** Seconde alerte à l'heure exacte (en plus de celle « X min avant ») : clé suffixée « :pile ». */
 export const EXACT_SUFFIX = ':pile';
@@ -109,7 +194,6 @@ export const saveLog = (log) => localStorage.setItem(LOG_KEY, JSON.stringify(log
 export const notifSupported = () => typeof window !== 'undefined' && 'Notification' in window;
 export const notifPermission = () => (notifSupported() ? Notification.permission : 'unsupported');
 
-const open = (t) => t.status !== 'done' && t.status !== 'postponed';
 
 /**
  * Rappels à envoyer maintenant.
@@ -187,6 +271,17 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
     }
     if (!ready(key, nowMin >= start - cfg.lead && (exact ? nowMin < start : nowMin <= start + GRACE))) continue;
     out.push({ key, kind: 'habit', habitId: h.id, minutes: h.minutes, title: n.title, body: n.body });
+  }
+
+  // Alertes complémentaires (plus tôt, relance, fin, tâches sans heure) : aujourd'hui, et demain pour « la veille ».
+  for (const [date, shift] of [[today, 0], [addDays(today, 1), 1440]]) {
+    for (const x of extraAlerts(state, idx, cfg, date)) {
+      const m = x.min + shift - nowMin; // minutes écoulées depuis l'heure de l'alerte : m ≤ 0 → passée
+      const win = x.kind === 'untimed' ? 60 : GRACE;
+      if (!ready(x.key, m <= 0 && m >= -win)) continue;
+      const { min, ...rest } = x; // eslint-disable-line no-unused-vars
+      out.push(rest);
+    }
   }
 
   // Événements à venir (anniversaires, déclarations, fêtes…) : à l'heure du résumé du matin.
@@ -271,6 +366,7 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
 
 /** Boutons d'une notification (tâche : Démarrer / +10 min ; habitude : Fait / +10 min). Voir public/sw.js. */
 export function notifActions(key = '') {
+  if (key.startsWith('t:') && key.split('|snooze|')[0].endsWith(END_SUFFIX)) return [{ action: 'done', title: '✓ Terminée' }, { action: 'snooze', title: '+10 min' }];
   if (key.startsWith('t:')) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'snooze', title: '+10 min' }];
   if (key.startsWith('h:')) return [{ action: 'done', title: '✓ Fait' }, { action: 'snooze', title: '+10 min' }];
   return [];

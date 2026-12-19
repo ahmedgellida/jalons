@@ -9,7 +9,7 @@ import { pendingReview } from './reviewReminder';
 import { deadlineNotification, deadlineReminderOf, upcomingDeadlines } from './deadlines';
 import { pendingReport, pendingTitle } from './monthlyReport';
 import { departureLabel, departureRisks } from './departures';
-import { DEFAULT_REMINDERS, EXACT_SUFFIX, GRACE, wantsExact } from './reminders';
+import { DEFAULT_REMINDERS, END_SUFFIX, EARLY_SUFFIX, EXACT_SUFFIX, GRACE, NUDGE_SUFFIX, extraAlerts, wantsExact } from './reminders';
 import { holidayEveNotification, holidaysOf } from './holidays';
 import { checkNotification, datesToCheck } from './dateChecks';
 import { eventNotices } from './eventReminders';
@@ -74,6 +74,9 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
         );
     }
 
+
+    // Plus tôt, relance, fin de tâche, tâches sans heure (« la veille » : min négatif → jour précédent).
+    for (const x of extraAlerts(state, idx, c, date)) push(x.key, at(date, '00:00', -x.min), x.title, x.body, x.url);
 
     for (const e of eventNotices(state, date)) push(e.key, at(date, morning), e.title, e.body, e.url);
 
@@ -161,6 +164,10 @@ export function upcomingPushes(state, idx, cfg = {}, now = new Date(), days = PU
 function discreetBody(key, fireAt) {
   const hm = new Date(fireAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
   const pile = key.endsWith(EXACT_SUFFIX);
+  if (key.endsWith(EARLY_SUFFIX)) return key.startsWith('h:') ? 'Un événement approche.' : 'Une tâche approche.';
+  if (key.endsWith(NUDGE_SUFFIX)) return key.startsWith('h:') ? "Un événement prévu n'est pas encore fait." : "Une tâche prévue n'a pas encore commencé.";
+  if (key.endsWith(END_SUFFIX)) return 'Une tâche arrive à sa fin prévue.';
+  if (key.startsWith('u:')) return 'Des tâches sans heure restent à faire.';
   if (key.startsWith('t:')) return pile ? `Une tâche commence maintenant (${hm}).` : `Une tâche commence bientôt (rappel de ${hm}).`;
   if (key.startsWith('h:') && pile) return `Un événement commence maintenant (${hm}).`;
   if (key.startsWith('h:')) return `Un événement est prévu (rappel de ${hm}).`;

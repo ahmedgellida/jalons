@@ -111,6 +111,11 @@ export default function ReminderManager() {
       if (t && t.status !== 'done' && st.activeTimer?.taskId !== t.id) actions.startTimer(t.id);
       navigate('planner');
     }
+    if (act === 'done' && r.kind === 'task') {
+      const t = st.tasks.find((x) => x.id === r.id);
+      if (t && t.status !== 'done') actions.setTaskStatus(t.id, 'done');
+      navigate('planner');
+    }
     if (act === 'done' && r.kind === 'habit') {
       const h = (st.habits || []).find((x) => x.id === r.id);
       const date = r.date || todayISO();
