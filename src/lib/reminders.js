@@ -18,17 +18,22 @@ const LOG_KEY = 'stepstime-reminders-log';
 // alarm : alerte insistante (vibration longue, nouvelle alerte même si elle en remplace une autre) ;
 // keep : la notification reste affichée jusqu'à ce qu'on la touche (tâches et habitudes).
 // early : alerte supplémentaire plus tôt (min avant ; 1440 = la veille à la même heure ; 0 = non) ;
-// nudge / nudgeAfter : relance si la tâche (ou l'événement) n'a pas commencé N min après son heure ;
+// nudge / nudgeAfter / nudgeCount : relances (1 à 5) toutes les nudgeAfter min tant que la tâche n'est ni faite ni
+// chronométrée (ou l'événement pas coché) ; le programme est recalculé à chaque modification, ce qui les arrête ;
 // endAlert : alerte à la fin prévue d'une tâche (début + durée estimée) ;
 // untimed / untimedTimes : rappels en journée des tâches du jour sans heure encore à faire.
 export const DEFAULT_REMINDERS = {
   enabled: false, lead: 5, exact: true, morning: true, morningTime: '08:00', evening: true, eveningTime: '21:00', alarm: true, keep: true,
-  early: 60, nudge: true, nudgeAfter: 15, endAlert: true, untimed: true, untimedTimes: ['14:00', '18:00'],
+  early: 60, nudge: true, nudgeAfter: 15, nudgeCount: 5, endAlert: true, untimed: true, untimedTimes: ['14:00', '18:00'],
 };
 
 /** Suffixes des alertes complémentaires d'une tâche ou d'un événement (clés « t:… » / « h:… »). */
 export const EARLY_SUFFIX = ':tot';
 export const NUDGE_SUFFIX = ':relance';
+export const MAX_NUDGES = 5;
+/** Clé d'une relance : « …:relance » (1re), puis « …:relance2 » … « …:relance5 ». */
+export const isNudgeKey = (key = '') => /:relance\d*$/.test(String(key).split('|snooze|')[0]);
+const nudgeKey = (key, i) => `${key}${NUDGE_SUFFIX}${i > 1 ? i : ''}`;
 export const END_SUFFIX = ':fin';
 
 const leadLabel = (m) => (m >= 1440 ? 'Demain' : `Dans ${fmtMinutes(m)}`);
@@ -48,6 +53,12 @@ export function extraAlerts(state, idx, cfg, date) {
   const early = Number(c.early) || 0;
   const wantEarly = early > (Number(c.lead) || 0);
   const after = Math.max(5, Number(c.nudgeAfter) || 15);
+  const count = Math.max(1, Math.min(MAX_NUDGES, Number(c.nudgeCount) || 1));
+  // Relances n° 1…count, toutes les `after` min, sans dépasser minuit ni tomber à la minute d'une autre alerte (skip).
+  const nudges = (start, skip) =>
+    Array.from({ length: count }, (_, j) => ({ i: j + 1, min: start + after * (j + 1) })).filter((n) => n.min < 1440 && n.min !== skip);
+  const nth = (i) => (count > 1 ? `Relance ${i}/${count} · ` : '');
+  const win = Math.min(GRACE, after - 1); // fenêtre locale : deux relances ne partent jamais ensemble
 
   for (const h of habitsForDay(state, date)) {
     if (!h.time || hDone[h.id]?.has(date)) continue;
@@ -56,7 +67,8 @@ export function extraAlerts(state, idx, cfg, date) {
     const key = `h:${h.id}:${date}`;
     const n = habitNotice(h, habitTasksOn(state, h.id, date));
     if (wantEarly) out.push({ key: key + EARLY_SUFFIX, min: start - early, kind: 'habit', habitId: h.id, minutes: h.minutes, title: n.title, body: `${leadLabel(early)} à ${h.time} · ${n.body}`, url: './#/habits' });
-    if (c.nudge !== false) out.push({ key: key + NUDGE_SUFFIX, min: start + after, kind: 'habit', habitId: h.id, minutes: h.minutes, title: n.title, body: `Prévu à ${h.time} · pas encore fait ?`, url: './#/habits' });
+    if (c.nudge !== false)
+      for (const z of nudges(start)) out.push({ key: nudgeKey(key, z.i), min: z.min, win, kind: 'habit', habitId: h.id, minutes: h.minutes, title: n.title, body: `${nth(z.i)}Prévu à ${h.time} · pas encore fait ?`, url: './#/habits' });
   }
 
   for (const t of tasks) {
@@ -69,8 +81,11 @@ export function extraAlerts(state, idx, cfg, date) {
     const running = state.activeTimer?.taskId === t.id;
     const started = running || (idx.actualByTask?.[t.id] || 0) > 0;
     if (wantEarly) out.push({ key: key + EARLY_SUFFIX, min: start - early, kind: 'task', taskId: t.id, title: t.title, body: [`${leadLabel(early)} à ${t.startTime}`, ...extra].join(' · '), url: './#/planner' });
-    if (c.nudge !== false && !started)
-      out.push({ key: key + NUDGE_SUFFIX, min: start + after, kind: 'task', taskId: t.id, title: t.title, body: [`Prévue à ${t.startTime} · pas encore commencée ?`, goal?.title].filter(Boolean).join(' · '), url: './#/planner' });
+    if (c.nudge !== false && !started) {
+      const end = c.endAlert !== false && t.estimatedMinutes > 0 ? start + t.estimatedMinutes : null; // la fin prévue a sa propre alerte
+      for (const z of nudges(start, end))
+        out.push({ key: nudgeKey(key, z.i), min: z.min, win, kind: 'task', taskId: t.id, title: t.title, body: [`${nth(z.i)}Prévue à ${t.startTime} · pas encore commencée ?`, goal?.title].filter(Boolean).join(' · '), url: './#/planner' });
+    }
     if (c.endAlert !== false && t.estimatedMinutes > 0 && start + t.estimatedMinutes < 1440)
       out.push({
         key: key + END_SUFFIX,
@@ -277,9 +292,9 @@ export function dueReminders(state, idx, cfg, log, now = new Date()) {
   for (const [date, shift] of [[today, 0], [addDays(today, 1), 1440]]) {
     for (const x of extraAlerts(state, idx, cfg, date)) {
       const m = x.min + shift - nowMin; // minutes écoulées depuis l'heure de l'alerte : m ≤ 0 → passée
-      const win = x.kind === 'untimed' ? 60 : GRACE;
+      const win = x.win ?? (x.kind === 'untimed' ? 60 : GRACE);
       if (!ready(x.key, m <= 0 && m >= -win)) continue;
-      const { min, ...rest } = x; // eslint-disable-line no-unused-vars
+      const { min, win: w, ...rest } = x; // eslint-disable-line no-unused-vars
       out.push(rest);
     }
   }

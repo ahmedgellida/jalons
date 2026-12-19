@@ -81,6 +81,7 @@ const deviceConfig = (c = getReminderConfig()) => ({
   early: Number(c.early) || 0,
   nudge: c.nudge !== false,
   nudgeAfter: Number(c.nudgeAfter) || 15,
+  nudgeCount: Number(c.nudgeCount) || 5,
   endAlert: c.endAlert !== false,
   untimed: c.untimed !== false,
   untimedTimes: c.untimedTimes || ['14:00', '18:00'],

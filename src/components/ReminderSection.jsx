@@ -111,14 +111,21 @@ function ExtraAlerts({ cfg, save }) {
         <label className="flex min-w-0 flex-1 items-start gap-2">
           <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.nudge !== false} onChange={(e) => save({ nudge: e.target.checked })} />
           <span className="text-zinc-500">
-            <span className="font-medium text-zinc-700 dark:text-zinc-200">Relance si oubliée</span> : ni faite ni chronométrée après son heure
+            <span className="font-medium text-zinc-700 dark:text-zinc-200">Relance si oubliée</span> : tant qu'elle n'est ni faite ni chronométrée après son heure
           </span>
         </label>
-        <select className={`${sel} max-sm:ml-6 max-sm:self-start`} aria-label="Délai de la relance" disabled={cfg.nudge === false} value={Number(cfg.nudgeAfter) || 15} onChange={(e) => save({ nudgeAfter: Number(e.target.value) })}>
-          {[10, 15, 30, 60].map((m) => (
-            <option key={m} value={m}>{m < 60 ? `${m} min après` : '1 h après'}</option>
-          ))}
-        </select>
+        <span className="flex flex-wrap items-center gap-1.5 max-sm:ml-6">
+          <select className={sel} aria-label="Nombre de relances" disabled={cfg.nudge === false} value={Number(cfg.nudgeCount) || 5} onChange={(e) => save({ nudgeCount: Number(e.target.value) })}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>{n === 1 ? '1 relance' : `${n} relances max`}</option>
+            ))}
+          </select>
+          <select className={sel} aria-label="Intervalle des relances" disabled={cfg.nudge === false} value={Number(cfg.nudgeAfter) || 15} onChange={(e) => save({ nudgeAfter: Number(e.target.value) })}>
+            {[10, 15, 30, 60].map((m) => (
+              <option key={m} value={m}>{(Number(cfg.nudgeCount) || 5) > 1 ? `toutes les ${m < 60 ? `${m} min` : 'heures'}` : m < 60 ? `${m} min après` : '1 h après'}</option>
+            ))}
+          </select>
+        </span>
       </div>
       <label className="flex items-start gap-2">
         <input type="checkbox" className="mt-0.5 accent-indigo-600" checked={cfg.endAlert !== false} onChange={(e) => save({ endAlert: e.target.checked })} />
