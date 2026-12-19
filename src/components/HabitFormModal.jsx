@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Trash2 } from 'lucide-react';
-import { useStore } from '../store/store';
+import { uid, useStore } from '../store/store';
+import { SeriesScope, SlotList, slotMinutes } from './SlotList';
 import { WEEKDAYS } from '../lib/constants';
-import { fmtDate, fmtMinutes, minToTime, timeToMin, todayISO } from '../lib/dates';
+import { fmtDate, fmtMinutes, minToTime, slotLabel, timeToMin, todayISO } from '../lib/dates';
 import { frequencyLabel, leavePeriods, nextOccurrence, spanMinutes } from '../lib/habits';
 import { CATEGORY_ORDER, EVENT_CATEGORIES, FREQUENCY_OPTIONS, REMIND_OPTIONS, categoryOf, isEventFrequency, remindDaysOf, typesOf } from '../lib/events';
 import { FEASTS } from '../lib/feasts';
@@ -39,6 +40,14 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
     return { ...x, pauses: (x.pauses || []).map((p) => ({ ...p })) };
   });
   const [error, setError] = useState('');
+  // Même événement sur plusieurs dates / créneaux (événement « une seule fois ») : un événement par créneau,
+  // reliés par seriesId ; modification et suppression de ce créneau ou de toute la série.
+  const [extra, setExtra] = useState([]);
+  const series = habit?.seriesId
+    ? (state.habits || []).filter((h) => h.seriesId === habit.seriesId).sort((a, b) => `${a.startDate}${a.time || ''}`.localeCompare(`${b.startDate}${b.time || ''}`))
+    : [];
+  const [scope, setScope] = useState('one');
+  const all = editing && scope === 'all' && series.length > 1;
   const set = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
   const auto = f.frequency !== 'weekly' ? spanMinutes(f.time, f.endTime) : null; // durée calculée depuis début → fin
   const sharedCount = state.settings?.habitPauses?.length || 0;
@@ -131,6 +140,11 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
     }
     const bad = pausesError(f.pauses);
     if (bad) return setError(bad);
+    const multi = f.frequency === 'once' ? extra : [];
+    for (const [i, x] of multi.entries()) {
+      if (!x.date) return setError(`Créneau ${i + 2} : la date est obligatoire.`);
+      if (x.endTime && !x.startTime) return setError(`Créneau ${i + 2} : indiquez l'heure de début.`);
+    }
     const data = {
       title: f.title.trim(),
       category: f.category,
@@ -155,6 +169,23 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
       countsForGoal: f.countsForGoal !== false,
       fill: Boolean(f.fill),
     };
+    const seriesId = multi.length ? habit?.seriesId || uid() : habit?.seriesId || null;
+    if (seriesId) data.seriesId = seriesId;
+    if (all) {
+      // Toute la série : tout sauf la date ; horaire et durée seulement s'ils ont changé.
+      const { startDate: _d, time, endTime, minutes, ...common } = data;
+      const timeChanged = (time || null) !== (habit.time || null) || (endTime || null) !== (habit.endTime || null) || Number(minutes) !== Number(habit.minutes);
+      for (const h of series) if (h.id !== habit.id) actions.updateHabit(h.id, { ...common, ...(timeChanged ? { time, endTime, minutes } : {}) });
+    }
+    for (const x of multi) {
+      actions.addHabit({
+        ...data,
+        startDate: x.date,
+        time: x.startTime || null,
+        endTime: x.startTime && x.endTime ? x.endTime : null,
+        minutes: slotMinutes(x, data.minutes),
+      });
+    }
     if (editing) actions.updateHabit(habit.id, data);
     else actions.addHabit(data);
     onClose();
@@ -176,26 +207,50 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
           {editing && (
             <Button
               variant="ghost"
-              className="mr-auto !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
+              className="mr-auto !px-2.5 !text-red-600 hover:!bg-red-50 dark:!text-red-400 dark:hover:!bg-red-500/10"
               onClick={() => {
+                if (all) {
+                  const nt = state.tasks.filter((t) => series.some((h) => h.id === t.habitId)).length;
+                  if (!window.confirm(`Supprimer les ${series.length} créneaux de « ${habit.title} » ?${nt ? `\n${nt} tâche${nt > 1 ? 's' : ''} rattachée${nt > 1 ? 's' : ''} ser${nt > 1 ? 'ont' : 'a'} conservée${nt > 1 ? 's' : ''}.` : ''}`)) return;
+                  series.forEach((h) => actions.deleteHabit(h.id));
+                  onClose();
+                  return;
+                }
+                const others = series.length - 1;
                 const tasks = state.tasks.filter((t) => t.habitId === habit.id).length;
-                const msg = `Supprimer l’événement « ${habit.title} »${isEventFrequency(habit.frequency) ? ' (toutes ses dates)' : ' et tout son historique'} ?${tasks ? `\n${tasks} tâche${tasks > 1 ? 's' : ''} rattachée${tasks > 1 ? 's' : ''} ser${tasks > 1 ? 'ont' : 'a'} conservée${tasks > 1 ? 's' : ''}.` : ''}`;
+                const msg = `Supprimer ${others > 0 ? `ce créneau de « ${habit.title} » (${fmtDate(habit.startDate)}${habit.time ? ` à ${habit.time}` : ''})` : `l’événement « ${habit.title} »${isEventFrequency(habit.frequency) ? ' (toutes ses dates)' : ' et tout son historique'}`} ?${others > 0 ? `\nLes ${others} autre${others > 1 ? 's' : ''} créneau${others > 1 ? 'x' : ''} ne change${others > 1 ? 'nt' : ''} pas.` : ''}${tasks ? `\n${tasks} tâche${tasks > 1 ? 's' : ''} rattachée${tasks > 1 ? 's' : ''} ser${tasks > 1 ? 'ont' : 'a'} conservée${tasks > 1 ? 's' : ''}.` : ''}`;
                 if (!window.confirm(msg)) return;
                 actions.deleteHabit(habit.id);
                 onClose();
               }}
             >
-              <Trash2 className="h-4 w-4" /> Supprimer
+              <Trash2 className="h-4 w-4" /> <span className="max-sm:sr-only">{all ? 'Supprimer la série' : 'Supprimer'}</span>
             </Button>
           )}
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="habit-form">
-            {editing ? 'Enregistrer' : 'Ajouter'}
+          <Button variant="primary" type="submit" form="habit-form" className="max-sm:flex-1 max-sm:justify-center">
+            {editing
+              ? all
+                ? `Enregistrer (${series.length} créneaux)`
+                : 'Enregistrer'
+              : f.frequency === 'once' && extra.length
+                ? `Ajouter (${extra.length + 1} créneaux)`
+                : 'Ajouter'}
           </Button>
         </>
       }
     >
       <form id="habit-form" onSubmit={submit} className="space-y-4">
+        {series.length > 1 && (
+          <SeriesScope
+            index={series.findIndex((h) => h.id === habit.id)}
+            total={series.length}
+            when={`${fmtDate(habit.startDate, { weekday: 'short', day: 'numeric', month: 'short' })}${habit.time ? ` · ${slotLabel(habit.time, habit.minutes)}` : ''}`}
+            scope={scope}
+            setScope={setScope}
+            allText="Libellé, catégorie, type, rappel, remplissage, et l’horaire ou la durée s’ils sont modifiés, s’appliquent à tous les créneaux ; chaque créneau garde sa date. Supprimer efface toute la série."
+          />
+        )}
         <div>
           <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Catégorie</span>
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
@@ -205,7 +260,7 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
                 type="button"
                 onClick={() => pickCategory(c)}
                 className={cx(
-                  'flex items-center gap-1.5 rounded-lg border px-2 py-1.5 text-left text-xs font-medium transition sm:text-sm',
+                  'flex items-center gap-1.5 rounded-lg border px-2 py-2 text-left text-xs font-medium transition sm:py-1.5 sm:text-sm',
                   f.category === c
                     ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
                     : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800'
@@ -332,14 +387,14 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
           )
         ) : (
         <>
-        <div className="grid grid-cols-3 gap-3">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Field label="Début">
             <input type="time" className={inputCls} value={f.time || ''} onChange={set('time')} disabled={f.frequency === 'weekly'} />
           </Field>
           <Field label="Fin">
             <input type="time" className={inputCls} value={f.endTime || ''} onChange={set('endTime')} disabled={f.frequency === 'weekly'} />
           </Field>
-          <Field label="Durée (min)">
+          <Field label="Durée (min)" className="col-span-2 sm:col-span-1">
             <input
               type="number"
               min="0"
@@ -359,6 +414,21 @@ export default function HabitFormModal({ habit, defaults = {}, onClose }) {
               ? `Durée calculée automatiquement : ${fmtMinutes(auto)}. Ce créneau est réservé dans le plan, avec un rappel.`
               : 'Horaires facultatifs : renseignez le début et la fin, la durée se calcule toute seule.'}
         </p>
+        {f.frequency === 'once' && (
+          <div className="grid grid-cols-2 gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
+            <p className="col-span-full -mb-1 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+              {extra.length ? `Créneau 1 : ${f.startDate ? fmtDate(f.startDate, { weekday: 'long', day: 'numeric', month: 'long' }) : 'date à choisir'}${f.time ? ` · ${slotLabel(f.time, auto ?? f.minutes)}` : ''}` : 'Autres dates (facultatif)'}
+            </p>
+            <SlotList
+              base={{ date: f.startDate, startTime: f.time, minutes: auto ?? f.minutes }}
+              extra={extra}
+              setExtra={setExtra}
+              taken={series.filter((h) => (h.time || '') === (f.time || '')).map((h) => h.startDate)}
+              editing={editing}
+              what="L’événement sera créé"
+            />
+          </div>
+        )}
         </>
         )}
 
