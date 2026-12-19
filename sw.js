@@ -42,6 +42,7 @@ const SNOOZE_MIN = 10;
 const baseKey = (tag) => String(tag || '').split('|snooze|')[0];
 
 function actionsFor(key) {
+  if (key.startsWith('t:') && /:relance\d*$/.test(key)) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'later', title: '⏰ Reporter' }];
   if (key.startsWith('t:') && key.endsWith(':fin')) return [{ action: 'done', title: '✓ Terminée' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
   if (key.startsWith('t:')) return [{ action: 'start', title: '▶ Démarrer' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
   if (key.startsWith('h:')) return [{ action: 'done', title: '✓ Fait' }, { action: 'snooze', title: `+${SNOOZE_MIN} min` }];
@@ -126,7 +127,8 @@ async function snoozeOnServer(data) {
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
   const data = e.notification.data || {};
-  const act = e.action;
+  // Toucher une relance de tâche (iPhone : pas de boutons) ouvre le choix « Reporter ».
+  const act = e.action || (/^t:.*:relance\d*$/.test(baseKey(data.key)) ? 'later' : '');
   e.waitUntil(
     (async () => {
       const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
@@ -137,7 +139,7 @@ self.addEventListener('notificationclick', (e) => {
         list.forEach((c) => c.postMessage({ type: 'stepstime-notif', act: 'snooze', key: data.key, minutes: SNOOZE_MIN }));
         return undefined;
       }
-      if (act === 'start' || act === 'done') {
+      if (act === 'start' || act === 'done' || act === 'later') {
         if (client) {
           client.postMessage({ type: 'stepstime-notif', act, key: data.key });
           return client.focus();
