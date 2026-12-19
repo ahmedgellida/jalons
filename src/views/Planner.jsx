@@ -549,6 +549,51 @@ function DayBlock({ b, tasks, onAdd, onFill }) {
   );
 }
 
+/** Téléphone, vue Jour : les 7 jours de la semaine en pastilles pour changer de jour d'un toucher. */
+function DayStrip({ date, onPick }) {
+  const { state } = useStore();
+  const { keep } = useFilter();
+  const T = todayISO();
+  const days = weekDays(date);
+  return (
+    <div className="mb-3 grid grid-cols-7 gap-1 md:hidden" role="tablist" aria-label="Jours de la semaine">
+      {days.map((d) => {
+        const list = state.tasks.filter((t) => t.date === d && t.status !== 'postponed' && keep(t));
+        const open = list.filter((t) => t.status !== 'done').length;
+        const sel = d === date;
+        const today = d === T;
+        return (
+          <button
+            key={d}
+            type="button"
+            role="tab"
+            aria-selected={sel}
+            aria-label={`${fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}${list.length ? ` · ${open ? `${open} à faire` : 'tout est fait'}` : ' · libre'}`}
+            onClick={() => onPick(d)}
+            className={cx(
+              'flex flex-col items-center rounded-xl py-1.5 transition',
+              sel
+                ? 'bg-indigo-600 text-white shadow-sm'
+                : today
+                  ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-300 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/40'
+                  : 'text-zinc-600 active:bg-zinc-100 dark:text-zinc-300 dark:active:bg-zinc-800'
+            )}
+          >
+            <span className={cx('text-[10px] font-medium uppercase', sel ? 'text-indigo-100' : 'text-zinc-400')}>{fmtDate(d, { weekday: 'short' }).replace('.', '').slice(0, 3)}</span>
+            <span className="text-base font-semibold tabular-nums leading-tight">{fmtDate(d, { day: 'numeric' })}</span>
+            <span
+              className={cx(
+                'mt-0.5 h-1.5 w-1.5 rounded-full',
+                !list.length ? 'bg-transparent' : open ? (sel ? 'bg-white' : 'bg-indigo-500') : sel ? 'bg-emerald-300' : 'bg-emerald-500'
+              )}
+            />
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function DayView({ date }) {
   const { state, actions } = useStore();
   const { openModal } = useUI();
@@ -1377,7 +1422,10 @@ export default function Planner() {
         <div className="grid gap-6 xl:grid-cols-[1fr_300px]">
           <div className="min-w-0" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
             {mode === 'day' ? (
-              <DayView date={anchor} />
+              <>
+                <DayStrip date={anchor} onPick={setAnchor} />
+                <DayView date={anchor} />
+              </>
             ) : mode === 'year' ? (
               <YearView
                 anchor={anchor}
