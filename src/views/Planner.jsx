@@ -325,20 +325,29 @@ function WeekCard({ task }) {
       onClick={() => openModal('task', { task })}
       className={cx(
         DRAG_CLS,
-        'group cursor-pointer rounded-md border-l-[3px] bg-white px-2 py-2 text-xs md:py-1.5 shadow-sm ring-1 ring-zinc-200 transition hover:ring-zinc-300 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-700',
+        'group cursor-pointer rounded-lg border-l-[3px] bg-white px-3 py-2.5 text-xs md:rounded-md md:px-2 md:py-1.5 shadow-sm ring-1 ring-zinc-200 transition hover:ring-zinc-300 dark:bg-zinc-900 dark:ring-zinc-800 dark:hover:ring-zinc-700',
         running && 'ring-2 ring-indigo-500/40'
       )}
       style={{ borderLeftColor: goalColorOf(goal) }}
     >
-      {/* Téléphone : une ligne — heure, titre, durée. */}
-      <div className="flex items-center gap-2 md:hidden">
-        <span className={cx('w-11 shrink-0 text-[13px] font-semibold tabular-nums', task.startTime ? 'text-zinc-700 dark:text-zinc-200' : 'text-zinc-400')}>
-          {task.startTime || '—'}
-        </span>
-        <span className={cx('h-2 w-2 shrink-0 rounded-full', TASK_STATUS[task.status].dot)} title={TASK_STATUS[task.status].label} />
-        <span className={cx('min-w-0 flex-1 truncate text-sm font-medium', done && 'text-zinc-400 line-through')}>{task.title}</span>
-        {task.recurrence !== 'none' && <Repeat className="h-3 w-3 shrink-0 text-zinc-400" />}
-        <span className="shrink-0 text-xs tabular-nums text-zinc-500">{fmtMinutes(task.estimatedMinutes)}</span>
+      {/* Téléphone : carte — titre sur sa ligne, horaire et durée dessous. */}
+      <div className="md:hidden">
+        <div className="flex items-start gap-2">
+          <span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', TASK_STATUS[task.status].dot)} title={TASK_STATUS[task.status].label} />
+          <span className={cx('min-w-0 flex-1 text-sm font-medium leading-snug', done && 'text-zinc-400 line-through')}>{task.title}</span>
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-4 text-xs text-zinc-500">
+          {task.startTime && <span className="font-semibold tabular-nums text-zinc-700 dark:text-zinc-300">{slotLabel(task.startTime, task.estimatedMinutes)}</span>}
+          {task.startTime && <span className="text-zinc-300 dark:text-zinc-600">·</span>}
+          <span className="tabular-nums">{fmtMinutes(task.estimatedMinutes)}</span>
+          {task.recurrence !== 'none' && <Repeat className="h-3 w-3" />}
+          {goal && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: goalColorOf(goal) }} />
+              <span className="truncate">{goal.title}</span>
+            </span>
+          )}
+        </div>
       </div>
       <div className="hidden items-start gap-1 md:flex">
         <span className={cx('mt-1 h-1.5 w-1.5 shrink-0 rounded-full', TASK_STATUS[task.status].dot)} title={TASK_STATUS[task.status].label} />
@@ -782,7 +791,7 @@ function WeekView({ days, onPickDay }) {
               </button>
               <ProtectedChips date={d} compact />
               <CommitChips date={d} compact />
-              <div className="flex-1 space-y-1.5">
+              <div className="flex-1 space-y-2 md:space-y-1.5">
                 {tasks.map((t) => (
                   <WeekCard key={t.id} task={t} />
                 ))}
