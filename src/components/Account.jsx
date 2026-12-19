@@ -1,9 +1,14 @@
-import { useState } from 'react';
-import { CloudOff, LogIn, RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, CloudOff, KeyRound, Lock, LogIn, LogOut, Mail, RefreshCw, Trash2 } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
-import { getConfig, isConfigured } from '../lib/sync';
+import { encryptSnapshot, getConfig, isConfigured, mergeSnapshots, providerOf, pushRemote, setConfig, snapshot } from '../lib/sync';
+import {
+  applyRecovery, changeEmail, changePassword, currentUser, deleteAccount, deleteOnlineData, signOutEverywhere, signOutSupabase,
+} from '../lib/supabaseSync';
 import ReligionPicker from './ReligionPicker';
 import SyncSection, { useSyncStatus } from './SyncSection';
+import { fetchRemote } from './SyncManager';
+import { showToast } from './Toast';
 import { Button, Field, Modal, cx, inputCls } from './ui';
 
 /** Nom affiché : réglage userName (synchronisé), sinon la partie avant @ de l'e-mail du compte. */
@@ -58,40 +63,445 @@ export function AccountChip({ className }) {
   );
 }
 
-/** Fenêtre « Mon compte » : nom d'utilisateur et religion (synchronisés), connexion / inscription / déconnexion. */
-export default function AccountModal({ onClose }) {
-  const { state, actions } = useStore();
-  const [name, setName] = useState(state.settings.userName || '');
-  const save = () => {
-    const n = name.trim().slice(0, 40);
-    if (n !== (state.settings.userName || '')) actions.updateSettings({ userName: n });
+/** Petit formulaire d'une action du compte : message d'erreur ou de réussite, bouton occupé. */
+function useAction() {
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null); // { ok, text }
+  const run = async (fn) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const text = await fn();
+      if (text) setMsg({ ok: true, text });
+    } catch (e) {
+      setMsg({ ok: false, text: e.message });
+    } finally {
+      setBusy(false);
+    }
   };
+  const fail = (text) => setMsg({ ok: false, text });
+  const note = msg && <p className={cx('text-xs', msg.ok ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400')}>{msg.text}</p>;
+  return { busy, run, fail, note };
+}
+
+const pw = (value, set, auto = 'current-password') => (
+  <input type="password" autoComplete={auto} className={inputCls} value={value} onChange={(e) => set(e.target.value)} />
+);
+
+function PasswordForm({ cfg }) {
+  const [cur, setCur] = useState('');
+  const [next, setNext] = useState('');
+  const [conf, setConf] = useState('');
+  const a = useAction();
+  const submit = () => {
+    if (!cur) return a.fail('Saisissez le mot de passe actuel.');
+    if (next.length < 8) return a.fail('Le nouveau mot de passe doit faire 8 caractères minimum.');
+    if (next !== conf) return a.fail('Les deux saisies du nouveau mot de passe sont différentes.');
+    a.run(async () => {
+      await changePassword(cfg, cfg.email, cur, next);
+      setCur('');
+      setNext('');
+      setConf('');
+      return 'Mot de passe changé. Vos autres appareils restent connectés.';
+    });
+  };
+  return (
+    <div className="space-y-2">
+      <Field label="Mot de passe actuel">{pw(cur, setCur)}</Field>
+      <Field label="Nouveau mot de passe (8 caractères minimum)">{pw(next, setNext, 'new-password')}</Field>
+      <Field label="Confirmer le nouveau mot de passe">{pw(conf, setConf, 'new-password')}</Field>
+      <Button size="sm" variant="primary" disabled={a.busy} onClick={submit} className="max-sm:w-full max-sm:justify-center">
+        <KeyRound className="h-3.5 w-3.5" /> Changer le mot de passe
+      </Button>
+      {a.note}
+    </div>
+  );
+}
+
+function EmailForm({ cfg }) {
+  const [email, setEmail] = useState('');
+  const [cur, setCur] = useState('');
+  const a = useAction();
+  const submit = () => {
+    if (!/^\S+@\S+\.\S+$/.test(email.trim())) return a.fail('Nouvelle adresse e-mail invalide.');
+    if (email.trim().toLowerCase() === (cfg.email || '').toLowerCase()) return a.fail('C’est déjà l’adresse du compte.');
+    if (!cur) return a.fail('Saisissez le mot de passe du compte.');
+    a.run(async () => {
+      await changeEmail(cfg, cfg.email, cur, email);
+      setCur('');
+      return `Demande envoyée. Cliquez sur le lien de confirmation reçu à ${email.trim()} (et, si Supabase l’envoie aussi, sur celui reçu à l’ancienne adresse). Le changement est pris en compte ensuite, sur tous vos appareils.`;
+    });
+  };
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-zinc-500">Adresse actuelle : {cfg.email}</p>
+      <Field label="Nouvelle adresse e-mail">
+        <input type="email" autoComplete="email" className={inputCls} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="vous@exemple.com" />
+      </Field>
+      <Field label="Mot de passe du compte">{pw(cur, setCur)}</Field>
+      <Button size="sm" variant="primary" disabled={a.busy} onClick={submit} className="max-sm:w-full max-sm:justify-center">
+        <Mail className="h-3.5 w-3.5" /> Changer d’adresse
+      </Button>
+      {a.note}
+    </div>
+  );
+}
+
+function PhraseForm({ cfg }) {
+  const { state, actions } = useStore();
+  const [cur, setCur] = useState('');
+  const [next, setNext] = useState('');
+  const [conf, setConf] = useState('');
+  const a = useAction();
+  const submit = () => {
+    if (cur !== cfg.passphrase) return a.fail('Phrase secrète actuelle incorrecte.');
+    if (next.length < 8) return a.fail('La nouvelle phrase secrète doit faire 8 caractères minimum.');
+    if (next !== conf) return a.fail('Les deux saisies de la nouvelle phrase sont différentes.');
+    if (next === cur) return a.fail('La nouvelle phrase est identique à l’actuelle.');
+    a.run(async () => {
+      // On récupère d'abord les dernières données des autres appareils, puis on rechiffre le tout.
+      const remote = await fetchRemote(cfg);
+      const local = snapshot(state);
+      const merged = remote ? mergeSnapshots(local, remote.snap) : local;
+      if (remote) actions.applySync(remote.snap);
+      await pushRemote(cfg, await encryptSnapshot(merged, next));
+      setConfig({ ...cfg, passphrase: next });
+      setCur('');
+      setNext('');
+      setConf('');
+      return 'Phrase secrète changée. Sur vos autres appareils, Time-Out la demandera : saisissez la nouvelle phrase dans Paramètres › Synchronisation.';
+    });
+  };
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-zinc-500">La phrase secrète chiffre vos données ; elle n’est jamais envoyée. Elle ne peut pas être récupérée si vous l’oubliez : notez-la.</p>
+      <Field label="Phrase secrète actuelle">{pw(cur, setCur, 'off')}</Field>
+      <Field label="Nouvelle phrase secrète (8 caractères minimum)">{pw(next, setNext, 'new-password')}</Field>
+      <Field label="Confirmer la nouvelle phrase">{pw(conf, setConf, 'new-password')}</Field>
+      <Button size="sm" variant="primary" disabled={a.busy} onClick={submit} className="max-sm:w-full max-sm:justify-center">
+        <Lock className="h-3.5 w-3.5" /> Changer la phrase secrète
+      </Button>
+      {a.note}
+    </div>
+  );
+}
+
+function SignOutForm({ cfg }) {
+  const a = useAction();
+  const supa = providerOf(cfg) === 'supabase';
+  const here = () => {
+    if (!window.confirm('Se déconnecter sur cet appareil ? Les données restent sur cet appareil, mais ne seront plus synchronisées.')) return;
+    if (supa) signOutSupabase(cfg);
+    setConfig(null);
+    showToast('Déconnecté de cet appareil.');
+  };
+  const everywhere = () => {
+    if (!window.confirm('Se déconnecter sur tous vos appareils ? Chacun devra se reconnecter avec le mot de passe. Les données restent sur chaque appareil.')) return;
+    a.run(async () => {
+      await signOutEverywhere(cfg);
+      setConfig(null);
+      showToast('Déconnecté de tous les appareils.');
+    });
+  };
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" onClick={here} className="max-sm:w-full max-sm:justify-center">
+          <LogOut className="h-3.5 w-3.5" /> Cet appareil
+        </Button>
+        {supa && (
+          <Button size="sm" disabled={a.busy} onClick={everywhere} className="max-sm:w-full max-sm:justify-center">
+            <LogOut className="h-3.5 w-3.5" /> Tous mes appareils
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-zinc-500">« Tous mes appareils » est utile après la perte d’un téléphone : la session y est fermée dès qu’il se reconnecte à internet.</p>
+      {a.note}
+    </div>
+  );
+}
+
+function DeleteForm({ cfg }) {
+  const [word, setWord] = useState('');
+  const a = useAction();
+  const onlineData = () => {
+    if (!window.confirm('Supprimer vos données en ligne (synchronisation et rappels programmés) ? Les données de cet appareil sont gardées ; cet appareil est déconnecté.')) return;
+    a.run(async () => {
+      await deleteOnlineData(cfg);
+      await signOutSupabase(cfg);
+      setConfig(null);
+      showToast('Données en ligne supprimées. Les données de cet appareil sont gardées.');
+    });
+  };
+  const account = () => {
+    if (word.trim().toUpperCase() !== 'SUPPRIMER') return a.fail('Tapez SUPPRIMER pour confirmer.');
+    a.run(async () => {
+      await deleteAccount(cfg);
+      setConfig(null);
+      showToast('Compte supprimé. Les données de cet appareil sont gardées.', null, 7000);
+    });
+  };
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <Button size="sm" disabled={a.busy} onClick={onlineData} className="max-sm:w-full max-sm:justify-center">
+          <Trash2 className="h-3.5 w-3.5" /> Supprimer mes données en ligne
+        </Button>
+        <p className="text-xs text-zinc-500">Le compte reste : vous pourrez vous reconnecter et renvoyer les données d’un appareil.</p>
+      </div>
+      <div className="space-y-2 rounded-lg border border-red-200 p-3 dark:border-red-500/30">
+        <p className="text-xs font-medium text-red-700 dark:text-red-400">Supprimer définitivement le compte</p>
+        <p className="text-xs text-zinc-500">Le compte et toutes ses données en ligne sont effacés. Les données restent sur vos appareils (pensez à exporter une sauvegarde).</p>
+        <Field label="Tapez SUPPRIMER pour confirmer">
+          <input className={inputCls} value={word} onChange={(e) => setWord(e.target.value)} autoComplete="off" />
+        </Field>
+        <Button size="sm" variant="danger" disabled={a.busy} onClick={account} className="max-sm:w-full max-sm:justify-center">
+          <Trash2 className="h-3.5 w-3.5" /> Supprimer le compte
+        </Button>
+      </div>
+      {a.note}
+    </div>
+  );
+}
+
+/** Ligne repliable d'une action du compte (une seule ouverte à la fois). */
+function ActionRow({ id, open, setOpen, icon: Icon, title, hint, danger, children }) {
+  const on = open === id;
+  return (
+    <div className={cx('rounded-lg border', danger ? 'border-red-100 dark:border-red-500/20' : 'border-zinc-200 dark:border-zinc-800')}>
+      <button
+        type="button"
+        aria-expanded={on}
+        onClick={() => setOpen(on ? null : id)}
+        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
+      >
+        <Icon className={cx('h-4 w-4 shrink-0', danger ? 'text-red-500' : 'text-indigo-500')} />
+        <span className="min-w-0 flex-1">
+          <span className={cx('block text-sm font-medium', danger && 'text-red-700 dark:text-red-400')}>{title}</span>
+          {hint && <span className="block truncate text-[11px] text-zinc-500">{hint}</span>}
+        </span>
+        <ChevronDown className={cx('h-4 w-4 shrink-0 text-zinc-400 transition-transform', on && 'rotate-180')} />
+      </button>
+      {on && <div className="border-t border-zinc-100 px-3 pb-3 pt-3 dark:border-zinc-800">{children}</div>}
+    </div>
+  );
+}
+
+/**
+ * Section « Mon compte » (paramètres et fenêtre du même nom) : profil (nom, religion), état de la
+ * connexion, et gestion du compte : mot de passe, adresse, phrase secrète, déconnexion, suppression.
+ */
+export function AccountSection() {
+  const { state, actions } = useStore();
+  const st = useSyncStatus(); // re-rendu à la connexion / déconnexion
+  const cfg = getConfig();
+  const connected = isConfigured(cfg);
+  const supa = connected && providerOf(cfg) === 'supabase';
+  const [name, setName] = useState(state.settings.userName || '');
+  const [open, setOpen] = useState(null);
+  const nameRef = useRef(name);
+  nameRef.current = name;
+  const saved = useRef(state.settings.userName || '');
+  const save = () => {
+    const n = nameRef.current.trim().slice(0, 40);
+    if (n !== saved.current) {
+      saved.current = n;
+      actions.updateSettings({ userName: n });
+    }
+  };
+  useEffect(() => save, []); // enregistre aussi en quittant
+
+  // Adresse à jour après un changement confirmé par e-mail.
+  const userId = cfg?.userId;
+  useEffect(() => {
+    if (!supa) return;
+    let alive = true;
+    currentUser(cfg)
+      .then((u) => {
+        const now = getConfig();
+        if (alive && u?.email && now?.userId === u.id && u.email !== now.email) setConfig({ ...now, email: u.email });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [supa, userId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const shown = displayName(state.settings, cfg);
+  return (
+    <section className="account-section space-y-4">
+      <div className="flex items-center gap-3 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800/60">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-indigo-600 text-lg font-bold text-white">
+          {initialOf(shown)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{shown || 'Sans nom'}</p>
+          <p className="truncate text-xs text-zinc-500">
+            {connected ? (providerOf(cfg) === 'supabase' ? cfg.email : 'Synchronisation GitHub (gist privé)') : 'Non connecté : données sur cet appareil seulement'}
+          </p>
+          {connected && (
+            <p className={cx('text-[11px]', st.state === 'error' ? 'text-red-600 dark:text-red-400' : 'text-emerald-700 dark:text-emerald-400')}>
+              {st.state === 'error' ? 'Erreur de synchronisation (voir ci-dessous)' : st.state === 'syncing' ? 'Synchronisation…' : 'Connecté · synchronisation active'}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <Field label="Nom d'utilisateur" hint="Affiché sur la page d'accueil ; le même sur tous vos appareils une fois connecté.">
+        <input className={inputCls} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={save} placeholder="Votre prénom" autoComplete="given-name" />
+      </Field>
+      <ReligionPicker />
+
+      {connected && (
+        <div className="space-y-2">
+          <h4 className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Gérer le compte</h4>
+          {supa && (
+            <ActionRow id="password" open={open} setOpen={setOpen} icon={KeyRound} title="Changer le mot de passe" hint="Le mot de passe qui ouvre votre compte">
+              <PasswordForm cfg={cfg} />
+            </ActionRow>
+          )}
+          {supa && (
+            <ActionRow id="email" open={open} setOpen={setOpen} icon={Mail} title="Changer d’adresse e-mail" hint={cfg.email}>
+              <EmailForm cfg={cfg} />
+            </ActionRow>
+          )}
+          <ActionRow id="phrase" open={open} setOpen={setOpen} icon={Lock} title="Changer la phrase secrète" hint="Chiffre vos données sur tous vos appareils">
+            <PhraseForm cfg={cfg} />
+          </ActionRow>
+          <ActionRow id="signout" open={open} setOpen={setOpen} icon={LogOut} title="Se déconnecter" hint={supa ? 'Cet appareil ou tous vos appareils' : 'Cet appareil'}>
+            <SignOutForm cfg={cfg} />
+          </ActionRow>
+          {supa && (
+            <ActionRow id="delete" open={open} setOpen={setOpen} icon={Trash2} title="Supprimer…" hint="Données en ligne ou compte" danger>
+              <DeleteForm cfg={cfg} />
+            </ActionRow>
+          )}
+        </div>
+      )}
+
+      {/* Connexion / création du compte, ou état détaillé de la synchronisation. */}
+      <SyncSection />
+    </section>
+  );
+}
+
+/** Fenêtre « Mon compte » (pastille de la page d'accueil). */
+export default function AccountModal({ onClose }) {
   return (
     <Modal
       open
-      onClose={() => {
-        save();
-        onClose();
-      }}
+      onClose={onClose}
       title="Mon compte"
       footer={
-        <Button
-          variant="primary"
-          onClick={() => {
-            save();
-            onClose();
-          }}
-        >
+        <Button variant="primary" onClick={onClose}>
           Terminé
         </Button>
       }
     >
-      <div className="space-y-4">
-        <Field label="Nom d'utilisateur" hint="Affiché sur la page d'accueil ; le même sur tous vos appareils une fois connecté.">
-          <input className={inputCls} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={save} placeholder="Votre prénom" autoComplete="given-name" />
-        </Field>
-        <ReligionPicker />
-        <SyncSection />
+      <AccountSection />
+    </Modal>
+  );
+}
+
+const RECOVERY_KEY = 'stepstime-recovery';
+const AUTH_NOTE_KEY = 'stepstime-auth-note';
+
+/**
+ * Lit le retour d'un lien reçu par e-mail (#access_token=…&type=recovery, #error=…, #message=…),
+ * le met de côté puis nettoie l'adresse. Appelé une fois au chargement, avant le routage.
+ */
+export function captureAuthReturn() {
+  if (typeof window === 'undefined') return;
+  const h = window.location.hash;
+  if (!/(^#|&)(access_token|error_description|error|message)=/.test(h)) return;
+  const p = new URLSearchParams(h.replace(/^#\/?/, ''));
+  if (p.get('type') === 'recovery' && p.get('access_token')) {
+    sessionStorage.setItem(RECOVERY_KEY, JSON.stringify({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token') || '' }));
+  } else if (p.get('error') || p.get('error_description')) {
+    const d = p.get('error_description') || p.get('error') || '';
+    sessionStorage.setItem(AUTH_NOTE_KEY, /expired|invalid/i.test(d) ? 'Lien expiré ou déjà utilisé : refaites la demande depuis Paramètres › Mon compte.' : `Lien refusé : ${d}`);
+  } else if (p.get('message')) {
+    sessionStorage.setItem(AUTH_NOTE_KEY, 'Premier lien accepté : cliquez aussi sur le lien envoyé à l’autre adresse pour terminer le changement.');
+  } else if (p.get('type') === 'email_change') {
+    sessionStorage.setItem(AUTH_NOTE_KEY, 'Nouvelle adresse e-mail confirmée.');
+  }
+  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/today`);
+}
+
+/** Après le chargement : ouvre « Nouveau mot de passe » ou affiche le message du lien. Ne rend rien. */
+export function AuthReturn() {
+  const { openModal } = useUI();
+  useEffect(() => {
+    if (sessionStorage.getItem(RECOVERY_KEY)) openModal('resetPassword');
+    const note = sessionStorage.getItem(AUTH_NOTE_KEY);
+    if (note) {
+      sessionStorage.removeItem(AUTH_NOTE_KEY);
+      showToast(note, null, 8000);
+    }
+  }, [openModal]);
+  return null;
+}
+
+/** « Mot de passe oublié » : choix du nouveau mot de passe après le lien reçu par e-mail. */
+export function ResetPasswordModal({ onClose }) {
+  const [next, setNext] = useState('');
+  const [conf, setConf] = useState('');
+  const [done, setDone] = useState(false);
+  const a = useAction();
+  const close = () => {
+    sessionStorage.removeItem(RECOVERY_KEY);
+    onClose();
+  };
+  const submit = () => {
+    if (next.length < 8) return a.fail('Le mot de passe doit faire 8 caractères minimum.');
+    if (next !== conf) return a.fail('Les deux saisies sont différentes.');
+    let tokens;
+    try {
+      tokens = JSON.parse(sessionStorage.getItem(RECOVERY_KEY));
+    } catch {
+      tokens = null;
+    }
+    if (!tokens?.access_token) return a.fail('Lien introuvable : refaites la demande « Mot de passe oublié ».');
+    a.run(async () => {
+      const cfg = getConfig() || {};
+      const user = await applyRecovery(cfg, tokens, next);
+      sessionStorage.removeItem(RECOVERY_KEY);
+      // Cet appareil n'était pas connecté à ce compte : on referme la session ouverte par le lien.
+      if (!(isConfigured(cfg) && providerOf(cfg) === 'supabase' && cfg.userId === user?.id)) await signOutSupabase(cfg);
+      setDone(true);
+      return isConfigured(cfg) ? 'Nouveau mot de passe enregistré.' : 'Nouveau mot de passe enregistré. Connectez-vous avec lui dans Paramètres › Mon compte.';
+    });
+  };
+  return (
+    <Modal
+      open
+      onClose={close}
+      title="Nouveau mot de passe"
+      width="max-w-md"
+      footer={
+        done ? (
+          <Button variant="primary" onClick={close}>
+            Terminé
+          </Button>
+        ) : (
+          <>
+            <Button onClick={close}>Annuler</Button>
+            <Button variant="primary" disabled={a.busy} onClick={submit}>
+              Enregistrer
+            </Button>
+          </>
+        )
+      }
+    >
+      <div className="reset-password space-y-3">
+        {!done && (
+          <>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">Choisissez le nouveau mot de passe de votre compte Time-Out.</p>
+            <Field label="Nouveau mot de passe (8 caractères minimum)">{pw(next, setNext, 'new-password')}</Field>
+            <Field label="Confirmer le mot de passe">{pw(conf, setConf, 'new-password')}</Field>
+          </>
+        )}
+        {a.note}
       </div>
     </Modal>
   );

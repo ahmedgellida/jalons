@@ -13,6 +13,8 @@
 import { SUPABASE_KEY, SUPABASE_URL } from './supabaseConfig';
 
 const TABLE = 'sync_state';
+/** Adresse où ramènent les liens reçus par e-mail (confirmation, mot de passe oublié, changement d'adresse). */
+export const SITE_URL = 'https://ahmedgellida.github.io/time-out/';
 let client = null;
 let clientId = '';
 
@@ -47,6 +49,9 @@ function frError(error) {
   if (/signups not allowed|signup.*disabled/i.test(m)) return 'Les inscriptions sont fermées sur ce projet Supabase (adresse non autorisée).';
   if (/JWT|not authenticated|session/i.test(m)) return 'Session Supabase expirée : reconnectez cet appareil.';
   if (/relation .* does not exist|Could not find the table/i.test(m)) return 'La table sync_state est absente : exécutez supabase/schema.sql dans le projet.';
+  if (/same.*password|different from the old/i.test(m)) return 'Le nouveau mot de passe doit être différent de l’actuel.';
+  if (/email address .*invalid|invalid.*email/i.test(m)) return 'Adresse e-mail invalide.';
+  if (/delete_my_account|Could not find the function/i.test(m)) return 'Suppression du compte pas encore activée sur le serveur (script supabase/account.sql à exécuter une fois). En attendant, utilisez « Supprimer mes données en ligne ».';
   if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Supabase injoignable (connexion internet ou URL du projet).';
   return `Supabase : ${m}`;
 }
@@ -72,7 +77,7 @@ export async function signInPassword(cfg, email, password) {
  */
 export async function signUpPassword(cfg, email, password) {
   const sb = await getClient(cfg);
-  const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: 'https://ahmedgellida.github.io/time-out/' } });
+  const { data, error } = await sb.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: SITE_URL } });
   if (error) throw new Error(frError(error));
   if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error(frError('already registered'));
   return data.session ? data.user : null;
@@ -132,4 +137,79 @@ export async function signOutSupabase(cfg) {
   } catch {
     /* déconnexion locale quoi qu'il arrive */
   }
+}
+
+// ── Gestion du compte ────────────────────────────────────────────────
+
+/** Utilisateur connecté, relu sur le serveur (adresse à jour après un changement confirmé). */
+export async function currentUser(cfg) {
+  const sb = await getClient(cfg);
+  const { data, error } = await sb.auth.getUser();
+  if (error) throw new Error(frError(error));
+  return data.user;
+}
+
+/** Vérifie le mot de passe actuel avant une modification sensible. */
+async function checkPassword(sb, email, password) {
+  const { error } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new Error(/invalid login/i.test(error.message) ? 'Mot de passe actuel incorrect.' : frError(error));
+}
+
+export async function changePassword(cfg, email, current, next) {
+  const sb = await getClient(cfg);
+  await checkPassword(sb, email, current);
+  const { error } = await sb.auth.updateUser({ password: next });
+  if (error) throw new Error(frError(error));
+}
+
+/** Demande le changement d'adresse : Supabase envoie un lien de confirmation (à l'ancienne et à la nouvelle adresse). */
+export async function changeEmail(cfg, email, current, newEmail) {
+  const sb = await getClient(cfg);
+  await checkPassword(sb, email, current);
+  const { error } = await sb.auth.updateUser({ email: newEmail.trim() }, { emailRedirectTo: SITE_URL });
+  if (error) throw new Error(frError(error));
+}
+
+/** « Mot de passe oublié » : envoie un lien qui ouvre Time-Out pour choisir un nouveau mot de passe. */
+export async function sendPasswordReset(cfg, email) {
+  const sb = await getClient(cfg);
+  const { error } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: SITE_URL });
+  if (error) throw new Error(frError(error));
+}
+
+/** Retour du lien « mot de passe oublié » : ouvre la session du lien puis enregistre le nouveau mot de passe. */
+export async function applyRecovery(cfg, tokens, password) {
+  const sb = await getClient(cfg);
+  const { error: e1 } = await sb.auth.setSession(tokens);
+  if (e1) throw new Error(/expired|invalid/i.test(e1.message) ? 'Lien expiré ou déjà utilisé : demandez un nouveau lien.' : frError(e1));
+  const { data, error } = await sb.auth.updateUser({ password });
+  if (error) throw new Error(frError(error));
+  return data.user;
+}
+
+/** Déconnecte le compte sur tous les appareils (les autres devront se reconnecter). */
+export async function signOutEverywhere(cfg) {
+  const sb = await getClient(cfg);
+  const { error } = await sb.auth.signOut({ scope: 'global' });
+  if (error) throw new Error(frError(error));
+}
+
+/** Efface les données en ligne du compte (synchronisation et rappels programmés) ; le compte reste. */
+export async function deleteOnlineData(cfg) {
+  const sb = await getClient(cfg);
+  const user = await requireUser(sb);
+  const r1 = await sb.from(TABLE).delete().eq('user_id', user.id);
+  if (r1.error) throw new Error(frError(r1.error));
+  // Tables des rappels : absentes si push.sql n'a pas été exécuté, on ignore alors l'erreur.
+  await sb.from('push_reminders').delete().eq('user_id', user.id);
+  await sb.from('push_devices').delete().eq('user_id', user.id);
+}
+
+/** Supprime définitivement le compte (fonction serveur supabase/account.sql). */
+export async function deleteAccount(cfg) {
+  const sb = await getClient(cfg);
+  await requireUser(sb);
+  const { error } = await sb.rpc('delete_my_account');
+  if (error) throw new Error(frError(error));
+  await sb.auth.signOut({ scope: 'local' }).catch(() => {});
 }

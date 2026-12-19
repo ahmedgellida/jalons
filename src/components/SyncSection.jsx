@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Database, ExternalLink, Github, Laptop, Mail, RefreshCw, Smartphone } from 'lucide-react';
 import { useStore } from '../store/store';
 import { createGist, encryptSnapshot, findGist, getConfig, getStatus, isConfigured, providerOf, pullRemote, pushRemote, setConfig, snapshot, subscribeStatus } from '../lib/sync';
-import { builtInProject, builtInUrl, projectOf, sendCode, signInPassword, signOutSupabase, signUpPassword, verifyCode } from '../lib/supabaseSync';
+import { builtInProject, builtInUrl, projectOf, sendCode, sendPasswordReset, signInPassword, signOutSupabase, signUpPassword, verifyCode } from '../lib/supabaseSync';
 import { fetchRemote } from './SyncManager';
 import { Button, Field, inputCls } from './ui';
 
@@ -34,6 +34,51 @@ export function useSyncStatus() {
   const [st, setSt] = useState(getStatus());
   useEffect(() => subscribeStatus(setSt), []);
   return st;
+}
+
+/**
+ * Reprise après une erreur réparable sur cet appareil : phrase secrète changée sur un autre appareil,
+ * ou session fermée (« se déconnecter de tous les appareils », mot de passe changé…).
+ */
+function RepairSync({ sync, error }) {
+  const [value, setValue] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const phrase = /Phrase secrète incorrecte/i.test(error);
+  const session = !phrase && providerOf(sync) === 'supabase' && /Session Supabase expirée|reconnectez/i.test(error);
+  if (!phrase && !session) return null;
+  const submit = async () => {
+    if (!value) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      if (phrase) {
+        const next = { ...sync, passphrase: value };
+        await fetchRemote(next); // vérifie que la phrase ouvre bien les données
+        setConfig(next);
+      } else {
+        const user = await signInPassword(sync, sync.email, value);
+        if (user?.id !== sync.userId) throw new Error('Ce mot de passe ouvre un autre compte.');
+        setConfig({ ...sync });
+      }
+      window.dispatchEvent(new Event('stepstime-sync'));
+    } catch (e) {
+      setMsg(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="repair-sync space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-2 dark:border-amber-500/30 dark:bg-amber-500/10">
+      <Field label={phrase ? 'Phrase secrète changée sur un autre appareil ? Saisissez la nouvelle :' : `Session fermée : mot de passe du compte ${sync.email}`}>
+        <input type="password" autoComplete={phrase ? 'off' : 'current-password'} className={inputCls} value={value} onChange={(e) => setValue(e.target.value)} />
+      </Field>
+      <Button size="sm" variant="primary" disabled={busy || !value} onClick={submit} className="max-sm:w-full max-sm:justify-center">
+        <RefreshCw className={`h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} /> {phrase ? 'Utiliser cette phrase' : 'Se reconnecter'}
+      </Button>
+      {msg && <p className="text-red-600 dark:text-red-400">{msg}</p>}
+    </div>
+  );
 }
 
 /** Section « Synchronisation PC ↔ téléphone » des paramètres. */
@@ -213,6 +258,7 @@ export default function SyncSection() {
             </span>
           </div>
           {st.error && <p className="text-red-600 dark:text-red-400">{st.error}</p>}
+          {st.state === 'error' && st.error && <RepairSync sync={sync} error={st.error} />}
           <p className="text-zinc-500">
             {providerOf(sync) === 'supabase' ? <>Via Supabase ({sync.email}). </> : <>Via GitHub (gist privé). </>}
             {lastSync ? `Dernier échange : ${lastSync}` : 'En attente du premier échange.'} Automatique à l'ouverture, au retour sur l'app et après
@@ -341,6 +387,29 @@ export default function SyncSection() {
                     )}
                   </div>
                 </>
+              )}
+              {authMode === 'password' && (
+                <button
+                  type="button"
+                  className="mr-3 text-indigo-600 underline dark:text-indigo-400"
+                  disabled={busy}
+                  onClick={async () => {
+                    const err = checkProject();
+                    if (err) return setMsg(err === 'Adresse e-mail invalide.' ? 'Saisissez d’abord l’adresse e-mail du compte.' : err);
+                    setBusy(true);
+                    setMsg('');
+                    try {
+                      await sendPasswordReset(sbProject, email);
+                      setMsg(`Lien envoyé à ${email.trim()} (pensez aux indésirables). Ouvrez-le : Time-Out vous demandera le nouveau mot de passe, puis connectez-vous ici avec lui.`);
+                    } catch (e) {
+                      setMsg(e.message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Mot de passe oublié ?
+                </button>
               )}
               <button
                 type="button"

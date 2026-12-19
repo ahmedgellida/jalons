@@ -31,7 +31,7 @@ import DepartureModal from './components/DepartureModal';
 import AiGoalModal from './components/AiGoalModal';
 import DepartureBanner from './components/DepartureBanner';
 import DateCheckBanner from './components/DateCheckBanner';
-import AccountModal from './components/Account';
+import AccountModal, { AuthReturn, ResetPasswordModal, captureAuthReturn } from './components/Account';
 import NotSyncedBanner from './components/NotSyncedBanner';
 import AlertsBanner from './components/AlertsBanner';
 import LogoMark from './components/Logo';
@@ -55,6 +55,7 @@ import HabitFormModal from './components/HabitFormModal';
 
 const MODALS = {
   account: AccountModal,
+  resetPassword: ResetPasswordModal,
   goal: GoalFormModal,
   milestone: MilestoneFormModal,
   task: TaskFormModal,
@@ -76,10 +77,9 @@ const MODALS = {
   aiGoal: AiGoalModal,
 };
 
-// Retour du lien de confirmation Supabase (#access_token=… ou #error=…) : on nettoie l'adresse.
-if (typeof window !== 'undefined' && /(^#|&)(access_token|error_description|error)=/.test(window.location.hash)) {
-  window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/today`);
-}
+// Retour d'un lien reçu par e-mail (confirmation, mot de passe oublié, changement d'adresse) :
+// on garde ce qu'il faut puis on nettoie l'adresse.
+captureAuthReturn();
 
 const VIEWS = ['today', 'dashboard', 'goals', 'goal', 'planner', 'habits', 'capacity', 'plan', 'review', 'stats'];
 const TITLES = {
@@ -193,6 +193,7 @@ export default function App() {
       <Fab />
       <PullToSync />
       <Toast />
+      <AuthReturn />
       <DeviceAutomation />
 
       <SyncManager />

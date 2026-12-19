@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, ChevronDown, CloudUpload, Database, Download, FlaskConical, FolderOpen, Laptop, Palette, RotateCcw, Sparkles, Timer, Upload } from 'lucide-react';
+import { Bell, ChevronDown, UserRound, CloudUpload, Database, Download, FlaskConical, FolderOpen, Laptop, Palette, RotateCcw, Sparkles, Timer, Upload } from 'lucide-react';
 import { isDemoId } from '../lib/seed';
 import { useStore, migrate } from '../store/store';
 import { downloadBackup, folderPermission, forgetFolder, fsSupported, getFolder, pickFolder, writeBackup } from '../lib/backup';
@@ -12,6 +12,7 @@ import { getReminderConfig } from '../lib/reminders';
 import { getConfig, isConfigured } from '../lib/sync';
 import { getAiKey, providerName } from '../lib/ai';
 import AiSection from './AiSection';
+import { AccountSection, displayName } from './Account';
 
 function BackupSection() {
   const { state, actions } = useStore();
@@ -171,6 +172,7 @@ export default function SettingsModal({ onClose, section = null }) {
   const theme = { manual: 'Thème manuel', system: 'Thème comme l’appareil', time: 'Thème selon l’heure' }[themeMode()] || 'Thème manuel';
   const syncCfg = getConfig();
   const hints = {
+    account: isConfigured(syncCfg) ? `${displayName(state.settings, syncCfg) || 'Connecté'} · ${syncCfg.email || 'GitHub'}` : 'Non connecté · se connecter ou créer un compte',
     focus: `Focus ${s.focusMin} min · pause ${s.breakMin} min · longue ${s.longBreakMin} min`,
     device: `${theme} · « Ma journée » ${dayNoticeOn() ? 'activée' : 'désactivée'}`,
     reminders: rc.enabled ? `Activés · matin ${rc.morning ? rc.morningTime : 'non'} · soir ${rc.evening !== false ? rc.eveningTime || '21:00' : 'non'}` : 'Désactivés sur cet appareil',
@@ -217,6 +219,10 @@ export default function SettingsModal({ onClose, section = null }) {
       }
     >
       <div className="space-y-2">
+        <Fold id="account" open={open} setOpen={setOpen} icon={UserRound} title="Mon compte" hint={hints.account}>
+          <AccountSection />
+        </Fold>
+
         <Fold id="focus" open={open} setOpen={setOpen} icon={Timer} title="Mode Focus (Pomodoro)" hint={hints.focus}>
         <section>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Mode Focus (Pomodoro)</h4>
