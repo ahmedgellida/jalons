@@ -12,16 +12,16 @@ import { addMonths, monthInsights, monthLabel, monthOf, monthStats, monthTrend, 
 import { ramadanPeriods } from '../lib/ramadan';
 import { Button, Card, IconButton, ProgressBar, SectionTitle, cx } from '../components/ui';
 
-function Kpi({ icon: Icon, label, value, sub, trend }) {
+function Kpi({ icon: Icon, label, value, sub, trend, wide }) {
   return (
-    <Card className="p-4">
+    <Card className={cx('p-3 sm:p-4', wide && 'max-lg:col-span-2')}>
       <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
-        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-300">
           <Icon className="h-4 w-4" />
         </span>
         {label}
       </div>
-      <div className="mt-3 font-display text-2xl font-bold tabular-nums tracking-tight">{value}</div>
+      <div className="mt-2 font-display text-xl font-bold sm:mt-3 sm:text-2xl tabular-nums tracking-tight">{value}</div>
       {sub && (
         <div className="mt-1 flex items-center gap-1 text-xs text-zinc-500">
           {trend === 'up' && <TrendingUp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />}
@@ -56,6 +56,10 @@ function ChartTooltip({ active, payload, label, ct, format }) {
     </div>
   );
 }
+
+// Téléphone : axes des mois raccourcis (« juil. » au lieu de « juil. 26 »).
+const isPhone = () => typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)').matches;
+const shortMonth = (v) => (isPhone() ? String(v).split(' ')[0] : v);
 
 const pctAccuracy = (a) => (a == null ? '—' : `${a >= 1 ? '+' : '−'}${Math.round(Math.abs(a - 1) * 100)} %`);
 
@@ -186,26 +190,28 @@ export default function Stats() {
   ].sort((a, b) => b.min - a.min);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
+        <div className="max-sm:hidden">
           <h1 className="text-2xl font-bold tracking-tight">Statistiques</h1>
           <p className="mt-1 text-sm text-zinc-500">Bilan du mois et tendance sur 6 mois.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-1">
-          <Button size="sm" onClick={() => openModal('report', { ym })} title="Aperçu et export PDF des bilans mensuel et annuel">
+        <div className="flex flex-wrap items-center gap-1 max-sm:w-full max-sm:gap-2">
+          <Button size="sm" className="max-sm:order-2 max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('report', { ym })} title="Aperçu et export PDF des bilans mensuel et annuel">
             <FileDown className="h-3.5 w-3.5" /> Bilans PDF
           </Button>
-          <Button size="sm" className="mr-2" onClick={() => openModal('estimate')} title="Ajuster les estimations selon le temps réellement passé">
-            <Gauge className="h-3.5 w-3.5" /> Ajuster les estimations
+          <Button size="sm" className="mr-2 max-sm:order-3 max-sm:mr-0 max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('estimate')} title="Ajuster les estimations selon le temps réellement passé">
+            <Gauge className="h-3.5 w-3.5" /> Ajuster<span className="max-sm:hidden"> les estimations</span>
           </Button>
-          <IconButton title="Mois précédent" onClick={() => setYm((x) => addMonths(x, -1))}>
-            <ChevronLeft />
-          </IconButton>
-          <span className="w-36 text-center text-sm font-semibold capitalize">{monthLabel(ym)}</span>
-          <IconButton title="Mois suivant" disabled={ym >= current} onClick={() => setYm((x) => addMonths(x, 1))}>
-            <ChevronRight />
-          </IconButton>
+          <div className="flex items-center gap-1 max-sm:order-1 max-sm:w-full max-sm:justify-between max-sm:rounded-xl max-sm:border max-sm:border-zinc-200 max-sm:bg-white max-sm:px-1 max-sm:py-0.5 max-sm:dark:border-zinc-800 max-sm:dark:bg-zinc-900">
+            <IconButton title="Mois précédent" onClick={() => setYm((x) => addMonths(x, -1))}>
+              <ChevronLeft />
+            </IconButton>
+            <span className="stats-month w-36 text-center text-sm font-semibold capitalize">{monthLabel(ym)}</span>
+            <IconButton title="Mois suivant" disabled={ym >= current} onClick={() => setYm((x) => addMonths(x, 1))}>
+              <ChevronRight />
+            </IconButton>
+          </div>
         </div>
       </div>
 
@@ -220,7 +226,7 @@ export default function Stats() {
         <Kpi icon={CheckCircle2} label="Tâches terminées" value={m.tasksDone} sub={m.completion == null ? 'aucune tâche prévue' : `${m.completion} % des tâches prévues`} />
         <Kpi icon={Gauge} label="Écart aux estimations" value={pctAccuracy(m.accuracy)} sub={m.accuracy == null ? 'pas encore de données' : m.accuracy >= 1 ? 'plus long que prévu' : 'plus court que prévu'} />
         <Kpi icon={CalendarDays} label="Jours actifs" value={`${m.activeDays} / ${m.elapsedDays}`} sub={m.elapsedDays ? `${Math.round((m.activeDays / m.elapsedDays) * 100)} % des jours` : null} />
-        <Kpi icon={Repeat} label="Événements" value={m.habitRate == null ? '—' : `${m.habitRate} %`} sub={m.habits.length ? `${m.habits.length} événement${m.habits.length > 1 ? 's' : ''} suivi${m.habits.length > 1 ? 's' : ''}` : 'aucun événement'} />
+        <Kpi wide icon={Repeat} label="Événements" value={m.habitRate == null ? '—' : `${m.habitRate} %`} sub={m.habits.length ? `${m.habits.length} événement${m.habits.length > 1 ? 's' : ''} suivi${m.habits.length > 1 ? 's' : ''}` : 'aucun événement'} />
       </div>
 
       {tips.length > 0 && (
@@ -244,7 +250,7 @@ export default function Stats() {
 
       <RamadanStats state={state} idx={idx} T={T} />
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid gap-4 sm:gap-6 xl:grid-cols-3">
         <Card className="p-4 xl:col-span-2">
           <SectionTitle
             icon={BarChart3}
@@ -292,14 +298,14 @@ export default function Stats() {
               </table>
             </div>
           ) : trend.some((r) => r.total) ? (
-            <div className="h-64">
+            <div className="h-56 sm:h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={trend} margin={{ left: -18, right: 4, top: 4, bottom: 0 }} barCategoryGap="30%">
                   <CartesianGrid vertical={false} stroke={ct.grid} />
-                  <XAxis dataKey="label" tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="label" tickFormatter={shortMonth} tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} unit="h" allowDecimals={false} />
                   <Tooltip cursor={{ fill: ct.cursor }} content={<ChartTooltip ct={ct} format={(v) => fmtMinutes(Math.round(v * 60))} />} />
-                  <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
+                  <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: isPhone() ? 10 : 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
                   {[...trendGoals.map((g) => ({ id: g.id, name: g.title, fill: goalColor(state.goals, g.id, state.theme) })), ...(hasOther ? [{ id: '_other', name: 'Sans objectif', fill: OTHER_COLOR[state.theme === 'dark' ? 'dark' : 'light'] }] : [])].map((sr, i, arr) => (
                     <Bar key={sr.id} dataKey={sr.id} name={sr.name} stackId="m" fill={sr.fill} stroke={ct.tooltipBg} strokeWidth={2} radius={i === arr.length - 1 ? [4, 4, 0, 0] : 0} maxBarSize={36} isAnimationActive={false} />
                   ))}
@@ -317,7 +323,7 @@ export default function Stats() {
         </Card>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid gap-4 sm:gap-6 xl:grid-cols-3">
         <Card className="p-4 xl:col-span-2">
           <SectionTitle
             icon={TrendingUp}
@@ -355,11 +361,11 @@ export default function Stats() {
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trend} margin={{ left: -18, right: 12, top: 8, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke={ct.grid} />
-                  <XAxis dataKey="label" tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="label" tickFormatter={shortMonth} tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis domain={[0, 100]} ticks={[0, 25, 50, 75, 100]} tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} unit="%" />
                   <ReferenceLine y={100} stroke={ct.axis} strokeDasharray="3 3" />
                   <Tooltip content={<ChartTooltip ct={ct} format={(v) => `${v} %`} />} />
-                  <Legend iconType="plainline" iconSize={12} wrapperStyle={{ fontSize: 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
+                  <Legend iconType="plainline" iconSize={12} wrapperStyle={{ fontSize: isPhone() ? 10 : 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
                   <Line type="monotone" dataKey="completion" name="Tâches prévues terminées" stroke={seriesColor(0, state.theme)} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: ct.tooltipBg }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
                   <Line type="monotone" dataKey="habitRate" name="Réussite des événements" stroke={seriesColor(1, state.theme)} strokeWidth={2} strokeDasharray="5 3" dot={{ r: 4, strokeWidth: 2, fill: ct.tooltipBg }} activeDot={{ r: 5 }} connectNulls isAnimationActive={false} />
                 </LineChart>
@@ -447,7 +453,7 @@ export default function Stats() {
                       <YAxis tick={{ fill: ct.axis, fontSize: 11 }} axisLine={false} tickLine={false} unit="h" allowDecimals={false} />
                       <Tooltip cursor={{ fill: ct.cursor }} content={<ChartTooltip ct={ct} format={(v) => fmtMinutes(Math.round(v * 60))} />} />
                       {commitSeries.length > 1 && (
-                        <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
+                        <Legend iconType="square" iconSize={8} wrapperStyle={{ fontSize: isPhone() ? 10 : 11, color: ct.text }} formatter={(v) => <span style={{ color: ct.text }}>{v}</span>} />
                       )}
                       {commitSeries.map((sr, i, arr) => (
                         <Bar key={sr.id} dataKey={sr.id} name={sr.name} stackId="c" fill={sr.fill} stroke={ct.tooltipBg} strokeWidth={2} radius={i === arr.length - 1 ? [4, 4, 0, 0] : 0} maxBarSize={36} isAnimationActive={false} />

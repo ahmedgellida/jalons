@@ -1,4 +1,5 @@
-import { CalendarRange, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import { CalendarRange, ChevronDown, Clock, Hourglass, Lock, Moon, Pencil, Plus, ShieldCheck, Sparkles, Target, Trash2 } from 'lucide-react';
 import { PROTECTION_PRESETS } from '../components/ProtectionFormModal';
 import { useStore, useUI } from '../store/store';
 import { COMMITMENT_TYPES, WEEKDAYS, WEEKDAYS_LONG } from '../lib/constants';
@@ -20,15 +21,50 @@ const QUICK = [
 
 function Kpi({ icon: Icon, label, value, sub }) {
   return (
-    <Card className="p-4">
+    <Card className="p-3 sm:p-4">
       <div className="flex items-center gap-2 text-xs font-medium text-zinc-500">
-        <Icon className="h-3.5 w-3.5" /> {label}
+        <Icon className="h-3.5 w-3.5 shrink-0" /> {label}
       </div>
-      <div className="mt-2 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
-      {sub && <div className="mt-1 text-xs text-zinc-500">{sub}</div>}
+      <div className="mt-1.5 text-xl font-semibold tabular-nums tracking-tight sm:mt-2 sm:text-2xl">{value}</div>
+      {sub && <div className="mt-1 text-xs text-zinc-500 max-sm:line-clamp-2" title={sub}>{sub}</div>}
     </Card>
   );
 }
+
+/**
+ * Téléphone : carte de réglage repliée en une ligne (titre + état), dépliée d'un geste.
+ * Sur ordinateur, la carte est toujours affichée telle quelle.
+ */
+function PhoneFold({ icon: Icon, title, summary, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div>
+      {!open && (
+        <button
+          type="button"
+          aria-expanded="false"
+          onClick={() => setOpen(true)}
+          className="phone-fold flex w-full items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-left shadow-sm sm:hidden dark:border-zinc-800 dark:bg-zinc-900"
+        >
+          {Icon && <Icon className="h-4 w-4 shrink-0 text-zinc-400" />}
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold">{title}</span>
+            <span className="block truncate text-xs text-zinc-500">{summary}</span>
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-zinc-400" />
+        </button>
+      )}
+      <div className={cx(!open && 'max-sm:hidden')}>{children}</div>
+      {open && (
+        <button type="button" aria-expanded="true" onClick={() => setOpen(false)} className="mt-1 w-full py-1.5 text-center text-xs font-medium text-indigo-600 sm:hidden dark:text-indigo-400">
+          Replier
+        </button>
+      )}
+    </div>
+  );
+}
+
+const CHIPS = 'flex flex-wrap items-center gap-1.5 max-sm:-mx-4 max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-4 max-sm:pb-1 max-sm:[scrollbar-width:none] max-sm:[&>*]:shrink-0';
 
 /** Frise 24 h : activités obligatoires, hors plage de planification et créneaux libres. */
 function DayTimeline({ day, commitments, settings }) {
@@ -261,6 +297,12 @@ function PrayerCard({ settings, days, onChange }) {
   );
 }
 
+function ramadanSummary(settings) {
+  const next = nextRamadan(settings, todayISO());
+  const when = next ? `${todayISO() >= next.from ? 'en cours' : 'prochain'} : ${fmtDate(next.from, { day: 'numeric', month: 'short' })} → ${fmtDate(next.to, { day: 'numeric', month: 'short' })}` : '';
+  return [ramadanOf(settings).enabled ? 'Planning adapté' : 'Non adapté', when].filter(Boolean).join(' · ');
+}
+
 export default function Capacity() {
   const { state, idx, actions } = useStore();
   const { openModal, navigate } = useUI();
@@ -289,20 +331,20 @@ export default function Capacity() {
   const hasSleep = commitments.some((c) => c.type === 'sleep');
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-5 sm:space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="max-w-2xl">
+        <div className="max-w-2xl max-sm:hidden">
           <h1 className="text-2xl font-bold tracking-tight">Solde-time</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Recensez vos activités obligatoires (sommeil, travail, trajets, repas, famille…). Le temps restant détermine la capacité réelle
             à consacrer à vos grands objectifs.
           </p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="primary" onClick={() => openModal('commitment')}>
-            <Plus className="h-4 w-4" /> Activité obligatoire
+        <div className="flex gap-2 max-sm:w-full">
+          <Button variant="primary" className="max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('commitment')}>
+            <Plus className="h-4 w-4" /> <span className="max-sm:hidden">Activité obligatoire</span><span className="sm:hidden">Activité</span>
           </Button>
-          <Button onClick={() => navigate('plan')}>
+          <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => navigate('plan')}>
             <Sparkles className="h-4 w-4" /> Générer le plan
           </Button>
         </div>
@@ -326,15 +368,15 @@ export default function Capacity() {
         </p>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid gap-5 sm:gap-6 xl:grid-cols-3">
         {/* Liste des activités */}
-        <section className="xl:col-span-2">
+        <section className="min-w-0 xl:col-span-2">
           <SectionTitle icon={Lock}>Activités obligatoires ({commitments.length})</SectionTitle>
           {commitments.length ? (
             <Card className="divide-y divide-zinc-100 dark:divide-zinc-800">
               {commitments.map((c) => { const used = taskLoad[c.id] || 0; const wcap = commitmentWeeklyMinutes(c); return (
-                <div key={c.id} className="flex flex-wrap items-center gap-3 px-4 py-2.5">
-                  <span className={cx('h-8 w-1.5 shrink-0 rounded-full', COMMITMENT_TYPES[c.type]?.bar)} />
+                <div key={c.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-3 sm:px-4 sm:py-2.5">
+                  <span className={cx('h-8 w-1.5 shrink-0 rounded-full max-sm:self-start', COMMITMENT_TYPES[c.type]?.bar)} />
                   <div className="min-w-0 flex-1">
                     <div className="text-sm font-medium">{c.title}</div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
@@ -358,7 +400,7 @@ export default function Capacity() {
                       <span
                         key={d}
                         className={cx(
-                          'flex h-6 w-7 items-center justify-center rounded text-[10px] font-medium',
+                          'flex h-6 items-center justify-center rounded text-[10px] font-medium max-sm:flex-1 sm:w-7',
                           c.days.includes(i) ? 'bg-indigo-600 text-white shadow-sm' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'
                         )}
                       >
@@ -366,8 +408,8 @@ export default function Capacity() {
                       </span>
                     ))}
                   </div>
-                  <span className="w-14 text-right text-sm font-medium tabular-nums sm:w-16">{fmtHours(commitmentWeeklyMinutes(c))}</span>
-                  <div className="flex">
+                  <span className="w-14 text-right text-sm font-medium tabular-nums max-sm:self-start max-sm:pt-1.5 sm:w-16">{fmtHours(commitmentWeeklyMinutes(c))}</span>
+                  <div className="flex max-sm:-mr-2 max-sm:self-start">
                     <IconButton title="Modifier" onClick={() => openModal('commitment', { commitment: c })}>
                       <Pencil />
                     </IconButton>
@@ -385,7 +427,7 @@ export default function Capacity() {
           ) : (
             <EmptyState icon={Lock} title="Aucune activité obligatoire" text="Commencez par le sommeil et le travail : ce sont les plus grands blocs." />
           )}
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <div className={cx('mt-3', CHIPS)}>
             <span className="text-xs text-zinc-500">Ajout rapide :</span>
             {QUICK.map((q) => (
               <Button key={q.title} size="sm" variant="ghost" onClick={() => openModal('commitment', { defaults: q })}>
@@ -395,7 +437,7 @@ export default function Capacity() {
           </div>
 
           {/* Jours et plages protégés */}
-          <div className="mt-8">
+          <div className="mt-6 sm:mt-8">
             <SectionTitle
               icon={ShieldCheck}
               action={
@@ -477,7 +519,7 @@ export default function Capacity() {
                 })}
               </Card>
             )}
-            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+            <div className={cx('mt-3', CHIPS)}>
               <span className="text-xs text-zinc-500">Exemples :</span>
               {PROTECTION_PRESETS.map((q) => (
                 <Button key={q.title} size="sm" variant="ghost" onClick={() => openModal('protection', { defaults: q })}>
@@ -489,7 +531,12 @@ export default function Capacity() {
         </section>
 
         {/* Réglages + besoin */}
-        <section className="space-y-6">
+        <section className="min-w-0 space-y-3 sm:space-y-6">
+          <PhoneFold
+            icon={Clock}
+            title="Réglages de capacité"
+            summary={`${settings.dayStart} – ${settings.dayEnd} · créneaux ≥ ${settings.minSlot} min · ${settings.allocationPct} % aux objectifs${settings.autoFill ? ' · remplissage auto' : ''}`}
+          >
           <Card className="space-y-4 p-4">
             <SectionTitle>Réglages de capacité</SectionTitle>
             <div className="grid grid-cols-2 gap-3">
@@ -546,9 +593,18 @@ export default function Capacity() {
               />
             </Field>
           </Card>
+          </PhoneFold>
 
-          <PrayerCard settings={settings} days={cap.days} onChange={(patch) => actions.updateSettings({ prayers: { ...settings.prayers, ...patch } })} />
-          <RamadanCard settings={settings} onChange={(patch) => actions.updateSettings({ ramadan: { ...ramadanOf(settings), ...patch } })} />
+          <PhoneFold
+            icon={Moon}
+            title="Horaires de prière"
+            summary={`${CITIES[settings.prayers?.city]?.label || ''} · ${settings.prayers?.enabled ? `bloquées (${settings.prayers.duration ?? 15} min)` : 'non bloquées'}`}
+          >
+            <PrayerCard settings={settings} days={cap.days} onChange={(patch) => actions.updateSettings({ prayers: { ...settings.prayers, ...patch } })} />
+          </PhoneFold>
+          <PhoneFold icon={Moon} title="Ramadan" summary={ramadanSummary(settings)}>
+            <RamadanCard settings={settings} onChange={(patch) => actions.updateSettings({ ramadan: { ...ramadanOf(settings), ...patch } })} />
+          </PhoneFold>
 
           <Card className="p-4">
             <SectionTitle icon={Target}>Besoin pour tenir les échéances</SectionTitle>
