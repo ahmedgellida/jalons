@@ -15,11 +15,42 @@ import { postponeCount } from '../lib/dateChanges';
 
 function Stat({ label, children, sub }) {
   return (
-    <Card className="p-4">
+    <Card className="p-3 sm:p-4">
       <div className="text-xs font-medium text-zinc-500">{label}</div>
-      <div className="mt-2 font-display text-xl font-bold tabular-nums tracking-tight">{children}</div>
+      <div className="mt-1.5 font-display text-lg sm:mt-2 sm:text-xl font-bold tabular-nums tracking-tight">{children}</div>
       {sub && <div className="mt-2">{sub}</div>}
     </Card>
+  );
+}
+
+/** Tâches à faire d'abord (par date, sans date à la fin) ; terminées repliées sous un bouton. */
+function TaskList({ tasks }) {
+  const [showDone, setShowDone] = useState(false);
+  const byDate = (a, b) => (a.date || '9999').localeCompare(b.date || '9999') || (a.startTime || '').localeCompare(b.startTime || '');
+  const open = tasks.filter((t) => t.status !== 'done').sort(byDate);
+  const done = tasks.filter((t) => t.status === 'done').sort((a, b) => byDate(b, a));
+  return (
+    <>
+      {open.map((t) => (
+        <TaskRow key={t.id} task={t} />
+      ))}
+      {!open.length && done.length > 0 && <p className="px-1 text-xs text-emerald-700 dark:text-emerald-400">Toutes les tâches sont terminées.</p>}
+      {done.length > 0 && (
+        <button
+          type="button"
+          onClick={() => setShowDone((v) => !v)}
+          aria-expanded={showDone}
+          className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-300 py-2 text-xs font-medium text-zinc-500 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800/50"
+        >
+          {showDone ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+          {showDone ? 'Masquer les terminées' : `Afficher les terminées (${done.length})`}
+        </button>
+      )}
+      {showDone &&
+        done.map((t) => (
+          <TaskRow key={t.id} task={t} />
+        ))}
+    </>
   );
 }
 
@@ -120,9 +151,10 @@ function MilestoneCard({ m, index, count, expanded, onToggle, dnd, onMove }) {
         dnd.dragId === m.id && 'opacity-50'
       )}
     >
-      <div className="flex items-center gap-2 px-3 py-3">
+      {/* Téléphone : boutons d'action sur une seconde ligne, sous le titre. */}
+      <div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:flex-nowrap">
         <span
-          className="cursor-grab touch-none text-zinc-300 hover:text-zinc-500 active:cursor-grabbing dark:text-zinc-600"
+          className="hidden cursor-grab touch-none sm:inline text-zinc-300 hover:text-zinc-500 active:cursor-grabbing dark:text-zinc-600"
           title="Glisser pour réordonner"
           onMouseDown={() => dnd.setArmed(m.id)}
           onMouseUp={() => dnd.setArmed(null)}
@@ -151,6 +183,10 @@ function MilestoneCard({ m, index, count, expanded, onToggle, dnd, onMove }) {
               <span className="font-medium">{m.title}</span>
               <Badge className={st.badge} dot={st.dot}>{st.label}</Badge>
             </div>
+            <div className="mt-1.5 flex items-center gap-2 sm:hidden">
+              <ProgressBar value={s.progress} size="sm" barClass={m.status === 'done' ? 'bg-emerald-500' : 'bg-indigo-500'} />
+              <span className="shrink-0 text-xs font-semibold tabular-nums">{s.progress}%</span>
+            </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500">
               <span className={cx('inline-flex items-center gap-1', overdue && 'font-medium text-red-600 dark:text-red-400')}>
                 <CalendarClock className="h-3.5 w-3.5" /> {fmtDate(m.targetDate, { day: 'numeric', month: 'short', year: 'numeric' })}
@@ -174,7 +210,7 @@ function MilestoneCard({ m, index, count, expanded, onToggle, dnd, onMove }) {
           </div>
           {expanded ? <ChevronDown className="h-4 w-4 text-zinc-400" /> : <ChevronRight className="h-4 w-4 text-zinc-400" />}
         </button>
-        <div className="flex items-center gap-0.5">
+        <div className="flex w-full items-center justify-end gap-0.5 border-t border-zinc-100 pt-1 sm:w-auto sm:border-0 sm:pt-0 dark:border-zinc-800">
           {m.status !== 'done' ? (
             <IconButton title="Valider l'étape" onClick={() => actions.updateMilestone(m.id, { status: 'done' })}>
               <CheckCircle2 />
@@ -211,9 +247,7 @@ function MilestoneCard({ m, index, count, expanded, onToggle, dnd, onMove }) {
       {expanded && (
         <div className="space-y-2 border-t border-zinc-100 bg-zinc-50/60 px-3 py-3 dark:border-zinc-800 dark:bg-zinc-950/40">
           {m.description && <p className="px-1 pb-1 text-xs text-zinc-500">{m.description}</p>}
-          {tasks.map((t) => (
-            <TaskRow key={t.id} task={t} />
-          ))}
+          <TaskList tasks={tasks} />
           <QuickAddTask goalId={m.goalId} milestoneId={m.id} />
         </div>
       )}
@@ -282,16 +316,17 @@ export default function GoalDetail({ goalId }) {
             </Badge>
             <Badge className={health.badge}>{health.label}</Badge>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight">{goal.title}</h1>
+          <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{goal.title}</h1>
           {goal.description && <p className="mt-1.5 text-sm text-zinc-500">{goal.description}</p>}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {s.health !== 'done' && (
-            <Button onClick={() => openModal('aiGoal', { goalId: goal.id })} title="Proposer ce qui manque : tâches, nouvelles étapes, dates à revoir">
-              <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> Compléter avec l'IA
+            <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('aiGoal', { goalId: goal.id })} title="Proposer ce qui manque : tâches, nouvelles étapes, dates à revoir">
+              <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" /> <span className="whitespace-nowrap sm:hidden">Compléter (IA)</span>
+              <span className="hidden sm:inline">Compléter avec l'IA</span>
             </Button>
           )}
-          <Button onClick={() => openModal('goal', { goal })}>
+          <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('goal', { goal })}>
             <Pencil className="h-4 w-4" /> Modifier
           </Button>
           <Button
@@ -307,7 +342,7 @@ export default function GoalDetail({ goalId }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-4">
         <Stat label="Progression" sub={<ProgressBar value={s.progress} marker={s.health !== 'done' ? s.expected : undefined} />}>
           {s.progress}%
           <span className="ml-2 text-xs font-normal text-zinc-500">attendu {s.expected}%</span>
@@ -379,7 +414,7 @@ export default function GoalDetail({ goalId }) {
       <section>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">
-            Étapes · <span className="font-normal text-zinc-500">glissez-déposez pour réordonner</span>
+            Étapes<span className="hidden font-normal text-zinc-500 sm:inline"> · glissez-déposez pour réordonner</span>
           </h2>
           <div className="flex gap-2">
             <Button size="sm" variant="ghost" onClick={() => setExpanded(new Set(expanded.size ? [] : milestones.map((m) => m.id)))}>
@@ -417,19 +452,19 @@ export default function GoalDetail({ goalId }) {
       <DateHistory goalId={goalId} />
 
       <section>
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">
-            Tâches rattachées directement à l'objectif <span className="font-normal text-zinc-500">({directTasks.length})</span>
+            <span className="sm:hidden">Tâches de l'objectif</span>
+            <span className="hidden sm:inline">Tâches rattachées directement à l'objectif</span>{' '}
+            <span className="font-normal text-zinc-500">({directTasks.filter((t) => t.status !== 'done').length} à faire / {directTasks.length})</span>
           </h2>
           <Button size="sm" onClick={() => openModal('task', { defaults: { goalId } })}>
             <Plus className="h-3.5 w-3.5" /> Tâche détaillée
           </Button>
         </div>
         <div className="space-y-2">
-          {directTasks.map((t) => (
-            <TaskRow key={t.id} task={t} />
-          ))}
           <QuickAddTask goalId={goalId} milestoneId={null} />
+          <TaskList tasks={directTasks} />
         </div>
       </section>
     </div>

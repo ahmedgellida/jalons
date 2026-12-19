@@ -76,7 +76,7 @@ export default function MissedAlertsBanner() {
           </span>{' '}
           : aucune notification n'est arrivée sur cet appareil pour {n > 1 ? 'ces éléments' : 'cet élément'}.
         </span>
-        <Button size="sm" variant="ghost" onClick={() => openModal('settings')} title="Paramètres → Rappels → Diagnostic">
+        <Button size="sm" variant="ghost" onClick={() => openModal('settings', { section: 'reminders' })} title="Paramètres → Rappels → Diagnostic">
           Pourquoi ?
         </Button>
         <IconButton title="Tout ignorer" onClick={() => dismiss(list.map((m) => m.id))}>

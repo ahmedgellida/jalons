@@ -119,7 +119,7 @@ export default function TopNav() {
           >
             {state.theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
-          <SyncIndicator onClick={() => openModal('settings')} />
+          <SyncIndicator onClick={() => openModal('settings', { section: 'sync' })} />
           <button
             type="button"
             title="Paramètres"

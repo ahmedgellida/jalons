@@ -35,7 +35,7 @@ export default function NotSyncedBanner() {
       <Button size="sm" onClick={() => hide(true)} title="Ne plus afficher sur cet appareil (appareil volontairement non synchronisé)">
         Ne plus afficher
       </Button>
-      <Button size="sm" variant="primary" onClick={() => openModal('settings')}>
+      <Button size="sm" variant="primary" onClick={() => openModal('settings', { section: 'sync' })}>
         Activer la synchronisation
       </Button>
       <IconButton title="Plus tard" onClick={() => hide(false)}>

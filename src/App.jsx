@@ -134,7 +134,7 @@ export default function App() {
           <header className="safe-top sticky top-0 z-30 flex items-center gap-2.5 border-b border-zinc-200 bg-white/85 px-4 py-2.5 backdrop-blur lg:hidden dark:border-zinc-800 dark:bg-zinc-900/85">
             <LogoMark size="h-7 w-7" glyph="h-4 w-4" />
             <span className="flex-1 truncate text-base font-semibold">{TITLES[route.view] || 'Time-Out'}</span>
-            <SyncIndicator onClick={() => openModal('settings')} />
+            <SyncIndicator onClick={() => openModal('settings', { section: 'sync' })} />
             <button
               type="button"
               onClick={actions.toggleTheme}

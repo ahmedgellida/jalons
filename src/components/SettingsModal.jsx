@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { CloudUpload, Download, FlaskConical, FolderOpen, RotateCcw, Upload } from 'lucide-react';
+import { Bell, ChevronDown, CloudUpload, Database, Download, FlaskConical, FolderOpen, Laptop, Palette, RotateCcw, Sparkles, Timer, Upload } from 'lucide-react';
 import { isDemoId } from '../lib/seed';
 import { useStore, migrate } from '../store/store';
 import { downloadBackup, folderPermission, forgetFolder, fsSupported, getFolder, pickFolder, writeBackup } from '../lib/backup';
-import { Button, Field, Modal, inputCls } from './ui';
+import { Button, Field, Modal, cx, inputCls } from './ui';
 import SyncSection from './SyncSection';
 import ReminderSection from './ReminderSection';
-import { DeviceSection } from './DeviceExtras';
+import { DeviceSection, themeMode } from './DeviceExtras';
+import { dayNoticeOn } from '../lib/dayNotice';
+import { getReminderConfig } from '../lib/reminders';
+import { getConfig, isConfigured } from '../lib/sync';
+import { getAiKey, providerName } from '../lib/ai';
 import AiSection from './AiSection';
 
 function BackupSection() {
@@ -120,7 +124,35 @@ function BackupSection() {
   );
 }
 
-export default function SettingsModal({ onClose }) {
+const FOLD_KEY = 'stepstime-settings-open';
+
+/** Section repliable des paramètres : icône, titre, état en une ligne ; une seule ouverte à la fois. */
+function Fold({ id, open, setOpen, icon: Icon, title, hint, children }) {
+  const on = open === id;
+  return (
+    <div className={cx('rounded-xl border transition', on ? 'border-indigo-200 dark:border-indigo-500/30' : 'border-zinc-200 dark:border-zinc-800')}>
+      <button
+        type="button"
+        aria-expanded={on}
+        onClick={() => setOpen(on ? null : id)}
+        className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/40"
+      >
+        <span className={cx('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', on ? 'bg-indigo-600 text-white' : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300')}>
+          <Icon className="h-4 w-4" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold">{title}</span>
+          {hint && <span className="block truncate text-[11px] text-zinc-500">{hint}</span>}
+        </span>
+        <ChevronDown className={cx('h-4 w-4 shrink-0 text-zinc-400 transition-transform', on && 'rotate-180')} />
+      </button>
+      {/* Le titre propre à chaque section est masqué : il est déjà dans la ligne repliable. */}
+      {on && <div className="border-t border-zinc-100 px-3 pb-3 pt-3 dark:border-zinc-800 [&>section>h4:first-child]:hidden">{children}</div>}
+    </div>
+  );
+}
+
+export default function SettingsModal({ onClose, section = null }) {
   const { state, actions } = useStore();
   const [s, setS] = useState({
     focusMin: state.settings.focusMin,
@@ -129,6 +161,24 @@ export default function SettingsModal({ onClose }) {
   });
   const [msg, setMsg] = useState('');
   const fileRef = useRef(null);
+  const [open, setOpenState] = useState(() => section || sessionStorage.getItem(FOLD_KEY) || null);
+  const setOpen = (id) => {
+    setOpenState(id);
+    if (id) sessionStorage.setItem(FOLD_KEY, id);
+    else sessionStorage.removeItem(FOLD_KEY);
+  };
+  const rc = getReminderConfig();
+  const theme = { manual: 'Thème manuel', system: 'Thème comme l’appareil', time: 'Thème selon l’heure' }[themeMode()] || 'Thème manuel';
+  const syncCfg = getConfig();
+  const hints = {
+    focus: `Focus ${s.focusMin} min · pause ${s.breakMin} min · longue ${s.longBreakMin} min`,
+    device: `${theme} · « Ma journée » ${dayNoticeOn() ? 'activée' : 'désactivée'}`,
+    reminders: rc.enabled ? `Activés · matin ${rc.morning ? rc.morningTime : 'non'} · soir ${rc.evening !== false ? rc.eveningTime || '21:00' : 'non'}` : 'Désactivés sur cet appareil',
+    sync: isConfigured(syncCfg) ? 'Synchronisation configurée' : 'Non configurée : données sur cet appareil seulement',
+    ai: getAiKey() ? `${providerName()} · clé enregistrée sur cet appareil` : 'Aucune clé : facultatif',
+    backup: state.settings.backup?.enabled ? `Activée · dernière : ${state.backupInfo?.lastAt ? new Date(state.backupInfo.lastAt).toLocaleDateString('fr-FR') : 'jamais'}` : 'Désactivée',
+    data: 'Exporter, importer, exemple, tout effacer',
+  };
   const set = (k) => (e) => setS((x) => ({ ...x, [k]: Math.max(1, Number(e.target.value) || 1) }));
 
   const importJson = async (e) => {
@@ -166,7 +216,8 @@ export default function SettingsModal({ onClose }) {
         </>
       }
     >
-      <div className="space-y-5">
+      <div className="space-y-2">
+        <Fold id="focus" open={open} setOpen={setOpen} icon={Timer} title="Mode Focus (Pomodoro)" hint={hints.focus}>
         <section>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Mode Focus (Pomodoro)</h4>
           <div className="grid grid-cols-3 gap-3">
@@ -180,19 +231,31 @@ export default function SettingsModal({ onClose }) {
               <input type="number" min="1" className={inputCls} value={s.longBreakMin} onChange={set('longBreakMin')} />
             </Field>
           </div>
-          <p className="mt-1.5 text-[11px] text-zinc-400">Une pause longue est proposée tous les 4 cycles de focus.</p>
+          <p className="mt-1.5 text-[11px] text-zinc-400">Une pause longue est proposée tous les 4 cycles de focus. Pensez à « Enregistrer » en bas.</p>
         </section>
+        </Fold>
 
-        <DeviceSection />
+        <Fold id="device" open={open} setOpen={setOpen} icon={Palette} title="Cet appareil" hint={hints.device}>
+          <DeviceSection />
+        </Fold>
 
-        <ReminderSection />
+        <Fold id="reminders" open={open} setOpen={setOpen} icon={Bell} title="Rappels et notifications" hint={hints.reminders}>
+          <ReminderSection />
+        </Fold>
 
-        <SyncSection />
+        <Fold id="sync" open={open} setOpen={setOpen} icon={Laptop} title="Synchronisation PC ↔ téléphone" hint={hints.sync}>
+          <SyncSection />
+        </Fold>
 
-        <AiSection />
+        <Fold id="ai" open={open} setOpen={setOpen} icon={Sparkles} title="Assistant IA" hint={hints.ai}>
+          <AiSection />
+        </Fold>
 
-        <BackupSection />
+        <Fold id="backup" open={open} setOpen={setOpen} icon={CloudUpload} title="Sauvegarde sur Drive" hint={hints.backup}>
+          <BackupSection />
+        </Fold>
 
+        <Fold id="data" open={open} setOpen={setOpen} icon={Database} title="Données" hint={hints.data}>
         <section>
           <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500">Données (stockées dans ce navigateur)</h4>
           <div className="flex flex-wrap gap-2">
@@ -245,6 +308,7 @@ export default function SettingsModal({ onClose }) {
           </div>
           {msg && <p className="mt-2 text-xs text-zinc-500">{msg}</p>}
         </section>
+        </Fold>
       </div>
     </Modal>
   );

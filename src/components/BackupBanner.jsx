@@ -53,7 +53,7 @@ export default function BackupBanner() {
     },
     nofolder: {
       text: 'Sauvegarde hebdomadaire : choisissez une fois un dossier dans « Mon Drive » pour que vos données y soient copiées automatiquement.',
-      action: <Button size="sm" variant="primary" onClick={() => openModal('settings')}>Configurer</Button>,
+      action: <Button size="sm" variant="primary" onClick={() => openModal('settings', { section: 'backup' })}>Configurer</Button>,
     },
     unsupported: {
       text: "Ce navigateur ne permet pas d'écrire automatiquement dans Drive. Téléchargez la sauvegarde puis déplacez-la dans « Mon Drive ».",
