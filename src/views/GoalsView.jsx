@@ -37,13 +37,14 @@ export default function GoalsView() {
     );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 sm:items-end">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Objectifs</h1>
-          <p className="mt-1 text-sm text-zinc-500">{state.goals.length} objectif(s) · personnels et professionnels</p>
+          {/* Téléphone : le titre est déjà dans la barre du haut. */}
+          <h1 className="hidden text-2xl font-bold tracking-tight sm:block">Objectifs</h1>
+          <p className="text-sm text-zinc-500 sm:mt-1">{state.goals.length} objectif(s) · personnels et professionnels</p>
         </div>
-        <Button variant="primary" onClick={() => openModal('goal')}>
+        <Button variant="primary" className="max-sm:!px-3 max-sm:!py-1.5" onClick={() => openModal('goal')}>
           <Plus className="h-4 w-4" /> Nouvel objectif
         </Button>
       </div>
@@ -53,20 +54,20 @@ export default function GoalsView() {
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
           <input className={cx(inputCls, 'pl-8')} placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="-mx-4 flex flex-nowrap gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 [&>*]:whitespace-nowrap w-full sm:w-auto">
           <button type="button" className={chip(cat === 'all')} onClick={() => setCat('all')}>Toutes</button>
           {Object.entries(CATEGORIES).map(([k, v]) => (
             <button key={k} type="button" className={chip(cat === k)} onClick={() => setCat(k)}>{v.label}</button>
           ))}
         </div>
-        <div className="flex items-center gap-2 sm:ml-auto">
-          <select className={cx(inputCls, 'w-auto')} value={health} onChange={(e) => setHealth(e.target.value)}>
+        <div className="grid w-full grid-cols-2 items-center gap-2 sm:ml-auto sm:flex sm:w-auto">
+          <select className={cx(inputCls, 'sm:w-auto')} value={health} onChange={(e) => setHealth(e.target.value)}>
             <option value="all">Tous les états</option>
             {Object.entries(HEALTH).map(([k, v]) => (
               <option key={k} value={k}>{v.label}</option>
             ))}
           </select>
-          <select className={cx(inputCls, 'w-auto')} value={sort} onChange={(e) => setSort(e.target.value)}>
+          <select className={cx(inputCls, 'sm:w-auto')} value={sort} onChange={(e) => setSort(e.target.value)}>
             {Object.entries(SORTS).map(([k, v]) => (
               <option key={k} value={k}>Trier : {v.label}</option>
             ))}
@@ -75,7 +76,7 @@ export default function GoalsView() {
       </div>
 
       {list.length ? (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
           {list.map(({ goal }) => (
             <GoalCard key={goal.id} goal={goal} />
           ))}

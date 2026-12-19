@@ -17,11 +17,11 @@ export default function GoalCard({ goal }) {
 
   return (
     <Card
-      className="group flex cursor-pointer flex-col border-l-4 p-4 transition hover:-translate-y-0.5 hover:shadow-md"
+      className="group flex cursor-pointer flex-col border-l-4 p-3.5 transition sm:p-4 hover:-translate-y-0.5 hover:shadow-md"
       style={{ borderLeftColor: goalColorOf(goal) }}
       onClick={() => navigate('goal', goal.id)}
     >
-      <div className="mb-3 flex items-start justify-between gap-2">
+      <div className="mb-2 flex items-start justify-between gap-2 sm:mb-3">
         <div className="flex flex-wrap gap-1.5">
           <Badge className={cat?.badge}>{cat?.label}</Badge>
           <Badge className={PRIORITIES[goal.priority]?.badge}>
@@ -45,7 +45,7 @@ export default function GoalCard({ goal }) {
       </div>
 
       {/* Barre segmentée par étapes */}
-      <div className="mt-4">
+      <div className="mt-3 sm:mt-4">
         <div className="mb-1.5 flex items-center justify-between text-xs">
           <span className="text-zinc-500">
             <span className="font-semibold text-zinc-900 dark:text-zinc-100">
@@ -78,9 +78,9 @@ export default function GoalCard({ goal }) {
         )}
       </div>
 
-      {/* Temps passé / estimé */}
-      <div className="mt-4 border-t border-zinc-100 pt-3 dark:border-zinc-800">
-        <div className="mb-1.5 flex items-center justify-between text-xs">
+      {/* Temps passé / estimé (téléphone : une ligne, sans seconde barre) */}
+      <div className="mt-3 border-t border-zinc-100 pt-2.5 sm:mt-4 sm:pt-3 dark:border-zinc-800">
+        <div className="flex items-center justify-between text-xs sm:mb-1.5">
           <span className="inline-flex items-center gap-1 text-zinc-500">
             <Clock className="h-3.5 w-3.5" /> Temps passé / estimé
           </span>
@@ -89,9 +89,9 @@ export default function GoalCard({ goal }) {
             <span className="text-zinc-400"> / {fmtMinutes(s.estimated)}</span>
           </span>
         </div>
-        <ProgressBar value={timeRatio} size="sm" barClass={timeRatio > 100 ? 'bg-amber-500' : 'bg-blue-500'} />
+        <ProgressBar value={timeRatio} size="sm" className="hidden sm:block" barClass={timeRatio > 100 ? 'bg-amber-500' : 'bg-blue-500'} />
         {s.habitTime > 0 && (
-          <p className="mt-1.5 flex items-center gap-1 text-[11px] text-zinc-500">
+          <p className="mt-1.5 hidden sm:flex items-center gap-1 text-[11px] text-zinc-500">
             <Repeat className="h-3 w-3" /> + {fmtMinutes(s.habitTime)} d'événements · {fmtMinutes(s.invested)} investies au total
           </p>
         )}

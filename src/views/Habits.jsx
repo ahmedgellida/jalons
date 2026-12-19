@@ -1,4 +1,7 @@
 import { useMemo, useState } from 'react';
+
+const ORDER_KEY = 'stepstime-events-order';
+const defaultOrder = () => localStorage.getItem(ORDER_KEY) || (typeof window !== 'undefined' && window.matchMedia?.('(max-width: 639px)').matches ? 'date' : 'category');
 import { useGoalColor } from '../lib/useGoalColor';
 import { Archive, ArchiveRestore, CalendarClock, CalendarOff, Check, Flame, ListTodo, Pencil, Plus, Repeat, Sparkles, Trash2, Trophy } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
@@ -126,7 +129,7 @@ function HabitTasks({ habit }) {
         </ul>
       )}
       {!all.length && (
-        <p className="text-[11px] text-zinc-400">
+        <p className="hidden text-[11px] text-zinc-400 sm:block">
           {isEventFrequency(habit.frequency) ? 'Aucune tâche : préparez l’événement (cadeau, documents, réservation…).' : 'Aucune tâche : ajoutez celles à faire pendant ce temps (ex. : dossiers, révisions).'}
         </p>
       )}
@@ -159,7 +162,7 @@ function HabitCard({ habit, done }) {
   const plural = (n, w) => `${n} ${w}${n > 1 ? 's' : ''}`;
   const canToday = isScheduled(habit, T);
   return (
-    <Card className={cx('p-4', habit.archived && 'opacity-60')}>
+    <Card className={cx('p-3.5 sm:p-4', habit.archived && 'opacity-60')}>
       <div className="flex items-start gap-3">
         {!habit.archived && canToday && <CheckButton habit={habit} date={T} done={st.doneToday} />}
         <div className="min-w-0 flex-1">
@@ -198,12 +201,12 @@ function HabitCard({ habit, done }) {
       </div>
 
       {st.event ? (
-        <div className="mt-4 flex items-center gap-3 rounded-lg bg-indigo-50 px-3 py-2.5 dark:bg-indigo-500/10">
+        <div className="mt-3 flex items-center gap-3 rounded-lg bg-indigo-50 px-3 py-2 sm:mt-4 sm:py-2.5 dark:bg-indigo-500/10">
           <CalendarClock className="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" />
           <div className="min-w-0 flex-1">
             {st.next ? (
               <>
-                <div className="font-display text-base font-bold text-indigo-900 dark:text-indigo-100">
+                <div className="font-display text-sm font-bold text-indigo-900 sm:text-base dark:text-indigo-100">
                   {fmtDate(st.next, { weekday: 'long', day: 'numeric', month: 'long', year: st.next.slice(0, 4) === T.slice(0, 4) ? undefined : 'numeric' })}
                 </div>
                 <div className="text-[11px] text-indigo-700/80 dark:text-indigo-300/80">
@@ -465,6 +468,12 @@ export default function Habits() {
   const [showArchived, setShowArchived] = useState(false);
   const [sharedOpen, setSharedOpen] = useState(false);
   const [cat, setCat] = useState('all');
+  // Ordre d'affichage : prochaines dates en premier (téléphone par défaut) ou par catégorie.
+  const [order, setOrderState] = useState(defaultOrder);
+  const setOrder = (o) => {
+    localStorage.setItem(ORDER_KEY, o);
+    setOrderState(o);
+  };
   const own = state.settings.habitPauses || [];
   const religion = state.settings.religion || '';
   const T0 = todayISO();
@@ -480,6 +489,24 @@ export default function Habits() {
   const count = (c) => active.filter((h) => categoryOf(h) === c).length;
   const shown = cat === 'all' ? active : active.filter((h) => categoryOf(h) === cat);
   const groups = CATEGORY_ORDER.map((c) => [c, shown.filter((h) => categoryOf(h) === c)]).filter(([, l]) => l.length);
+  // Par date : événements à venir triés par prochaine date, puis passés / sans date, puis routines.
+  const byDate = useMemo(() => {
+    const ev = [];
+    const past = [];
+    const routines = [];
+    for (const h of shown) {
+      const st = habitStats(h, done[h.id], T0);
+      if (!st.event) routines.push(h);
+      else if (st.next) ev.push([st.next, h]);
+      else past.push(h);
+    }
+    ev.sort((a, b) => a[0].localeCompare(b[0]));
+    return [
+      ['next', 'Prochaines dates', ev.map(([, h]) => h)],
+      ['past', 'Passés ou sans date à venir', past],
+      ['routines', 'Routines', routines],
+    ].filter(([, , l]) => l.length);
+  }, [shown, done, T0]);
 
   // Fêtes de la religion du profil pas encore ajoutées.
   const haveFeast = new Set((state.habits || []).filter((h) => h.feast).map((h) => h.feast));
@@ -497,19 +524,19 @@ export default function Habits() {
     );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="max-w-2xl">
+        <div className="hidden max-w-2xl sm:block">
           <h1 className="text-2xl font-bold tracking-tight">Événements</h1>
           <p className="mt-1 text-sm text-zinc-500">
             Famille et amis, santé, comptabilité, finance, impôts, voiture, fêtes religieuses et routines : chaque événement a sa récurrence (une fois, chaque mois, chaque année…) et son rappel. Un événement avec une heure réserve son créneau : le plan n'y place pas de tâche.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => setSharedOpen(true)} title="Périodes sans routines (vacances, voyage…)">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <Button className="max-sm:flex-1 max-sm:justify-center" onClick={() => setSharedOpen(true)} title="Périodes sans routines (vacances, voyage…)">
             <CalendarOff className="h-4 w-4" /> Périodes communes{own.length ? ` (${own.length})` : ''}
           </Button>
-          <Button variant="primary" onClick={() => openModal('habit', cat !== 'all' ? { defaults: { category: cat } } : undefined)}>
+          <Button variant="primary" className="max-sm:flex-1 max-sm:justify-center" onClick={() => openModal('habit', cat !== 'all' ? { defaults: { category: cat } } : undefined)}>
             <Plus className="h-4 w-4" /> Nouvel événement
           </Button>
         </div>
@@ -537,7 +564,25 @@ export default function Habits() {
 
       <Upcoming habits={active} religion={religion} />
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div role="radiogroup" aria-label="Ordre d'affichage" className="grid grid-cols-2 gap-1 rounded-lg bg-zinc-100 p-1 sm:inline-grid dark:bg-zinc-800/60">
+        {[
+          ['date', 'Par date'],
+          ['category', 'Par catégorie'],
+        ].map(([k, l]) => (
+          <button
+            key={k}
+            type="button"
+            role="radio"
+            aria-checked={order === k}
+            onClick={() => setOrder(k)}
+            className={cx('rounded-md px-3 py-1.5 text-xs font-semibold transition', order === k ? 'bg-white text-indigo-700 shadow-sm dark:bg-zinc-900 dark:text-indigo-300' : 'text-zinc-500')}
+          >
+            {l}
+          </button>
+        ))}
+      </div>
+
+      <div className="-mx-4 flex flex-nowrap gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0 [&>*]:shrink-0 [&>*]:whitespace-nowrap items-center">
         <button type="button" className={chip(cat === 'all')} onClick={() => setCat('all')}>
           Tous <span className="opacity-70">{active.length}</span>
         </button>
@@ -561,7 +606,20 @@ export default function Habits() {
         </div>
       )}
 
-      {groups.length ? (
+      {shown.length && order === 'date' ? (
+        byDate.map(([k, label, list]) => (
+          <section key={k}>
+            <SectionTitle>
+              {label} ({list.length})
+            </SectionTitle>
+            <div className="grid gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {list.map((h) => (
+                <HabitCard key={h.id} habit={h} done={done[h.id]} />
+              ))}
+            </div>
+          </section>
+        ))
+      ) : groups.length ? (
         groups.map(([c, list]) => (
           <section key={c}>
             <SectionTitle>
