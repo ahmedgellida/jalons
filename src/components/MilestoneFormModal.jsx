@@ -32,7 +32,7 @@ export default function MilestoneFormModal({ milestone, goalId, onClose }) {
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="milestone-form">
+          <Button variant="primary" type="submit" form="milestone-form" className="max-sm:flex-1 max-sm:justify-center">
             {editing ? 'Enregistrer' : "Ajouter l'étape"}
           </Button>
         </>
@@ -46,7 +46,7 @@ export default function MilestoneFormModal({ milestone, goalId, onClose }) {
         <Field label="Description">
           <textarea rows={2} className={inputCls} value={form.description} onChange={set('description')} />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Date cible intermédiaire">
             <input type="date" className={inputCls} value={form.targetDate} onChange={set('targetDate')} />
           </Field>

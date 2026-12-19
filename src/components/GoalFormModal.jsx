@@ -35,7 +35,7 @@ function GoalTasksEditor({ rows, setRows, startDate, deadline }) {
                 type="button"
                 onClick={() => set(i, { kind: v, date: v === 'once' ? r.date : r.date || first })}
                 className={cx(
-                  'flex-1 rounded px-2 py-1 text-xs font-medium transition',
+                  'flex-1 whitespace-nowrap rounded px-1 py-2 text-xs font-medium transition sm:px-2 sm:py-1',
                   r.kind === v ? 'bg-indigo-600 text-white shadow-sm' : 'text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100'
                 )}
               >
@@ -44,11 +44,11 @@ function GoalTasksEditor({ rows, setRows, startDate, deadline }) {
             ))}
           </div>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <label className="text-xs text-zinc-500">
+            <label className="col-span-2 text-xs text-zinc-500 sm:col-span-1">
               {r.kind === 'once' ? 'Date (facultatif)' : 'À partir du'}
               <input type="date" className={inputCls} value={r.date || ''} min={startDate} max={deadline} onChange={(e) => set(i, { date: e.target.value })} />
             </label>
-            <label className="text-xs text-zinc-500">
+            <label className="col-span-2 text-xs text-zinc-500 sm:col-span-1">
               Heure (facultatif)
               <input type="time" className={inputCls} value={r.startTime || ''} disabled={!r.date} onChange={(e) => set(i, { startTime: e.target.value })} />
             </label>
@@ -86,15 +86,16 @@ function AiPlanEditor({ plan, setPlan, startDate, deadline }) {
       {plan.summary && <p className="rounded-md bg-indigo-50 px-3 py-2 text-xs text-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-200">{plan.summary}</p>}
       {plan.milestones.map((m, i) => (
         <div key={m.id} className="rounded-md border border-zinc-200 p-2 dark:border-zinc-800">
-          <div className="flex items-center gap-2">
+          {/* Téléphone : titre sur sa ligne, date cible dessous. */}
+          <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
             <span className="w-5 text-center text-xs font-semibold text-zinc-400">{i + 1}</span>
-            <input className={cx(inputCls, 'flex-1')} value={m.title} onChange={(e) => setM(i, { title: e.target.value })} aria-label="Titre de l'étape" />
-            <input type="date" className={cx(inputCls, '!w-auto')} value={m.targetDate} min={startDate} max={deadline} onChange={(e) => setM(i, { targetDate: e.target.value })} aria-label="Date cible" />
+            <input className={cx(inputCls, 'min-w-0 flex-1')} value={m.title} onChange={(e) => setM(i, { title: e.target.value })} aria-label="Titre de l'étape" />
+            <input type="date" className={cx(inputCls, 'order-last ml-7 !w-auto flex-1 sm:order-none sm:ml-0 sm:flex-none')} value={m.targetDate} min={startDate} max={deadline} onChange={(e) => setM(i, { targetDate: e.target.value })} aria-label="Date cible" />
             <IconButton title="Retirer l'étape" onClick={() => setPlan((p) => ({ ...p, milestones: p.milestones.filter((_, j) => j !== i) }))}>
               <X />
             </IconButton>
           </div>
-          <ul className="mt-1.5 space-y-1 pl-7">
+          <ul className="mt-2 space-y-1.5 pl-7 sm:mt-1.5 sm:space-y-1">
             {m.tasks.map((t, k) => (
               <li key={k} className="flex items-center gap-2 text-xs">
                 <span className="min-w-0 flex-1 truncate text-zinc-700 dark:text-zinc-300" title={t.title}>
@@ -105,13 +106,13 @@ function AiPlanEditor({ plan, setPlan, startDate, deadline }) {
                   type="number"
                   min="5"
                   step="5"
-                  className={cx(inputCls, '!w-16 !py-0.5 text-xs')}
+                  className={cx(inputCls, '!w-16 !py-1 sm:!py-0.5 sm:text-xs')}
                   value={t.minutes}
                   onChange={(e) => setT(i, k, { minutes: Math.max(5, Number(e.target.value) || 5) })}
                   aria-label="Durée en minutes"
                 />
                 <span className="text-zinc-400">min</span>
-                <button type="button" className="text-zinc-400 hover:text-red-600" title="Retirer la tâche" onClick={() => setM(i, { tasks: m.tasks.filter((_, j) => j !== k) })}>
+                <button type="button" className="p-1 text-zinc-400 hover:text-red-600" title="Retirer la tâche" onClick={() => setM(i, { tasks: m.tasks.filter((_, j) => j !== k) })}>
                   <X className="h-3.5 w-3.5" />
                 </button>
               </li>
@@ -226,7 +227,7 @@ export default function GoalFormModal({ goal, onClose }) {
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="goal-form">
+          <Button variant="primary" type="submit" form="goal-form" className="max-sm:flex-1 max-sm:justify-center">
             {editing ? 'Enregistrer' : "Créer l'objectif"}
           </Button>
         </>
@@ -254,10 +255,10 @@ export default function GoalFormModal({ goal, onClose }) {
               ))}
             </select>
           </Field>
-          <Field label="Date de début">
+          <Field label="Date de début" className="col-span-2 sm:col-span-1">
             <input type="date" className={inputCls} value={form.startDate} onChange={set('startDate')} required />
           </Field>
-          <Field label="Échéance cible">
+          <Field label="Échéance cible" className="col-span-2 sm:col-span-1">
             <input type="date" className={inputCls} value={form.deadline} onChange={set('deadline')} required />
           </Field>
         </div>
@@ -269,12 +270,12 @@ export default function GoalFormModal({ goal, onClose }) {
 
         <div className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
           <div className="mb-2 text-xs font-medium text-zinc-600 dark:text-zinc-400">Temps estimé total</div>
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-col gap-1 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
             {[
               ['auto', 'Calculé (somme des tâches)'],
               ['manual', 'Défini manuellement'],
             ].map(([v, l]) => (
-              <label key={v} className="flex items-center gap-2 text-sm">
+              <label key={v} className="flex items-center gap-2 py-1.5 text-sm sm:py-0">
                 <input type="radio" name="estimateMode" checked={form.estimateMode === v} onChange={() => set('estimateMode')(v)} className="accent-indigo-600" />
                 {l}
               </label>
@@ -299,7 +300,7 @@ export default function GoalFormModal({ goal, onClose }) {
           <div className="rounded-lg border border-indigo-200 bg-indigo-50/40 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/5">
             <div className="flex flex-wrap items-center gap-2">
               <Sparkles className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-              <span className="flex-1 text-sm font-medium">Étapes et durées proposées par l'IA</span>
+              <span className="min-w-0 flex-1 text-sm font-medium">Étapes et durées proposées par l'IA</span>
               <Button size="sm" variant={aiPlan ? 'secondary' : 'primary'} onClick={askAi} disabled={aiState.busy}>
                 {aiState.busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
                 {aiState.busy ? 'Réflexion…' : aiPlan ? 'Nouvelle proposition' : "Proposer avec l'IA"}
@@ -311,7 +312,7 @@ export default function GoalFormModal({ goal, onClose }) {
               )}
             </div>
             {!aiPlan && !aiState.error && (
-              <p className="mt-1 text-[11px] text-zinc-500">
+              <p className="mt-1.5 text-[11px] text-zinc-500">
                 À partir du titre, de la description et des dates, avec votre temps disponible. Utilise votre clé API (fournisseur choisi dans Paramètres → Assistant IA) : gratuit chez Gemini, Groq ou OpenRouter, sinon quelques centimes à votre charge.
               </p>
             )}
@@ -324,7 +325,7 @@ export default function GoalFormModal({ goal, onClose }) {
                   </a>
                   ). Elle reste sur cet appareil ; modèle et clé se règlent dans Paramètres → Assistant IA.
                 </p>
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <input type="password" autoComplete="off" className={inputCls} placeholder="sk-ant-…" value={keyInput} onChange={(e) => setKeyInput(e.target.value)} />
                   <Button
                     size="sm"
@@ -357,7 +358,7 @@ export default function GoalFormModal({ goal, onClose }) {
             <div className="space-y-2">
               {steps.map((s, i) => (
                 <div key={i} className="flex items-center gap-2">
-                  <GripVertical className="h-4 w-4 text-zinc-300" />
+                  <GripVertical className="hidden h-4 w-4 text-zinc-300 sm:block" />
                   <span className="w-5 text-center text-xs font-semibold text-zinc-400">{i + 1}</span>
                   <input
                     className={cx(inputCls, 'flex-1')}
