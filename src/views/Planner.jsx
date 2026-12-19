@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, forwardRef, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useGoalColor } from '../lib/useGoalColor';
 import { AlertTriangle, CalendarClock, Flag, ShieldCheck, CalendarPlus, CalendarSync, Check, ChevronDown, ChevronLeft, ChevronRight, SlidersHorizontal, Filter, Inbox, Pause, Repeat2, X, Play, Plus, Repeat, Lock, Wand2, Undo2, CalendarCheck } from 'lucide-react';
 import { useStore, useUI } from '../store/store';
@@ -549,42 +549,66 @@ function DayBlock({ b, tasks, onAdd, onFill }) {
   );
 }
 
-/** Téléphone, vue Jour : les 7 jours de la semaine en pastilles pour changer de jour d'un toucher. */
-function DayStrip({ date, onPick }) {
+/** Hauteur de la barre du haut collée en haut de l'écran (téléphone), pour placer ce qui colle en dessous. */
+function useHeaderHeight() {
+  const [h, setH] = useState(0);
+  useEffect(() => {
+    const upd = () => setH([...document.querySelectorAll('header.sticky')].find((e) => e.offsetHeight > 0)?.offsetHeight || 0);
+    upd();
+    window.addEventListener('resize', upd);
+    return () => window.removeEventListener('resize', upd);
+  }, []);
+  return h;
+}
+
+/**
+ * Téléphone : les 7 jours de la semaine en pastilles. Vue Jour : change de jour ; vue Semaine : fait défiler
+ * jusqu'au jour (barre collée en haut, `sticky` = hauteur de la barre du haut).
+ */
+const DayStrip = forwardRef(function DayStrip({ date, sel = date, onPick, sticky = null }, ref) {
   const { state } = useStore();
   const { keep } = useFilter();
   const T = todayISO();
   const days = weekDays(date);
   return (
-    <div className="mb-3 grid grid-cols-7 gap-1 md:hidden" role="tablist" aria-label="Jours de la semaine">
+    <div
+      ref={ref}
+      style={sticky !== null ? { top: sticky } : undefined}
+      className={cx(
+        'grid grid-cols-7 gap-1 md:hidden',
+        sticky !== null ? 'sticky z-20 -mx-4 mb-2 border-b border-zinc-200/70 bg-zinc-50/90 px-4 py-2 backdrop-blur dark:border-zinc-800/70 dark:bg-zinc-950/90' : 'mb-3'
+      )}
+      role="tablist"
+      aria-label="Jours de la semaine"
+    >
       {days.map((d) => {
         const list = state.tasks.filter((t) => t.date === d && t.status !== 'postponed' && keep(t));
         const open = list.filter((t) => t.status !== 'done').length;
-        const sel = d === date;
+        const on = d === sel;
         const today = d === T;
         return (
           <button
             key={d}
             type="button"
             role="tab"
-            aria-selected={sel}
+            aria-selected={on}
             aria-label={`${fmtDate(d, { weekday: 'long', day: 'numeric', month: 'long' })}${list.length ? ` · ${open ? `${open} à faire` : 'tout est fait'}` : ' · libre'}`}
             onClick={() => onPick(d)}
             className={cx(
               'flex flex-col items-center rounded-xl py-1.5 transition',
-              sel
+              on
                 ? 'bg-indigo-600 text-white shadow-sm'
                 : today
                   ? 'bg-indigo-50 text-indigo-700 ring-1 ring-indigo-300 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/40'
                   : 'text-zinc-600 active:bg-zinc-100 dark:text-zinc-300 dark:active:bg-zinc-800'
             )}
           >
-            <span className={cx('text-[10px] font-medium uppercase', sel ? 'text-indigo-100' : 'text-zinc-400')}>{fmtDate(d, { weekday: 'short' }).replace('.', '').slice(0, 3)}</span>
+            <span className={cx('text-[10px] font-medium uppercase', on ? 'text-indigo-100' : 'text-zinc-400')}>{fmtDate(d, { weekday: 'short' }).replace('.', '').slice(0, 3)}</span>
             <span className="text-base font-semibold tabular-nums leading-tight">{fmtDate(d, { day: 'numeric' })}</span>
             <span
               className={cx(
                 'mt-0.5 h-1.5 w-1.5 rounded-full',
-                !list.length ? 'bg-transparent' : open ? (sel ? 'bg-white' : 'bg-indigo-500') : sel ? 'bg-emerald-300' : 'bg-emerald-500'
+                !list.length ? 'bg-transparent' : open ? (on ? 'bg-white' : 'bg-indigo-500') : on ? 'bg-emerald-300' : 'bg-emerald-500'
               )}
             />
           </button>
@@ -592,7 +616,7 @@ function DayStrip({ date, onPick }) {
       })}
     </div>
   );
-}
+});
 
 function DayView({ date }) {
   const { state, actions } = useStore();
@@ -797,11 +821,44 @@ function WeekView({ days, onPickDay }) {
   const { openModal } = useUI();
   const { keep } = useFilter();
   const T = todayISO();
+  // Téléphone : barre des jours collée en haut ; elle suit le jour à l'écran et fait défiler jusqu'au jour touché.
+  const headerH = useHeaderHeight();
+  const listRef = useRef(null);
+  const stripRef = useRef(null);
+  const [cur, setCur] = useState(days.includes(T) ? T : days[0]);
+  const lock = useRef(0);
+  const edge = () => headerH + (stripRef.current?.offsetHeight || 0) + 12;
+  // Jour mis en évidence = dernier jour dont la carte a atteint le bas de la barre.
+  const track = useRef(null);
+  track.current = () => {
+    if (Date.now() < lock.current || !listRef.current || !stripRef.current?.offsetHeight) return;
+    const els = [...listRef.current.querySelectorAll('[data-drop-date]')];
+    let d = els[0]?.dataset.dropDate;
+    for (const e of els) if (e.getBoundingClientRect().top <= edge() + 40) d = e.dataset.dropDate;
+    if (d) setCur(d);
+  };
+  useEffect(() => {
+    const id = requestAnimationFrame(() => track.current());
+    return () => cancelAnimationFrame(id);
+  }, [days[0]]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onScroll = () => track.current();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [headerH]); // eslint-disable-line react-hooks/exhaustive-deps
+  const goTo = (d) => {
+    const el = listRef.current?.querySelector(`[data-drop-date="${d}"]`);
+    setCur(d);
+    if (!el) return;
+    lock.current = Date.now() + 700;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - edge(), behavior: 'smooth' });
+  };
   return (
     <div className="md:overflow-x-auto">
+      <DayStrip ref={stripRef} date={days[0]} sel={cur} onPick={goTo} sticky={headerH} />
       <WeekFill days={days} />
       {/* Téléphone : jours empilés en pleine largeur ; écran large : 7 colonnes. */}
-      <div className="grid gap-2 md:min-w-[840px] md:grid-cols-7">
+      <div ref={listRef} className="grid gap-2 md:min-w-[840px] md:grid-cols-7">
         {days.map((d) => {
           const tasks = state.tasks.filter((t) => t.date === d && keep(t)).sort(byTime);
           const load = tasks.reduce((s, t) => s + t.estimatedMinutes, 0);
